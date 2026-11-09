@@ -1,13 +1,15 @@
-// Thin wrapper over chrome.notifications — the one place that shows an OS
-// toast, so keyboard-shortcut-triggered actions (capture, record, keep)
-// have *some* unambiguous feedback regardless of which tab/page is active.
+// Sends an on-page toast (ToastService, content script) to the active
+// tab — the one place feedback for keyboard-shortcut/context-menu-
+// triggered actions (capture, record start/stop) gets shown. Not an OS
+// notification: those are easy to miss/dismiss and don't read as "this
+// happened on this page."
 export class NotificationService {
-  public show(title: string, message: string): void {
-    chrome.notifications.create({
-      type: "basic",
-      iconUrl: "assets/icons/logo-128.png",
-      title,
-      message,
+  public async show(title: string, message: string, isError = false): Promise<void> {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) return;
+
+    chrome.tabs.sendMessage(tab.id, { action: "showToast", title, message, isError }).catch(() => {
+      /* no content script in this tab (e.g. chrome:// pages) — ignore */
     });
   }
 }

@@ -6,6 +6,7 @@ import { TooltipService } from "./services/tooltipService.ts";
 import { VideoController } from "./core/videoController.ts";
 import { MutationObserverService } from "./services/mutationObserverService.ts";
 import { CaptureService } from "./services/captureService.ts";
+import { ToastService } from "./services/toastService.ts";
 import { TranslatorFactory } from "../common/translators/TranslatorFactory.ts";
 import { SiteAdapterRegistry } from "../common/adapters/SiteAdapterRegistry.ts";
 import { YouTubeSiteAdapter } from "../common/adapters/YouTubeSiteAdapter.ts";
@@ -27,6 +28,7 @@ function injectAdapterStyles(styles: string, id: string): void {
 interface ContentGraph {
   videoController: VideoController;
   captureService: CaptureService;
+  toastService: ToastService;
   subtitles: {
     tooltipService: TooltipService;
     subtitleCore: SubtitleCore;
@@ -42,6 +44,7 @@ function disposeActiveGraph(): void {
   activeGraph.subtitles?.tooltipService.dispose();
   activeGraph.subtitles?.subtitleCore.dispose();
   activeGraph.captureService.dispose();
+  activeGraph.toastService.dispose();
   activeGraph.videoController.dispose();
   activeGraph = null;
 }
@@ -61,6 +64,7 @@ const main = async () => {
 
     const videoController = new VideoController();
     const captureService = new CaptureService(adapter, videoController);
+    const toastService = new ToastService();
 
     let subtitles: ContentGraph["subtitles"] = null;
     if (adapter) {
@@ -77,7 +81,7 @@ const main = async () => {
       subtitles = { tooltipService, subtitleCore, mutationObserverService };
     }
 
-    activeGraph = { videoController, captureService, subtitles };
+    activeGraph = { videoController, captureService, toastService, subtitles };
   } catch (error) {
     console.error(error);
   }

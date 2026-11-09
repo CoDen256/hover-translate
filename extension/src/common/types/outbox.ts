@@ -19,13 +19,16 @@ export interface OutboxCounts {
   failed: number;
 }
 
-// Scaffold for task 13's recorder: raw, not-yet-uploaded audio bytes live
-// here (IndexedDB — chrome.storage cannot hold megabytes of recording,
-// D9), keyed by the same client-generated capture id. Once POST /blobs
-// resolves a sha256 for an entry, its CaptureOutboxEntry.params.audio_blob
-// is set and it flushes through the ordinary capture outbox above.
+// Raw, not-yet-uploaded recordings — IndexedDB, not chrome.storage, since
+// chrome.storage cannot hold megabytes of recording (D9). Kept here,
+// unsent, until the operator explicitly reviews (plays back) and either
+// sends it as a capture or assigns it directly to an existing note — never
+// auto-uploaded the moment recording stops.
 export interface AudioOutboxEntry {
   id: string;
   audio: Blob;
   createdAt: number;
+  durationMs: number;
+  tabTitle: string;
+  tabUrl: string;
 }

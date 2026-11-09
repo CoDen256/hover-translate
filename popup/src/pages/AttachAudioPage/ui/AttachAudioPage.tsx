@@ -11,14 +11,21 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import DeleteIcon from "@mui/icons-material/Delete";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import { useNotifications } from "@toolpad/core";
 
 import { StabburClient } from "@shared/services/StabburClient.ts";
+import { AudioOutboxService } from "@shared/services/audioOutboxService.ts";
+import { RecordingHistoryService } from "@shared/services/recordingHistoryService.ts";
 import { StabburCapture, StabburNote } from "@shared/types/stabbur.ts";
+import { AudioOutboxEntry } from "@shared/types/outbox.ts";
 import { RecordingHistoryEntry } from "@shared/types/recordingHistory.ts";
 
 const stabburClient = new StabburClient();
+const audioOutboxService = new AudioOutboxService();
+const recordingHistoryService = new RecordingHistoryService();
 
 const describeSource = (capture: StabburCapture): string => {
   if (capture.source.youtube) return `YouTube: ${capture.source.youtube}`;
@@ -32,14 +39,171 @@ const statusColor: Record<RecordingHistoryEntry["status"], "success" | "warning"
   failed: "error",
 };
 
+interface LocalRecordingRowProps {
+  entry: AudioOutboxEntry;
+  onSent: () => void;
+  onAssigned: () => void;
+  onDiscarded: () => void;
+}
+
+const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssigned, onDiscarded }) => {
+  const notifications = useNotifications();
+  const [audioUrl] = useState(() => URL.createObjectURL(entry.audio));
+  const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [noteQuery, setNoteQuery] = useState("");
+  const [notes, setNotes] = useState<StabburNote[]>([]);
+  const [assigning, setAssigning] = useState(false);
+
+  useEffect(() => {
+    return () => URL.revokeObjectURL(audioUrl);
+  }, [audioUrl]);
+
+  const handleSend = useCallback(async () => {
+    setSending(true);
+    try {
+      const { sha256 } = await stabburClient.uploadBlob(entry.audio);
+      const { note } = await stabburClient.createCapture({
+        id: entry.id,
+        selected_text: "(audio capture)",
+        source: { web: entry.tabUrl, title: entry.tabTitle },
+        audio_blob: sha256,
+        audio_sel_ms: [0, entry.durationMs],
+      });
+      await recordingHistoryService.add({
+        id: entry.id,
+        createdAt: entry.createdAt,
+        durationMs: entry.durationMs,
+        tabTitle: entry.tabTitle,
+        tabUrl: entry.tabUrl,
+        status: "sent",
+        action: "captured",
+        sha256,
+        noteId: note?.id,
+      });
+      await audioOutboxService.remove(entry.id);
+      notifications.show("Sent to stabbur", { severity: "success", autoHideDuration: 3000 });
+      onSent();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to send";
+      notifications.show(message, { severity: "error", autoHideDuration: 5000 });
+    } finally {
+      setSending(false);
+    }
+  }, [entry, notifications, onSent]);
+
+  const openPicker = useCallback(async () => {
+    setPicking(true);
+    setNoteQuery("");
+    try {
+      const draftNotes = await stabburClient.listAuthoringNotes({ status: "draft" });
+      setNotes(draftNotes);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to load notes";
+      notifications.show(message, { severity: "error", autoHideDuration: 5000 });
+    }
+  }, [notifications]);
+
+  const handleSearch = useCallback(async (query: string) => {
+    setNoteQuery(query);
+    try {
+      const draftNotes = await stabburClient.listAuthoringNotes({ status: "draft", q: query || undefined });
+      setNotes(draftNotes);
+    } catch {
+      /* keep previous list on search failure */
+    }
+  }, []);
+
+  const handleAssign = useCallback(async (noteId: string) => {
+    setAssigning(true);
+    try {
+      const { sha256 } = await stabburClient.uploadBlob(entry.audio);
+      await stabburClient.patchNote(noteId, {
+        audio_blob: sha256,
+        audio_sel_ms: [0, entry.durationMs],
+      });
+      await recordingHistoryService.add({
+        id: entry.id,
+        createdAt: entry.createdAt,
+        durationMs: entry.durationMs,
+        tabTitle: entry.tabTitle,
+        tabUrl: entry.tabUrl,
+        status: "sent",
+        action: "assigned",
+        sha256,
+        noteId,
+      });
+      await audioOutboxService.remove(entry.id);
+      notifications.show("Assigned to note", { severity: "success", autoHideDuration: 3000 });
+      setPicking(false);
+      onAssigned();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to assign";
+      notifications.show(message, { severity: "error", autoHideDuration: 5000 });
+    } finally {
+      setAssigning(false);
+    }
+  }, [entry, notifications, onAssigned]);
+
+  const handleDiscard = useCallback(async () => {
+    await audioOutboxService.remove(entry.id);
+    onDiscarded();
+  }, [entry.id, onDiscarded]);
+
+  return (
+    <Stack spacing={1} sx={{ paddingY: 1, borderBottom: 1, borderColor: "divider" }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography variant="body2">
+          {entry.tabTitle || "Untitled tab"} · {Math.round(entry.durationMs / 1000)}s · {new Date(entry.createdAt).toLocaleTimeString()}
+        </Typography>
+        <IconButton size="small" onClick={handleDiscard} title="Discard">
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+      <audio controls src={audioUrl} style={{ width: "100%", height: 32 }} />
+      <Stack direction="row" spacing={2}>
+        <Button size="small" variant="contained" onClick={handleSend} disabled={sending}>
+          Send to stabbur
+        </Button>
+        <Button size="small" variant="outlined" onClick={openPicker} disabled={assigning}>
+          Assign to note…
+        </Button>
+      </Stack>
+      <Collapse in={picking}>
+        <Stack spacing={1} sx={{ paddingLeft: 2, paddingBottom: 1 }}>
+          <TextField
+            size="small"
+            label="Search draft notes"
+            value={noteQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+          />
+          <List dense>
+            {notes.map((note) => (
+              <ListItem
+                key={note.id}
+                secondaryAction={
+                  <Button size="small" disabled={assigning} onClick={() => handleAssign(note.id)}>
+                    Assign
+                  </Button>
+                }
+              >
+                <ListItemText primary={note.text} secondary={note.type} />
+              </ListItem>
+            ))}
+          </List>
+        </Stack>
+      </Collapse>
+    </Stack>
+  );
+};
+
 const AttachAudioPage: FC = () => {
   const notifications = useNotifications();
 
-  // --- Recording controls (item 4: do this from the popup, not just shortcuts) ---
   const [recording, setRecording] = useState(false);
   const [recordingTabTitle, setRecordingTabTitle] = useState<string | undefined>();
   const [toggling, setToggling] = useState(false);
-  const [keeping, setKeeping] = useState(false);
+  const [localRecordings, setLocalRecordings] = useState<AudioOutboxEntry[]>([]);
   const [history, setHistory] = useState<RecordingHistoryEntry[]>([]);
 
   const refreshStatus = useCallback(() => {
@@ -50,16 +214,20 @@ const AttachAudioPage: FC = () => {
     });
   }, []);
 
-  const refreshHistory = useCallback(() => {
-    chrome.runtime.sendMessage({ action: "getRecordingHistory" }, (response: RecordingHistoryEntry[]) => {
-      if (response) setHistory(response);
-    });
+  const refreshLocalRecordings = useCallback(async () => {
+    const entries = await audioOutboxService.getAll();
+    setLocalRecordings(entries.sort((a, b) => b.createdAt - a.createdAt));
+  }, []);
+
+  const refreshHistory = useCallback(async () => {
+    setHistory(await recordingHistoryService.getAll());
   }, []);
 
   useEffect(() => {
     refreshStatus();
+    refreshLocalRecordings();
     refreshHistory();
-  }, [refreshStatus, refreshHistory]);
+  }, [refreshStatus, refreshLocalRecordings, refreshHistory]);
 
   const handleToggleRecording = useCallback(() => {
     setToggling(true);
@@ -69,23 +237,15 @@ const AttachAudioPage: FC = () => {
         notifications.show(response?.error ?? "Failed to toggle recording", { severity: "error", autoHideDuration: 5000 });
       }
       refreshStatus();
-    });
-  }, [notifications, refreshStatus]);
-
-  const handleKeepAudio = useCallback(() => {
-    setKeeping(true);
-    chrome.runtime.sendMessage({ action: "keepTabAudio" }, (response: { success: boolean; error?: string }) => {
-      setKeeping(false);
-      if (response?.success) {
-        notifications.show("Audio kept", { severity: "success", autoHideDuration: 3000 });
-      } else {
-        notifications.show(response?.error ?? "Failed to keep audio", { severity: "error", autoHideDuration: 5000 });
+      if (!response?.recording) {
+        // A stop just finished (or failed) — either way, the local
+        // recordings list may have changed.
+        setTimeout(refreshLocalRecordings, 300);
       }
-      refreshHistory();
     });
-  }, [notifications, refreshHistory]);
+  }, [notifications, refreshStatus, refreshLocalRecordings]);
 
-  // --- Unattached-capture re-homing (rare case: see note below) ---
+  // --- Unattached-capture re-homing (rare case — see note below) ---
   const [captures, setCaptures] = useState<StabburCapture[]>([]);
   const [loadingCaptures, setLoadingCaptures] = useState(false);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
@@ -163,29 +323,40 @@ const AttachAudioPage: FC = () => {
             {recording ? `Recording "${recordingTabTitle ?? "this tab"}"` : "Not recording"}
           </Typography>
         </Stack>
-        <Stack direction="row" spacing={2}>
-          <Button
-            variant={recording ? "outlined" : "contained"}
-            color={recording ? "error" : "primary"}
-            onClick={handleToggleRecording}
-            disabled={toggling}
-          >
-            {recording ? "Stop" : "Start recording"}
-          </Button>
-          <Button variant="contained" onClick={handleKeepAudio} disabled={!recording || keeping}>
-            Keep last 30s
-          </Button>
-        </Stack>
+        <Button
+          variant={recording ? "outlined" : "contained"}
+          color={recording ? "error" : "primary"}
+          onClick={handleToggleRecording}
+          disabled={toggling}
+        >
+          {recording ? "Stop recording" : "Start recording"}
+        </Button>
         <Typography variant="caption" color="text.secondary">
-          Starts recording the active tab's audio into a rolling 30s buffer. "Keep last 30s" uploads
-          that buffer and sends it to stabbur as a capture. Switching tabs doesn't stop the recording —
-          "Keep" only works while you're on the tab being recorded.
+          Records the active tab's audio for as long as you like. Stopping saves it locally — nothing
+          is sent anywhere until you choose to, below.
         </Typography>
 
         <Divider />
-        <Typography variant="subtitle2">Recent recordings</Typography>
+        <Typography variant="subtitle2">Local recordings — not sent yet</Typography>
+        {localRecordings.length === 0 && (
+          <Typography color="text.secondary" variant="body2">Nothing recorded yet.</Typography>
+        )}
+        <Stack>
+          {localRecordings.map((entry) => (
+            <LocalRecordingRow
+              key={entry.id}
+              entry={entry}
+              onSent={refreshLocalRecordings}
+              onAssigned={refreshLocalRecordings}
+              onDiscarded={refreshLocalRecordings}
+            />
+          ))}
+        </Stack>
+
+        <Divider />
+        <Typography variant="subtitle2">Sent</Typography>
         {history.length === 0 && (
-          <Typography color="text.secondary" variant="body2">Nothing kept yet.</Typography>
+          <Typography color="text.secondary" variant="body2">Nothing sent yet.</Typography>
         )}
         <List dense>
           {history.map((entry) => (
@@ -194,13 +365,14 @@ const AttachAudioPage: FC = () => {
                 primary={
                   <Stack direction="row" spacing={1} alignItems="center">
                     <span>{entry.tabTitle || "Untitled tab"}</span>
+                    <Chip size="small" label={entry.action === "assigned" ? "assigned to note" : "captured"} />
                     <Chip size="small" label={entry.status} color={statusColor[entry.status]} />
                   </Stack>
                 }
                 secondary={
                   entry.status === "failed"
                     ? entry.errorMessage
-                    : `${entry.durationMs ? Math.round(entry.durationMs / 1000) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}`
+                    : `${entry.durationMs ? Math.round(entry.durationMs / 1000) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}${entry.sha256 ? ` · sha256: ${entry.sha256.slice(0, 12)}…` : ""}`
                 }
               />
             </ListItem>
@@ -210,7 +382,7 @@ const AttachAudioPage: FC = () => {
         <Divider />
         <Typography variant="subtitle2">Re-home audio to a different note</Typography>
         <Alert severity="info">
-          A kept recording is already attached to its own note automatically — this list is only for
+          A sent recording is already attached to its own note automatically — this list is only for
           the rare case where that note's audio was cleared or reassigned and the recording needs a
           new home.
         </Alert>

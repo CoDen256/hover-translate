@@ -106,3 +106,53 @@
         animation: none;
     }
 }
+
+/* On-page toast feedback for keyboard-shortcut / context-menu actions */
+#ht-toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 2147483647;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.ht-toast {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    background: rgba(24, 24, 24, 0.95);
+    color: #fff;
+    border-left: 3px solid #4ade80;
+    border-radius: 6px;
+    padding: 10px 14px;
+    min-width: 220px;
+    max-width: 340px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ht-toast strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.ht-toast-error {
+    border-left-color: #f87171;
+}
+
+.ht-toast-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ht-toast {
+        transition: opacity 0.1s linear;
+        transform: none;
+    }
+}

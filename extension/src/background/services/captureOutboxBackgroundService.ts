@@ -35,7 +35,7 @@ export class CaptureOutboxBackgroundService {
           sendResponse({ success: true, queued: stillQueued });
         })
         .catch((error) => {
-          this.notificationService.show("Capture failed", error?.message ?? "unknown error");
+          this.notificationService.show("Capture failed", error?.message ?? "unknown error", true);
           sendResponse({ success: false, error: error?.message });
         });
       return true;

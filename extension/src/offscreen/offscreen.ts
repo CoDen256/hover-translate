@@ -1,11 +1,9 @@
-import { StabburClient } from "../common/services/StabburClient.ts";
-
-// Rolling buffer window (D11): long enough to comfortably cover a full
-// subtitle line plus the operator's reaction time to press "keep that"
-// after hearing it, short enough that memory use stays bounded on a long
-// session. 30s was picked as that balance — not measured against real
-// subtitle timing data, so revisit if it reads as too short/long in use.
-const ROLLING_WINDOW_MS = 30_000;
+// Pure recorder — no stabbur/storage calls here at all. Keeping this
+// document's job to exactly "turn a tabCapture stream into audio bytes
+// and hand them back" avoids relying on whatever this context does or
+// doesn't support beyond getUserMedia/MediaRecorder, and keeps every
+// chrome.storage-touching call (uploads, outbox, history) in the
+// background, where it's known to work.
 const TIMESLICE_MS = 1000;
 
 interface Chunk {
@@ -19,8 +17,6 @@ interface OffscreenMessage {
   streamId?: string;
 }
 
-const stabburClient = new StabburClient();
-
 // The raw tabCapture stream (holds both the audio track we use and a video
 // track we never use) — kept only so stopRecording() can stop every track
 // it opened.
@@ -28,14 +24,10 @@ let rawStream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
 let chunks: Chunk[] = [];
 let monitorAudio: HTMLAudioElement | null = null;
-
-function trimOldChunks(): void {
-  const cutoff = Date.now() - ROLLING_WINDOW_MS;
-  chunks = chunks.filter((c) => c.timestamp >= cutoff);
-}
+let recordingStartedAt = 0;
 
 async function startRecording(streamId: string): Promise<void> {
-  stopRecording();
+  await stopAndDiscard();
 
   // Chrome's legacy chromeMediaSource/chromeMediaSourceId constraint
   // (the only way to consume a tabCapture stream id) requires BOTH audio
@@ -61,33 +53,31 @@ async function startRecording(streamId: string): Promise<void> {
   rawStream = await navigator.mediaDevices.getUserMedia(constraints);
 
   // The video track is required to obtain the stream at all, but never
-  // used — stop it immediately so it isn't held open for nothing, and
-  // build an audio-only stream for the monitor/recorder below (a stopped-
-  // but-present video track in a MediaRecorder's input can produce a
-  // malformed container).
+  // used — stop it immediately, and build an audio-only stream for the
+  // monitor/recorder below (a stopped-but-present video track in a
+  // MediaRecorder's input can produce a malformed container).
   rawStream.getVideoTracks().forEach((track) => track.stop());
   const audioStream = new MediaStream(rawStream.getAudioTracks());
 
   // chrome.tabCapture silences the tab's own audio output once captured —
-  // documented Chrome behavior, not something this session needed to
-  // verify live. Re-piping the captured stream back out through a <audio>
-  // element is what keeps the tab audible while recording (task 13.6).
+  // documented Chrome behavior. Re-piping the captured stream back out
+  // through an <audio> element is what keeps the tab audible while
+  // recording (task 13.6).
   monitorAudio = new Audio();
   monitorAudio.srcObject = audioStream;
   monitorAudio.play().catch((error) => console.error("[HoverTranslate] monitor playback failed:", error));
 
+  chunks = [];
+  recordingStartedAt = Date.now();
   recorder = new MediaRecorder(audioStream, { mimeType: "audio/webm" });
   recorder.ondataavailable = (event: BlobEvent) => {
     if (event.data.size === 0) return;
     chunks.push({ blob: event.data, timestamp: Date.now() });
-    trimOldChunks();
   };
   recorder.start(TIMESLICE_MS);
 }
 
-function stopRecording(): void {
-  recorder?.stop();
-  recorder = null;
+function releaseMedia(): void {
   rawStream?.getTracks().forEach((track) => track.stop());
   rawStream = null;
   if (monitorAudio) {
@@ -95,32 +85,52 @@ function stopRecording(): void {
     monitorAudio.srcObject = null;
     monitorAudio = null;
   }
+}
+
+// Stops without producing a result — used when starting a new recording
+// (if one was already running) or on an explicit discard.
+async function stopAndDiscard(): Promise<void> {
+  if (recorder && recorder.state !== "inactive") {
+    await new Promise<void>((resolve) => {
+      recorder!.onstop = () => resolve();
+      recorder!.stop();
+    });
+  }
+  recorder = null;
   chunks = [];
+  releaseMedia();
 }
 
 function isRecording(): boolean {
   return recorder !== null && recorder.state === "recording";
 }
 
-async function keepRecording(): Promise<{ sha256: string; durationMs: number } | { error: string }> {
-  if (!isRecording()) {
-    return { error: "not recording — press start first" };
+async function finishRecording(): Promise<{ buffer: ArrayBuffer; mimeType: string; durationMs: number } | { error: string }> {
+  if (!recorder || recorder.state === "inactive") {
+    return { error: "not recording" };
   }
+
+  const activeRecorder = recorder;
+  await new Promise<void>((resolve) => {
+    activeRecorder.onstop = () => resolve();
+    activeRecorder.stop();
+  });
+
+  const durationMs = Date.now() - recordingStartedAt;
+  releaseMedia();
+  recorder = null;
+
   if (chunks.length === 0) {
-    return { error: "recording just started — no audio buffered yet, wait a second and try again" };
+    chunks = [];
+    return { error: "no audio was captured" };
   }
 
-  trimOldChunks();
   const ordered = [...chunks].sort((a, b) => a.timestamp - b.timestamp);
-  const wideClip = new Blob(ordered.map((c) => c.blob), { type: "audio/webm" });
-  const durationMs = ordered[ordered.length - 1].timestamp - ordered[0].timestamp + TIMESLICE_MS;
+  const clip = new Blob(ordered.map((c) => c.blob), { type: "audio/webm" });
+  chunks = [];
 
-  try {
-    const { sha256 } = await stabburClient.uploadBlob(wideClip);
-    return { sha256, durationMs };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "upload failed" };
-  }
+  const buffer = await clip.arrayBuffer();
+  return { buffer, mimeType: clip.type, durationMs };
 }
 
 chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendResponse) => {
@@ -134,18 +144,25 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
   }
 
   if (message.action === "stopTabRecording") {
-    stopRecording();
-    sendResponse({ success: true });
-    return undefined;
+    finishRecording().then((result) => {
+      if ("error" in result) {
+        sendResponse({ success: false, error: result.error });
+      } else {
+        // ArrayBuffer is structured-clonable over chrome.runtime messaging —
+        // no base64/JSON round trip needed.
+        sendResponse({ success: true, ...result });
+      }
+    });
+    return true;
   }
 
-  if (message.action === "keepTabRecording") {
-    keepRecording().then(sendResponse);
+  if (message.action === "discardTabRecording") {
+    stopAndDiscard().then(() => sendResponse({ success: true }));
     return true;
   }
 
   if (message.action === "getRecordingState") {
-    sendResponse({ recording: isRecording(), bufferedMs: chunks.length * TIMESLICE_MS });
+    sendResponse({ recording: isRecording() });
     return undefined;
   }
 

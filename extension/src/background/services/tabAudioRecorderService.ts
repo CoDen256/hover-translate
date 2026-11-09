@@ -1,11 +1,12 @@
-import { OutboxService } from "../../common/services/outboxService.ts";
-import { RecordingHistoryService } from "../../common/services/recordingHistoryService.ts";
+import { AudioOutboxService } from "../../common/services/audioOutboxService.ts";
 import { NotificationService } from "./notificationService.ts";
 
 const OFFSCREEN_URL = "extension/dist/offscreen.html";
 
-interface KeepRecordingResult {
-  sha256?: string;
+interface StopRecordingResult {
+  success: boolean;
+  buffer?: ArrayBuffer;
+  mimeType?: string;
   durationMs?: number;
   error?: string;
 }
@@ -22,23 +23,22 @@ function getMediaStreamIdAsync(options: chrome.tabCapture.GetMediaStreamOptions)
   });
 }
 
-// Owns the offscreen-document lifecycle and the tab-audio actions (task 13).
-// A service worker cannot reliably hold a MediaRecorder across its own
-// suspend/wake cycle, so the actual recording lives in the offscreen
-// document (offscreen.ts) — this class only relays commands to it and
-// turns a successful "keep" into a capture outbox entry.
+// Owns the offscreen-document lifecycle and the record start/stop action
+// (task 13, redesigned). A service worker cannot reliably hold a
+// MediaRecorder across its own suspend/wake cycle, so the actual
+// recording lives in the offscreen document (offscreen.ts) — that
+// document only turns tab audio into bytes and hands them back; this
+// class is the one that touches chrome.storage/IndexedDB (via
+// AudioOutboxService), since that's a context known to support it.
 //
-// Reachable two ways, both ending up here: the keyboard commands
-// (manifest "commands") and direct popup messages ("toggleTabRecording"/
-// "keepTabAudio"/"getTabRecordingStatus") — the popup is the primary
-// surface (feedback is immediate and visible there), the shortcuts are a
-// convenience that call the exact same code.
+// Reachable two ways, both ending up here: the Alt+Shift+R keyboard
+// command and the popup's Start/Stop button — the popup is the primary
+// surface, the shortcut is a convenience calling the same code.
 export class TabAudioRecorderService {
   private recordingTabId: number | null = null;
 
   constructor(
-    private readonly outboxService: OutboxService = new OutboxService(),
-    private readonly historyService: RecordingHistoryService = new RecordingHistoryService(),
+    private readonly audioOutboxService: AudioOutboxService = new AudioOutboxService(),
     private readonly notificationService: NotificationService = new NotificationService(),
   ) {
     chrome.commands.onCommand.addListener(this.handleCommand);
@@ -48,8 +48,6 @@ export class TabAudioRecorderService {
   private handleCommand = (command: string): void => {
     if (command === "toggle-tab-recording") {
       this.toggleRecording().catch((error) => console.error("[HoverTranslate] toggle recording failed:", error));
-    } else if (command === "keep-tab-audio") {
-      this.keepAudio().catch((error) => console.error("[HoverTranslate] keep audio failed:", error));
     }
   };
 
@@ -62,16 +60,8 @@ export class TabAudioRecorderService {
       this.toggleRecording().then(sendResponse);
       return true;
     }
-    if (message?.action === "keepTabAudio") {
-      this.keepAudio().then(sendResponse);
-      return true;
-    }
     if (message?.action === "getTabRecordingStatus") {
       this.getStatus().then(sendResponse);
-      return true;
-    }
-    if (message?.action === "getRecordingHistory") {
-      this.historyService.getAll().then(sendResponse);
       return true;
     }
     return undefined;
@@ -108,16 +98,16 @@ export class TabAudioRecorderService {
   }
 
   public async toggleRecording(): Promise<{ success: boolean; recording: boolean; error?: string }> {
+    if (this.recordingTabId !== null) {
+      return this.stopRecording();
+    }
+    return this.startRecording();
+  }
+
+  private async startRecording(): Promise<{ success: boolean; recording: boolean; error?: string }> {
     const tab = await this.getActiveTab();
     if (!tab?.id) {
       return { success: false, recording: false, error: "no active tab" };
-    }
-
-    if (this.recordingTabId === tab.id) {
-      await chrome.runtime.sendMessage({ target: "offscreen", action: "stopTabRecording" });
-      this.recordingTabId = null;
-      this.notificationService.show("Recording stopped", tab.title ?? "");
-      return { success: true, recording: false };
     }
 
     try {
@@ -126,7 +116,7 @@ export class TabAudioRecorderService {
       const result = await chrome.runtime.sendMessage({ target: "offscreen", action: "startTabRecording", streamId }) as { success: boolean; error?: string };
 
       if (!result?.success) {
-        this.notificationService.show("Recording failed to start", result?.error ?? "unknown error");
+        this.notificationService.show("Recording failed to start", result?.error ?? "unknown error", true);
         return { success: false, recording: false, error: result?.error ?? "unknown error" };
       }
 
@@ -135,91 +125,51 @@ export class TabAudioRecorderService {
       return { success: true, recording: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : "failed to start recording";
-      this.notificationService.show("Recording failed to start", message);
+      this.notificationService.show("Recording failed to start", message, true);
       return { success: false, recording: false, error: message };
     }
   }
 
-  public async keepAudio(): Promise<{ success: boolean; error?: string }> {
-    if (this.recordingTabId === null) {
-      const message = "not recording — press start first";
-      this.notificationService.show("Nothing to keep", message);
-      return { success: false, error: message };
-    }
-
+  private async stopRecording(): Promise<{ success: boolean; recording: boolean; error?: string }> {
     const tab = await this.getActiveTab();
-    if (!tab || tab.id !== this.recordingTabId) {
-      const message = "switch to the tab you're recording first";
-      this.notificationService.show("Wrong tab", message);
-      return { success: false, error: message };
+    const recordedTabId = this.recordingTabId;
+    this.recordingTabId = null;
+
+    const result = await chrome.runtime.sendMessage({ target: "offscreen", action: "stopTabRecording" }) as StopRecordingResult;
+
+    if (!result?.success || !result.buffer || result.durationMs === undefined) {
+      const message = result?.error ?? "recording failed";
+      this.notificationService.show("Recording failed", message, true);
+      return { success: false, recording: false, error: message };
     }
 
-    const result = await chrome.runtime.sendMessage({ target: "offscreen", action: "keepTabRecording" }) as KeepRecordingResult;
-
-    if (!result?.sha256 || result.durationMs === undefined) {
-      const message = result?.error ?? "keep audio failed";
-      await this.historyService.add({
-        id: crypto.randomUUID(),
-        createdAt: Date.now(),
-        durationMs: null,
-        tabTitle: tab.title ?? "",
-        tabUrl: tab.url ?? "",
-        status: "failed",
-        errorMessage: message,
-      });
-      this.notificationService.show("Keep audio failed", message);
-      return { success: false, error: message };
+    let tabTitle = tab?.title ?? "";
+    let tabUrl = tab?.url ?? "";
+    if (tab?.id !== recordedTabId) {
+      // Active tab changed between recordedTabId and now — best effort,
+      // the recording itself is unaffected either way.
+      try {
+        const recordedTab = await chrome.tabs.get(recordedTabId!);
+        tabTitle = recordedTab.title ?? "";
+        tabUrl = recordedTab.url ?? "";
+      } catch { /* tab closed — keep whatever we have */ }
     }
 
-    const videoId = this.extractYoutubeVideoId(tab.url);
-    const captureId = crypto.randomUUID();
-
-    await this.outboxService.enqueue({
-      id: captureId,
-      // No text was selected for an audio-only capture — stabbur requires
-      // a non-empty selected_text (REQUIRED_CAPTURE_FIELDS), so this is a
-      // deliberate placeholder, not a stand-in for real text.
-      selected_text: "(audio capture)",
-      source: {
-        web: tab.url,
-        title: tab.title,
-        ...(videoId ? { youtube: videoId } : {}),
-      },
-      audio_blob: result.sha256,
-      // The whole uploaded clip is the selection (D11 — the wide clip is
-      // never trimmed): marking a narrower interesting span within it
-      // would need the operator to mark one, which isn't built here.
-      audio_sel_ms: [0, result.durationMs],
-    });
-    await this.outboxService.flushAll();
-
-    // Precisely check THIS entry, not outbox-wide counts — another
-    // unrelated capture could be stuck pending at the same time.
-    const stillQueued = await this.outboxService.has(captureId);
-
-    await this.historyService.add({
-      id: captureId,
+    const audioBlob = new Blob([result.buffer], { type: result.mimeType ?? "audio/webm" });
+    await this.audioOutboxService.add({
+      id: crypto.randomUUID(),
+      audio: audioBlob,
       createdAt: Date.now(),
       durationMs: result.durationMs,
-      tabTitle: tab.title ?? "",
-      tabUrl: tab.url ?? "",
-      status: stillQueued ? "queued" : "sent",
+      tabTitle,
+      tabUrl,
     });
 
     this.notificationService.show(
-      "Audio kept",
-      `${Math.round(result.durationMs / 1000)}s from "${tab.title ?? "this tab"}" ${stillQueued ? "— queued, will retry" : "— sent"}`,
+      "Recording saved",
+      `${Math.round(result.durationMs / 1000)}s from "${tabTitle || "this tab"}" — review it in the Audio tab`,
     );
 
-    return { success: true };
-  }
-
-  private extractYoutubeVideoId(url?: string): string | null {
-    if (!url) return null;
-    try {
-      return new URL(url).searchParams.get("v");
-    } catch {
-      return null;
-    }
+    return { success: true, recording: false };
   }
 }
