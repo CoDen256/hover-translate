@@ -13,6 +13,7 @@ import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import DeleteIcon from "@mui/icons-material/Delete";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import { useNotifications } from "@toolpad/core";
 
@@ -373,7 +374,7 @@ const AttachAudioPage: FC = () => {
         )}
         <List dense>
           {history.map((entry) => (
-            <ListItem key={entry.id} disableGutters>
+            <ListItem key={entry.id} disableGutters sx={{ display: "block" }}>
               <ListItemText
                 primary={
                   <Stack direction="row" spacing={1} alignItems="center">
@@ -385,9 +386,27 @@ const AttachAudioPage: FC = () => {
                 secondary={
                   entry.status === "failed"
                     ? entry.errorMessage
-                    : `${entry.durationMs ? Math.round(entry.durationMs / 1000) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}${entry.sha256 ? ` · sha256: ${entry.sha256.slice(0, 12)}…` : ""}`
+                    : `${entry.durationMs ? Math.round(entry.durationMs / 1000) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}`
                 }
               />
+              {entry.sha256 && (
+                <Stack direction="row" spacing={0.5} alignItems="center" sx={{ marginTop: 0.5 }}>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontFamily: "monospace", wordBreak: "break-all" }}
+                  >
+                    sha256: {entry.sha256}
+                  </Typography>
+                  <IconButton
+                    size="small"
+                    title="Copy hash"
+                    onClick={() => navigator.clipboard.writeText(entry.sha256!)}
+                  >
+                    <ContentCopyIcon sx={{ fontSize: 14 }} />
+                  </IconButton>
+                </Stack>
+              )}
             </ListItem>
           ))}
         </List>
