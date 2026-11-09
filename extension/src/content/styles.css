@@ -51,9 +51,10 @@
 }
 
 .ht-tooltip-matrix-provider {
-    font-size: 0.75em;
-    opacity: 0.75;
+    font-size: 0.4em;
+    opacity: 0.6;
     white-space: nowrap;
+    letter-spacing: 0.01em;
 }
 
 .ht-tooltip-matrix-candidates {

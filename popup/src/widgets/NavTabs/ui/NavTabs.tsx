@@ -19,8 +19,8 @@ export const NavTabs = () => {
     { label: t("tabLabel", { ns: "settings" }), value: RouterPath.settings },
     { label: t("tabLabel", { ns: "customize" }), value: RouterPath.customize },
     { label: t("tabLabel", { ns: "dictionary" }), value: RouterPath.dictionary },
-    { label: "Quick Note", value: RouterPath.quickNote },
-    { label: "Attach Audio", value: RouterPath.attachAudio },
+    { label: "Note", value: RouterPath.quickNote },
+    { label: "Audio", value: RouterPath.attachAudio },
     { label: t("tabLabel", { ns: "about" }), value: RouterPath.about },
     { label: t("tabLabel", { ns: "debug" }), value: RouterPath.debug },
   ];
@@ -33,11 +33,30 @@ export const NavTabs = () => {
     <Tabs
       value={location.pathname}
       onChange={handleChange}
-      variant="fullWidth"
-      sx={{ borderBottom: 1, borderColor: "divider", marginBottom: "16px" }}
+      variant="scrollable"
+      scrollButtons="auto"
+      allowScrollButtonsMobile
+      sx={{
+        borderBottom: 1,
+        borderColor: "divider",
+        marginBottom: "16px",
+        minHeight: "36px",
+      }}
     >
       {tabs.map((tab) => (
-        <Tab key={tab.value} label={tab.label} value={tab.value} title={tab.label} sx={{ whiteSpace: "nowrap" }} />
+        <Tab
+          key={tab.value}
+          label={tab.label}
+          value={tab.value}
+          title={tab.label}
+          sx={{
+            whiteSpace: "nowrap",
+            minWidth: "auto",
+            minHeight: "36px",
+            padding: "6px 10px",
+            fontSize: "0.75rem",
+          }}
+        />
       ))}
     </Tabs>
   );
