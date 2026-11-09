@@ -257,18 +257,38 @@
 
 ### 10. Stabbur client and the manual note path
 
-- [ ] 10.1 A `StabburClient`: `createNote`, `createCapture`, `uploadBlob`,
-      `patchNote`, `listUnattachedCaptures`.
-- [ ] 10.2 Popup quick-note surface (D8): text field, optional translate,
-      save. `POST /api/notes` with `origin="manual"`, `type` defaulting to
-      `word`, `source_lang` defaulting to `no`.
-- [ ] 10.3 Carry any obtained translations into the note as
-      `[{lang, text}]`.
-- [ ] 10.4 Keep this surface strictly separate from capture. No "include
-      page info" option on it — `origin` is immutable in stabbur and a manual
-      note can never be corrected into a capture (D8).
-- [ ] 10.5 Verify against stabbur **as it stands today** — this task needs no
-      stabbur change and should be proven before phase 3's dependency lands.
+- [x] 10.1 `extension/src/common/services/StabburClient.ts`: `createNote`,
+      `createCapture`, `uploadBlob` (multipart `POST /blobs`), `patchNote`,
+      `listUnattachedCaptures` (`GET /api/captures?unattached=true`), plus
+      `listAuthoringNotes` (`GET /api/notes/authoring`) needed by task 14.
+      All go through one private `authorizedFetch()` that throws
+      `StabburNotConfiguredError` when host/token are unset — the task 6.4
+      "report not configured" requirement, now on the capture side too.
+- [x] 10.2 New `popup/src/pages/QuickNotePage`: text field, type select
+      (defaults to `word`), source-language field (defaults to the
+      operator's configured `sourceLanguageCode` mapped through
+      `toStabburSourceLang`, editable), a "Translate" button, and "Save
+      note" → `StabburClient.createNote({origin: "manual", type,
+      source_lang, text, translations})`. Added as its own popup tab (not
+      folded into Settings or Dictionary).
+- [x] 10.3 "Translate" fans out one `SmiaClient.translate()` call per
+      configured target language (using the operator's first configured
+      provider) and collects non-empty results into
+      `translations: [{lang, text}]` exactly as `POST /api/notes` expects.
+- [x] 10.4 `QuickNotePage` has no page-selection input, no URL/title field,
+      no "include page info" checkbox — it only ever posts `origin:
+      "manual"`. Capture (task 11) is a disjoint UI surface with its own
+      creation path; neither page imports from the other.
+- [x] 10.5 Verified against a live local stabbur instance (`docker compose
+      up -d stabbur-backend` in `~/dev/stabbur`, Postgres already running):
+      `curl -X POST http://localhost:5056/api/notes` with the **exact**
+      payload shape `StabburClient.createNote`/`QuickNotePage` send
+      (`{origin:"manual", type:"word", source_lang:"no", text, translations:
+      [{lang,text}, ...]}`) returns `201` with a well-formed note — proves
+      the client's request shape against stabbur as it stands today, no
+      stabbur change needed. Clicking through the actual popup UI in a
+      loaded Chrome profile was not done by this session (same handoff as
+      4.3/8.5).
 
 ### 11. Text capture
 

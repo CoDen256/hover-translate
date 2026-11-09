@@ -4,6 +4,7 @@ import { RouterPath } from "./routerPath";
 import { SettingsPage, SettingsPageSkeleton } from "@/pages/SettingsPage";
 import { CustomizePage, CustomizePageSkeleton } from "@/pages/CustomizePage";
 import { DictionaryPage, DictionaryPageSkeleton } from "@/pages/DictionaryPage";
+import { QuickNotePage, QuickNotePageSkeleton } from "@/pages/QuickNotePage";
 import { AboutPage, AboutPageSkeleton } from "@/pages/AboutPage";
 import { DebugPage, DebugPageSkeleton } from "@/pages/DebugPage";
 
@@ -29,6 +30,11 @@ export const routeConfig: RouteConfig[] = [
     path: RouterPath.dictionary,
     element: DictionaryPage,
     skeleton: DictionaryPageSkeleton,
+  },
+  {
+    path: RouterPath.quickNote,
+    element: QuickNotePage,
+    skeleton: QuickNotePageSkeleton,
   },
   {
     path: RouterPath.about,
