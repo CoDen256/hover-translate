@@ -1,9 +1,13 @@
-// Pure recorder — no stabbur/storage calls here at all. Keeping this
-// document's job to exactly "turn a tabCapture stream into audio bytes
-// and hand them back" avoids relying on whatever this context does or
-// doesn't support beyond getUserMedia/MediaRecorder, and keeps every
-// chrome.storage-touching call (uploads, outbox, history) in the
-// background, where it's known to work.
+import { AudioOutboxService } from "../common/services/audioOutboxService.ts";
+
+// Recorder + local persistence. Writes the finished clip directly into
+// IndexedDB (a standard web API, available in this document regardless of
+// whether chrome.storage is) instead of handing the raw bytes back to the
+// background over chrome.runtime.sendMessage — passing a multi-second
+// audio ArrayBuffer through extension messaging is an unnecessary risk
+// (message-size limits, serialization edge cases) for no benefit, since
+// this document can just store it itself and return a lightweight
+// {id, durationMs} instead.
 const TIMESLICE_MS = 1000;
 
 interface Chunk {
@@ -15,7 +19,11 @@ interface OffscreenMessage {
   target?: string;
   action?: string;
   streamId?: string;
+  tabTitle?: string;
+  tabUrl?: string;
 }
+
+const audioOutboxService = new AudioOutboxService();
 
 // The raw tabCapture stream (holds both the audio track we use and a video
 // track we never use) — kept only so stopRecording() can stop every track
@@ -57,7 +65,12 @@ async function startRecording(streamId: string): Promise<void> {
   // monitor/recorder below (a stopped-but-present video track in a
   // MediaRecorder's input can produce a malformed container).
   rawStream.getVideoTracks().forEach((track) => track.stop());
-  const audioStream = new MediaStream(rawStream.getAudioTracks());
+  const audioTracks = rawStream.getAudioTracks();
+  if (audioTracks.length === 0) {
+    releaseMedia();
+    throw new Error("tab capture returned no audio track — is the tab actually playing sound?");
+  }
+  const audioStream = new MediaStream(audioTracks);
 
   // chrome.tabCapture silences the tab's own audio output once captured —
   // documented Chrome behavior. Re-piping the captured stream back out
@@ -87,8 +100,8 @@ function releaseMedia(): void {
   }
 }
 
-// Stops without producing a result — used when starting a new recording
-// (if one was already running) or on an explicit discard.
+// Stops without persisting anything — used when starting a new recording
+// (if one was already running).
 async function stopAndDiscard(): Promise<void> {
   if (recorder && recorder.state !== "inactive") {
     await new Promise<void>((resolve) => {
@@ -105,18 +118,22 @@ function isRecording(): boolean {
   return recorder !== null && recorder.state === "recording";
 }
 
-async function finishRecording(): Promise<{ buffer: ArrayBuffer; mimeType: string; durationMs: number } | { error: string }> {
+async function finishRecording(
+  tabTitle: string,
+  tabUrl: string,
+): Promise<{ id: string; durationMs: number } | { error: string }> {
   if (!recorder || recorder.state === "inactive") {
     return { error: "not recording" };
   }
 
   const activeRecorder = recorder;
+  const startedAt = recordingStartedAt;
   await new Promise<void>((resolve) => {
     activeRecorder.onstop = () => resolve();
     activeRecorder.stop();
   });
 
-  const durationMs = Date.now() - recordingStartedAt;
+  const durationMs = Date.now() - startedAt;
   releaseMedia();
   recorder = null;
 
@@ -129,8 +146,17 @@ async function finishRecording(): Promise<{ buffer: ArrayBuffer; mimeType: strin
   const clip = new Blob(ordered.map((c) => c.blob), { type: "audio/webm" });
   chunks = [];
 
-  const buffer = await clip.arrayBuffer();
-  return { buffer, mimeType: clip.type, durationMs };
+  const id = crypto.randomUUID();
+  await audioOutboxService.add({
+    id,
+    audio: clip,
+    createdAt: Date.now(),
+    durationMs,
+    tabTitle,
+    tabUrl,
+  });
+
+  return { id, durationMs };
 }
 
 chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendResponse) => {
@@ -144,12 +170,10 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
   }
 
   if (message.action === "stopTabRecording") {
-    finishRecording().then((result) => {
+    finishRecording(message.tabTitle ?? "", message.tabUrl ?? "").then((result) => {
       if ("error" in result) {
         sendResponse({ success: false, error: result.error });
       } else {
-        // ArrayBuffer is structured-clonable over chrome.runtime messaging —
-        // no base64/JSON round trip needed.
         sendResponse({ success: true, ...result });
       }
     });

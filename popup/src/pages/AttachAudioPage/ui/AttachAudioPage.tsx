@@ -203,16 +203,26 @@ const AttachAudioPage: FC = () => {
   const [recording, setRecording] = useState(false);
   const [recordingTabTitle, setRecordingTabTitle] = useState<string | undefined>();
   const [toggling, setToggling] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [localRecordings, setLocalRecordings] = useState<AudioOutboxEntry[]>([]);
   const [history, setHistory] = useState<RecordingHistoryEntry[]>([]);
 
   const refreshStatus = useCallback(() => {
-    chrome.runtime.sendMessage({ action: "getTabRecordingStatus" }, (response: { recording: boolean; tabTitle?: string }) => {
+    chrome.runtime.sendMessage({ action: "getTabRecordingStatus" }, (response: { recording: boolean; tabTitle?: string; elapsedMs?: number }) => {
       if (!response) return;
       setRecording(response.recording);
       setRecordingTabTitle(response.tabTitle);
+      setElapsedMs(response.elapsedMs ?? 0);
     });
   }, []);
+
+  // Live ticking timer while recording — directly answers "is this
+  // actually running, and for how long" without having to guess.
+  useEffect(() => {
+    if (!recording) return;
+    const interval = setInterval(refreshStatus, 1000);
+    return () => clearInterval(interval);
+  }, [recording, refreshStatus]);
 
   const refreshLocalRecordings = useCallback(async () => {
     const entries = await audioOutboxService.getAll();
@@ -238,9 +248,10 @@ const AttachAudioPage: FC = () => {
       }
       refreshStatus();
       if (!response?.recording) {
-        // A stop just finished (or failed) — either way, the local
-        // recordings list may have changed.
-        setTimeout(refreshLocalRecordings, 300);
+        // A stop just finished — the IndexedDB write already completed
+        // before this response arrived (offscreen awaits it before
+        // replying), so no delay is needed here.
+        refreshLocalRecordings();
       }
     });
   }, [notifications, refreshStatus, refreshLocalRecordings]);
@@ -320,7 +331,9 @@ const AttachAudioPage: FC = () => {
         <Stack direction="row" spacing={1} alignItems="center">
           {recording && <FiberManualRecordIcon color="error" fontSize="small" />}
           <Typography variant="body2" color={recording ? "error" : "text.secondary"}>
-            {recording ? `Recording "${recordingTabTitle ?? "this tab"}"` : "Not recording"}
+            {recording
+              ? `Recording "${recordingTabTitle ?? "this tab"}" — ${Math.floor(elapsedMs / 1000)}s`
+              : "Not recording"}
           </Typography>
         </Stack>
         <Button
