@@ -69,6 +69,12 @@ export class VideoController {
     return document.querySelector("video");
   }
 
+  /** Current playback position in milliseconds, or null with no <video>. */
+  public get currentTimeMs(): number | null {
+    const video = this.getVideoElement();
+    return video ? Math.round(video.currentTime * 1000) : null;
+  }
+
   public dispose(): void {
     const video = this.getVideoElement();
     if (video) {

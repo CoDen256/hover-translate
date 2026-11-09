@@ -55,4 +55,12 @@ export interface ISiteAdapter {
    * events before they reach subtitle spans.
    */
   readonly usePointerDelegation?: boolean;
+
+  /**
+   * Optional: returns this page's video id for capture provenance
+   * (stabbur-capture spec). A timecode asserts provenance only — it never
+   * implies audio was captured. Sites with no stable per-video id (or
+   * where it isn't needed) leave this unset.
+   */
+  getVideoId?(): string | null;
 }

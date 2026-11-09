@@ -19,6 +19,14 @@
   "background": {
     "service_worker": "extension/dist/background.bundle.js"
   },
+  "commands": {
+    "capture-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "Capture the current page selection to stabbur"
+    }
+  },
   "web_accessible_resources": [
     {
       "resources": ["*.*"],

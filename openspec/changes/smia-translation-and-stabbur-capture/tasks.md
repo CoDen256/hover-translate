@@ -292,18 +292,46 @@
 
 ### 11. Text capture
 
-- [ ] 11.1 A page-selection path. There is none today — no
-      `window.getSelection()` anywhere in this repo. Add `contextMenus` or a
-      keyboard shortcut (choose one and record why).
-- [ ] 11.2 Build `source = {web: url, title}`, plus surrounding context for
-      `context_text`. Decide and record how much context is "surrounding".
-- [ ] 11.3 On a site adapter's page, extend `source` to
-      `{youtube: videoId, cueStartMs, cueEndMs, url, title}` using
-      `YouTubeSiteAdapter` + `videoController.currentTime`.
-- [ ] 11.4 Confirm a YouTube capture sends **no audio and requests none**
-      (spec: a timecode asserts provenance only).
-- [ ] 11.5 Generate the capture's UUID at capture time and persist it with
-      the outbox entry (D9) — not at send time.
+- [x] 11.1 Chose a **keyboard shortcut** (`chrome.commands`, manifest
+      `"commands"` → `capture-selection`, default `Alt+Shift+C`) over
+      `contextMenus`. Reason recorded in `captureCommandService.ts`:
+      video sites (YouTube/Netflix/Cineby) commonly intercept right-click
+      with their own player context menu, so a context-menu entry risks
+      not even appearing; a global shortcut fires regardless of which
+      element has focus or handles `contextmenu`. The background's new
+      `CaptureCommandService` listens for the command and forwards
+      `{action: "captureSelection"}` to the active tab via
+      `chrome.tabs.sendMessage`; the content script's new
+      `CaptureService` (registered in `content.ts`'s graph, independent
+      of whether a site adapter matched the page) handles it with
+      `window.getSelection()`.
+- [x] 11.2 `source = {web: location.href, title: document.title}` always.
+      `context_text` = the selection range's closest block-level ancestor
+      (`p, div, section, article, li, blockquote`) full text, trimmed and
+      capped at 500 characters — recorded in `captureService.ts` as the
+      definition of "surrounding": a reasonable one-paragraph/one-block
+      span without letting an accidental whole-page selection balloon the
+      capture payload.
+- [x] 11.3 `ISiteAdapter` gained an optional `getVideoId?(): string | null`
+      (only `YouTubeSiteAdapter` implements it, via `?v=` in
+      `location.search`); `VideoController` gained a public `currentTimeMs`
+      getter. When the active adapter exposes a video id, `source` extends
+      to `{web, title, youtube, cueStartMs, cueEndMs}` — `cueStartMs` and
+      `cueEndMs` are both set to the same `currentTimeMs` snapshot (a true
+      cue-range isn't tracked on the page-selection path, only the
+      hovered-word tooltip path has one; recorded as a deliberate
+      simplification, not an oversight).
+- [x] 11.4 Confirmed by construction (no `audio_blob`/`audio_sel_ms` field
+      is ever set by `CaptureService`) and verified live: `POST
+      /api/captures` with a `{youtube, cueStartMs, cueEndMs, ...}` source
+      and no audio fields returns `201` with `audio_blob: null` on both
+      the capture and the promoted note — no audio-related request was
+      made at any point.
+- [x] 11.5 `CaptureService.captureCurrentSelection()` calls
+      `crypto.randomUUID()` once, inline with building the rest of the
+      capture params, before any network call — today it's sent directly;
+      task 12's outbox will be the thing that *persists* that same id
+      across a retry instead of regenerating it, per D9.
 
 ### 12. Outbox
 

@@ -5,6 +5,7 @@ import { SubtitleCore } from "./core/subtitleCore.ts";
 import { TooltipService } from "./services/tooltipService.ts";
 import { VideoController } from "./core/videoController.ts";
 import { MutationObserverService } from "./services/mutationObserverService.ts";
+import { CaptureService } from "./services/captureService.ts";
 import { TranslatorFactory } from "../common/translators/TranslatorFactory.ts";
 import { SiteAdapterRegistry } from "../common/adapters/SiteAdapterRegistry.ts";
 import { YouTubeSiteAdapter } from "../common/adapters/YouTubeSiteAdapter.ts";
@@ -24,19 +25,23 @@ function injectAdapterStyles(styles: string, id: string): void {
 }
 
 interface ContentGraph {
-  tooltipService: TooltipService;
-  subtitleCore: SubtitleCore;
   videoController: VideoController;
-  mutationObserverService: MutationObserverService;
+  captureService: CaptureService;
+  subtitles: {
+    tooltipService: TooltipService;
+    subtitleCore: SubtitleCore;
+    mutationObserverService: MutationObserverService;
+  } | null;
 }
 
 let activeGraph: ContentGraph | null = null;
 
 function disposeActiveGraph(): void {
   if (!activeGraph) return;
-  activeGraph.mutationObserverService.dispose();
-  activeGraph.tooltipService.dispose();
-  activeGraph.subtitleCore.dispose();
+  activeGraph.subtitles?.mutationObserverService.dispose();
+  activeGraph.subtitles?.tooltipService.dispose();
+  activeGraph.subtitles?.subtitleCore.dispose();
+  activeGraph.captureService.dispose();
   activeGraph.videoController.dispose();
   activeGraph = null;
 }
@@ -45,25 +50,34 @@ const main = async () => {
   try {
     disposeActiveGraph();
 
+    // Capture (task 11) works on any page the content script runs on, not
+    // only the sites with a matching ISiteAdapter — `adapter` may be null
+    // here, and CaptureService degrades to generic {web, title} provenance.
     const adapter = SiteAdapterRegistry.getActiveAdapter();
-    if (!adapter) return;
 
-    if (adapter.styles) {
+    if (adapter?.styles) {
       injectAdapterStyles(adapter.styles, "ht-adapter-styles");
     }
 
-    const settings = await chrome.storage.sync.get("settings");
-
-    const providers: string[] = settings?.settings?.providers?.length ? settings.settings.providers : ["google"];
-    const googleFallback = TranslatorFactory.create("google");
-
-    const translationCore = new TranslationCore(providers, googleFallback);
-    const tooltipService = new TooltipService(translationCore, adapter);
-    const subtitleCore = new SubtitleCore(tooltipService, adapter);
     const videoController = new VideoController();
-    const mutationObserverService = new MutationObserverService(subtitleCore, videoController, tooltipService, adapter);
+    const captureService = new CaptureService(adapter, videoController);
 
-    activeGraph = { tooltipService, subtitleCore, videoController, mutationObserverService };
+    let subtitles: ContentGraph["subtitles"] = null;
+    if (adapter) {
+      const settings = await chrome.storage.sync.get("settings");
+
+      const providers: string[] = settings?.settings?.providers?.length ? settings.settings.providers : ["google"];
+      const googleFallback = TranslatorFactory.create("google");
+
+      const translationCore = new TranslationCore(providers, googleFallback);
+      const tooltipService = new TooltipService(translationCore, adapter);
+      const subtitleCore = new SubtitleCore(tooltipService, adapter);
+      const mutationObserverService = new MutationObserverService(subtitleCore, videoController, tooltipService, adapter);
+
+      subtitles = { tooltipService, subtitleCore, mutationObserverService };
+    }
+
+    activeGraph = { videoController, captureService, subtitles };
   } catch (error) {
     console.error(error);
   }

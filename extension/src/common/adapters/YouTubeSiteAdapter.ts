@@ -24,4 +24,8 @@ export class YouTubeSiteAdapter implements ISiteAdapter {
   getStyleReferenceElement(): HTMLElement | null {
     return document.querySelector<HTMLElement>(this.captionSegmentSelector);
   }
+
+  getVideoId(): string | null {
+    return new URLSearchParams(window.location.search).get("v");
+  }
 }
