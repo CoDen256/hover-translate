@@ -43,8 +43,15 @@ export class SettingsService {
   private async handleExtensionUpdate() {
     this.migrateSettings();
     this.migrateTooltipTheme();
+    this.removeStaleAnkiData();
 
     this.storageService.set("updatedAt", Date.now(), "sync");
+  }
+
+  private async removeStaleAnkiData() {
+    await this.storageService.remove("ankiSettings", "sync");
+    await this.storageService.remove("ankiCredentials", "local");
+    await this.storageService.remove("ankiHistory", "local");
   }
 
   private async migrateSettings() {

@@ -14,9 +14,6 @@ dotenv.config({ path: resolve(__dirname, "../.env") });
 export default defineConfig({
   plugins: [react(), svgr()],
   base: "./",
-  define: {
-    __API_URL__: JSON.stringify(process.env.API_URL),
-  },
   resolve: {
     alias: {
       "@": resolve(__dirname, "./src"),

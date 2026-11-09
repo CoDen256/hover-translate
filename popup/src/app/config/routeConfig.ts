@@ -1,14 +1,11 @@
 import { FC, ReactNode } from "react";
 
 import { RouterPath } from "./routerPath";
-// import { LoginPage } from "@/pages/LoginPage";
-// import { AuthGuard } from "../guards/AuthGuard.tsx";
 import { SettingsPage, SettingsPageSkeleton } from "@/pages/SettingsPage";
 import { CustomizePage, CustomizePageSkeleton } from "@/pages/CustomizePage";
 import { DictionaryPage, DictionaryPageSkeleton } from "@/pages/DictionaryPage";
 import { AboutPage, AboutPageSkeleton } from "@/pages/AboutPage";
 import { DebugPage, DebugPageSkeleton } from "@/pages/DebugPage";
-import { SyncPage, SyncPageSkeleton } from "@/pages/SyncPage";
 
 export interface RouteConfig {
   path: string,
@@ -18,27 +15,20 @@ export interface RouteConfig {
 }
 
 export const routeConfig: RouteConfig[] = [
-  // {
-  //   path: RouterPath.login,
-  //   element: LoginPage,
-  // },
   {
     path: RouterPath.settings,
     element: SettingsPage,
     skeleton: SettingsPageSkeleton,
-    // guards: [AuthGuard]
   },
   {
     path: RouterPath.customize,
     element: CustomizePage,
     skeleton: CustomizePageSkeleton,
-    // guards: [AuthGuard]
   },
   {
     path: RouterPath.dictionary,
     element: DictionaryPage,
     skeleton: DictionaryPageSkeleton,
-    // guards: [AuthGuard]
   },
   {
     path: RouterPath.about,
@@ -49,10 +39,5 @@ export const routeConfig: RouteConfig[] = [
     path: RouterPath.debug,
     element: DebugPage,
     skeleton: DebugPageSkeleton,
-  },
-  {
-    path: RouterPath.sync,
-    element: SyncPage,
-    skeleton: SyncPageSkeleton,
   },
 ];

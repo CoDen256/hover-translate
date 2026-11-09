@@ -101,12 +101,6 @@ export class MessageService {
 
   private setupMessageListeners(): void {
     chrome.runtime.onMessage.addListener((message, _, sendResponse) => {
-      if (message.action === "openPopup") {
-        chrome.action.openPopup()
-          .then(() => sendResponse({ success: true }))
-          .catch(() => sendResponse({ success: false }));
-      }
-
       if (message.action === "getAvailableLanguages") {
         const translator = TranslatorFactory.create(message.value);
         translator.getAvailableLanguages().then((availableLanguages) => {

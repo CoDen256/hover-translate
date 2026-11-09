@@ -15,7 +15,6 @@ export default tseslint.config(
         ...globals.browser,
         ...globals.webextensions,
         ...globals.node,
-        __API_URL__: "readonly",
       },
     },
     plugins: {
