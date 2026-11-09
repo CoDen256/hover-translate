@@ -335,19 +335,52 @@
 
 ### 12. Outbox
 
-- [ ] 12.1 Text outbox in `chrome.storage.local`, alongside
-      `savedTranslations`.
-- [ ] 12.2 Audio outbox in **IndexedDB** — `chrome.storage` cannot hold
-      recordings (D9).
-- [ ] 12.3 Flush ordering: `POST /blobs` → sha256 → `POST /api/captures`.
-      Retry the whole entry with its original id on failure.
-- [ ] 12.4 Verify the retry-after-lost-response case produces exactly one
-      note (the reason the id exists).
-- [ ] 12.5 Surface pending/failed count in the popup. A silent outbox is
-      indistinguishable from a working one.
-- [ ] 12.6 Decide and record whether a flushed entry leaves
-      `savedTranslations` or stays as a browsable local dictionary (design
-      Open Questions).
+- [x] 12.1 `OutboxService` (new) stores `CaptureOutboxEntry[]` under its own
+      `captureOutbox` key in `chrome.storage.local` — a sibling key next to
+      `savedTranslations`, not a reuse of it (12.6 resolves why not).
+      `CaptureService` (task 11) no longer calls `StabburClient` directly:
+      it sends `{action: "enqueueCapture", data}` to the background, and
+      the new `CaptureOutboxBackgroundService` owns `enqueue()` +
+      `flushAll()` — delivery no longer depends on the originating
+      tab/content-script instance surviving.
+- [x] 12.2 `AudioOutboxService` (new) wraps a dedicated IndexedDB database
+      (`hover-translate-audio-outbox`), keyed by the same client-generated
+      capture id, storing the raw `Blob`. Scaffolded now with
+      `add`/`getAll`/`remove` — task 13's recorder is its first producer;
+      nothing populates it yet.
+- [x] 12.3 For a **text-only** entry (everything this phase can produce —
+      task 13 hasn't landed audio yet) the flush is just `POST
+      /api/captures` with the entry's original `params` unchanged,
+      retried as a whole on failure with the same `id`. The full `POST
+      /blobs` → sha256 → `POST /api/captures` ordering is task 13/14's
+      concern: once a recording is uploaded and hashed, its `audio_blob`
+      sha256 is set on the `CaptureOutboxEntry.params` *before* it ever
+      reaches this same capture outbox, so `OutboxService.flushAll()`
+      needs no separate audio-aware code path — the blob step happens
+      upstream of it, not inside it.
+- [x] 12.4 Verified directly against stabbur: posted the identical
+      `{id, selected_text, source}` to `POST /api/captures` twice in a
+      row (simulating a lost-response retry) — both responses returned
+      the **same** `note.id`, and `GET /api/notes/authoring?q=...`
+      confirmed exactly one matching note exists. stabbur's replay-by-id
+      resolution (confirmed in `routes/captures.py`) is what
+      `OutboxService.flushAll()` relies on; no duplicate-suppression
+      logic is needed on the extension side.
+- [x] 12.5 New `popup/src/widgets/OutboxStatus`: a `pending`/`failed` chip
+      pair plus a manual "retry now" button, rendered in `Page`'s toolbar
+      on every popup page (not just one). Reads counts via a
+      `getOutboxStatus` message and renders nothing when the outbox is
+      empty — present only when there's something to see.
+- [x] 12.6 **Decided**: `savedTranslations` (the hover-tooltip
+      "save-to-dictionary" left-click action's local word list) is kept
+      entirely separate from the capture outbox and is untouched by this
+      change — nothing in this proposal routes `savedTranslations` entries
+      through stabbur, so there is no "flushed entry" of that kind to
+      remove from it. It remains what it always was: a permanent,
+      browsable local dictionary (Dictionary page + `ExportTranslations`
+      both keep working exactly as before). The open question in
+      design.md only applies if/when `savedTranslations` itself becomes a
+      stabbur-bound outbox, which this change does not do.
 
 ### 13. Tab audio capture
 

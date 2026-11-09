@@ -1,4 +1,3 @@
-import { StabburClient } from "../../common/services/StabburClient.ts";
 import { ISiteAdapter } from "../../common/adapters/ISiteAdapter.ts";
 import { VideoController } from "../core/videoController.ts";
 import { CaptureSource } from "../../common/types/stabbur.ts";
@@ -15,7 +14,6 @@ export class CaptureService {
   constructor(
     private readonly siteAdapter: ISiteAdapter | null,
     private readonly videoController: VideoController,
-    private readonly stabburClient: StabburClient = new StabburClient(),
   ) {
     chrome.runtime.onMessage.addListener(this.handleMessage);
   }
@@ -67,19 +65,21 @@ export class CaptureService {
     const contextText = this.getContextText(range);
     const source = this.buildSource();
 
-    try {
-      await this.stabburClient.createCapture({
+    // Enqueued in the background (task 12's outbox), not sent directly from
+    // here — delivery then no longer depends on this tab/content-script
+    // instance staying alive, and a failed send is retried rather than lost.
+    chrome.runtime.sendMessage({
+      action: "enqueueCapture",
+      data: {
         // Generated at capture time, not send time (task 11.5) — reused on
-        // every outbox retry (task 12) so a lost-response retry never mints
-        // a duplicate note.
+        // every outbox retry (D9) so a lost-response retry never mints a
+        // duplicate note.
         id: crypto.randomUUID(),
         selected_text: selectedText,
         source,
         source_lang: toStabburSourceLang(state.settings.sourceLanguageCode),
         context_text: contextText || undefined,
-      });
-    } catch (error) {
-      console.error("[HoverTranslate] Capture failed:", error);
-    }
+      },
+    }).catch((error) => console.error("[HoverTranslate] Capture enqueue failed:", error));
   }
 }
