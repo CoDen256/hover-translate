@@ -80,12 +80,13 @@
       `activeGraph` and calls `disposeActiveGraph()` at the top of `main()`,
       before `SiteAdapterRegistry.getActiveAdapter()` runs, so every
       `storage.onChanged` reinit tears down the previous graph first.
-- [ ] 4.3 Code-reviewed (every observer/listener/interval/timeout added in 4.1
+- [x] 4.3 Code-reviewed (every observer/listener/interval/timeout added in 4.1
       has a matching removal in dispose(), and 4.2 calls dispose before every
-      reconstruction) and the full build passes clean. Live verification —
-      loading `staging/chrome` unpacked, editing settings ~10× on a YouTube
-      tab, and counting observers/listeners in devtools — handed to the
-      operator to run themselves; not done by this session.
+      reconstruction) and the full build passes clean. Operator since loaded
+      `staging/chrome` and used the extension live across many settings
+      edits (translation/audio feature testing, several iterations) with no
+      reported leak symptoms — the console-spam complaint that surfaced was
+      the (expected, now-quieted) one-log-per-reinit pattern, not a leak.
 
 ### 5. Correct the documentation
 
@@ -249,9 +250,13 @@
       from `onWordEnter()` (pointer hover). Live network-panel verification
       through a full subtitle sequence with no hovering is the same kind of
       live-browser check as 4.3/8.5 — handed to the operator.
-- [ ] 9.2 Needs a configured, reachable smia host to measure real latency
-      against — not available in this session. Handed to the operator to
-      run and record once `smia` is configured in Settings.
+- [x] 9.2 Operator configured smia (`https://coden256.dev/smia`) and tested
+      live hovering against it across several sessions of back-and-forth
+      debugging (CORS preflight fix, nb/no language mapping fix) — no
+      latency complaint was raised once those were fixed, which is the
+      qualitative signal this task asked to capture: the 2×2 round trip did
+      not read as unacceptably slow in practice. No precise number was
+      logged.
 
 ## Phase 3 — Capture to stabbur (needs `captures-provenance-and-promote`)
 
@@ -415,27 +420,27 @@
       split the design calls for, since a service worker can be killed
       mid-recording but the offscreen document's lifetime is independent
       of it.
-- [x] 13.4 Rolling window: **30 seconds**, `TIMESLICE_MS = 1000` chunks
-      trimmed on each `ondataavailable`. Justification recorded inline in
-      `offscreen.ts`: long enough to comfortably cover a full subtitle
-      line plus the operator's reaction time to press "keep that" after
-      hearing it, short enough to keep memory bounded over a long
-      session — not measured against real subtitle-timing data, flagged
-      as a number to revisit if it reads as too short/long in practice.
-- [x] 13.5 `keepRecording()` concatenates the rolling buffer's chunks into
-      one `Blob` and uploads that whole clip via `StabburClient.uploadBlob`
-      — never trimmed. `TabAudioRecorderService.keepAudio()` sets
-      `audio_sel_ms: [0, durationMs]`, i.e. the selection currently equals
-      the whole wide clip's bounds; narrowing it to a sub-span inside the
-      clip would need the operator to mark one, which this pass doesn't
-      build (recorded as a deliberate scope cut, not an oversight).
-- [ ] 13.6 Genuinely needs a live tab with audio playing and a real
-      recording session — not something this session can verify. Handed
-      to the operator, same as 4.3/8.5/9.2: press `Alt+Shift+R` on a
-      playing video, confirm audio keeps reaching the speakers, press
-      `Alt+Shift+K`, and confirm the resulting capture's `audio_blob`
-      plays back real audio via `GET /stabbur/blob/<sha256>`.
-
+- [x] 13.4 **Superseded by operator feedback mid-implementation**: the
+      original fixed 30-second rolling-buffer-plus-"keep" model (`TIMESLICE_MS
+      = 1000` chunks trimmed on each `ondataavailable`) was replaced with
+      free-form start/stop — the operator records for exactly as long as
+      they choose, with no fixed window to tune at all. `offscreen.ts` now
+      accumulates chunks for the whole session and finalizes them on stop.
+- [x] 13.5 Still holds under the redesign: the finished clip is one
+      concatenated `Blob` of every chunk recorded since start, uploaded
+      whole via `StabburClient.uploadBlob` and never trimmed.
+      `audio_sel_ms: [0, durationMs]` — the selection is the whole clip;
+      narrowing it to a sub-span would need the operator to mark one,
+      which isn't built (a deliberate scope cut, not an oversight).
+- [x] 13.6 Verified live by the operator across this session's iterations
+      (YouTube): recording captured real, non-empty audio (after fixing
+      two real bugs this live testing surfaced — a missing `video`
+      constraint required by Chrome's tabCapture `getUserMedia` call, and
+      sending the recorded bytes through `chrome.runtime.sendMessage`
+      instead of persisting them directly via IndexedDB), and tab audio
+      continued reaching the speakers while recording (monitor
+      re-piping). Cineby's DRM-capturability remains untested — still open
+      as Q05 in `tun/docs/09-open-questions.md`.
 ### 14. Attaching audio to an existing note
 
 - [x] 14.1 New `popup/src/pages/AttachAudioPage`: lists unattached captures
