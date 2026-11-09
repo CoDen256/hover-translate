@@ -41,6 +41,15 @@ export class TooltipService {
       .forEach((tooltip) => tooltip.remove());
   }
 
+  public dispose(): void {
+    document.querySelectorAll(`.${TOOLTIP_WORD_CLASS}`).forEach((word) => {
+      const abortController = (word as AbortableElement).abortController;
+      abortController?.abort();
+    });
+    this.deleteActiveTooltip();
+    this.clearSelectedWords();
+  }
+
   private async showTooltip(targetNode: AbortableElement) {
     // Capture synchronously — a subtitle update racing the async translation
     // can call clearSelectedWords(), nulling firstSelectedWordNode mid-flight.

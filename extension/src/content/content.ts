@@ -23,8 +23,28 @@ function injectAdapterStyles(styles: string, id: string): void {
   (document.head ?? document.documentElement).appendChild(el);
 }
 
+interface ContentGraph {
+  tooltipService: TooltipService;
+  subtitleCore: SubtitleCore;
+  videoController: VideoController;
+  mutationObserverService: MutationObserverService;
+}
+
+let activeGraph: ContentGraph | null = null;
+
+function disposeActiveGraph(): void {
+  if (!activeGraph) return;
+  activeGraph.mutationObserverService.dispose();
+  activeGraph.tooltipService.dispose();
+  activeGraph.subtitleCore.dispose();
+  activeGraph.videoController.dispose();
+  activeGraph = null;
+}
+
 const main = async () => {
   try {
+    disposeActiveGraph();
+
     const adapter = SiteAdapterRegistry.getActiveAdapter();
     if (!adapter) return;
 
@@ -41,7 +61,9 @@ const main = async () => {
     const tooltipService = new TooltipService(translationCore, adapter);
     const subtitleCore = new SubtitleCore(tooltipService, adapter);
     const videoController = new VideoController();
-    new MutationObserverService(subtitleCore, videoController, tooltipService, adapter);
+    const mutationObserverService = new MutationObserverService(subtitleCore, videoController, tooltipService, adapter);
+
+    activeGraph = { tooltipService, subtitleCore, videoController, mutationObserverService };
   } catch (error) {
     console.error(error);
   }

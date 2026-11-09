@@ -68,4 +68,15 @@ export class VideoController {
   private getVideoElement(): HTMLVideoElement | null {
     return document.querySelector("video");
   }
+
+  public dispose(): void {
+    const video = this.getVideoElement();
+    if (video) {
+      this.removeReplayGuard(video);
+      if (this.wasPausedByScript) {
+        video.play();
+        this.wasPausedByScript = false;
+      }
+    }
+  }
 }

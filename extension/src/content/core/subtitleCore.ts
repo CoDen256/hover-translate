@@ -118,4 +118,11 @@ export class SubtitleCore {
       this.tooltipService.clearSelectedWords();
     }
   }) as EventListener;
+
+  // Word-span listeners are owned by the DOM nodes MutationObserverService
+  // tears down (handleRemovedNode) or that get replaced on the next caption
+  // update — nothing is held at the instance level to release here.
+  public dispose(): void {
+    return;
+  }
 }

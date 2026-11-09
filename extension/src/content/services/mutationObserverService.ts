@@ -31,9 +31,12 @@ export class MutationObserverService {
   private urlObserver?: MutationObserver;
   // setInterval ID used while polling for the caption container to appear.
   private containerPollId: ReturnType<typeof setInterval> | null = null;
+  private healthCheckId: ReturnType<typeof setInterval> | null = null;
+  private urlPollId: ReturnType<typeof setInterval> | null = null;
   private lastSeekTime = 0;
   private currentHoveredWordSpan: HTMLElement | null = null;
   private wordLeaveTimeout: ReturnType<typeof setTimeout> | null = null;
+  private originalPushState: History["pushState"] | null = null;
 
   constructor(
     private readonly subtitleCore: SubtitleCore,
@@ -50,6 +53,41 @@ export class MutationObserverService {
     if (this.siteAdapter.usePointerDelegation) {
       document.addEventListener("pointermove", this.handleDocumentPointerMove, { capture: true });
       document.addEventListener("click", this.handleDocumentClick, { capture: true });
+    }
+  }
+
+  public dispose(): void {
+    this.stopObserving();
+
+    this.urlObserver?.disconnect();
+    this.urlObserver = undefined;
+
+    if (this.healthCheckId !== null) {
+      clearInterval(this.healthCheckId);
+      this.healthCheckId = null;
+    }
+    if (this.urlPollId !== null) {
+      clearInterval(this.urlPollId);
+      this.urlPollId = null;
+    }
+    if (this.wordLeaveTimeout !== null) {
+      clearTimeout(this.wordLeaveTimeout);
+      this.wordLeaveTimeout = null;
+    }
+
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    window.removeEventListener("pageshow", this.handlePageShow);
+    window.removeEventListener("popstate", this.handleUrlChange);
+    window.removeEventListener("hashchange", this.handleUrlChange);
+
+    if (this.siteAdapter.usePointerDelegation) {
+      document.removeEventListener("pointermove", this.handleDocumentPointerMove, { capture: true });
+      document.removeEventListener("click", this.handleDocumentClick, { capture: true });
+    }
+
+    if (this.originalPushState) {
+      history.pushState = this.originalPushState;
+      this.originalPushState = null;
     }
   }
 
@@ -251,25 +289,28 @@ export class MutationObserverService {
     }
   }
 
-  private initVisibilityListener(): void {
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        // eslint-disable-next-line no-console
-        console.log(LOG_MESSAGES.TAB_VISIBLE);
-        this.startObserving();
-      }
-    });
+  private handleVisibilityChange = (): void => {
+    if (document.visibilityState === "visible") {
+      // eslint-disable-next-line no-console
+      console.log(LOG_MESSAGES.TAB_VISIBLE);
+      this.startObserving();
+    }
+  };
 
-    window.addEventListener("pageshow", (event) => {
-      if (event.persisted) {
-        // eslint-disable-next-line no-console
-        console.log(LOG_MESSAGES.PAGE_RESTORED);
-        this.startObserving();
-      }
-    });
+  private handlePageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted) {
+      // eslint-disable-next-line no-console
+      console.log(LOG_MESSAGES.PAGE_RESTORED);
+      this.startObserving();
+    }
+  };
+
+  private initVisibilityListener(): void {
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    window.addEventListener("pageshow", this.handlePageShow);
 
     // Safety net: restart if somehow neither observer nor poll is active.
-    setInterval(() => {
+    this.healthCheckId = setInterval(() => {
       if (this.containerPollId === null) {
         const captionContainer = document.querySelector(this.siteAdapter.captionContainerSelector);
         if (!captionContainer) this.startObserving();
@@ -285,41 +326,42 @@ export class MutationObserverService {
    * would cause startObserving() to be hammered and freeze the page.
    * pushState, popstate, hashchange, and title-mutation cover real navigations.
    */
+  // Compare pathname only — ignores query-param changes (e.g. Netflix ?t=123).
+  private lastUrlPath = document.location.pathname;
+
+  private handleUrlChange = (): void => {
+    const newPath = document.location.pathname;
+    if (this.lastUrlPath !== newPath) {
+      this.lastUrlPath = newPath;
+      // eslint-disable-next-line no-console
+      console.log(LOG_MESSAGES.URL_CHANGED);
+      this.startObserving();
+    }
+  };
+
   private initUrlObserver(): void {
-    // Compare pathname only — ignores query-param changes (e.g. Netflix ?t=123).
-    let oldPath = document.location.pathname;
-
-    const handleUrlChange = () => {
-      const newPath = document.location.pathname;
-      if (oldPath !== newPath) {
-        oldPath = newPath;
-        // eslint-disable-next-line no-console
-        console.log(LOG_MESSAGES.URL_CHANGED);
-        this.startObserving();
-      }
-    };
-
     // Title mutations fire on most SPA navigations.
     const titleElement = document.querySelector("title");
     if (titleElement) {
-      this.urlObserver = new MutationObserver(handleUrlChange);
+      this.urlObserver = new MutationObserver(this.handleUrlChange);
       this.urlObserver.observe(titleElement, { childList: true });
     }
 
-    window.addEventListener("popstate", handleUrlChange);
-    window.addEventListener("hashchange", handleUrlChange);
+    window.addEventListener("popstate", this.handleUrlChange);
+    window.addEventListener("hashchange", this.handleUrlChange);
 
     const originalPushState = history.pushState;
+    this.originalPushState = originalPushState;
     try {
-      history.pushState = function (...args) {
-        originalPushState.apply(this, args);
-        handleUrlChange();
+      history.pushState = (...args: Parameters<History["pushState"]>) => {
+        originalPushState.apply(history, args);
+        this.handleUrlChange();
       };
     } catch (error) {
       console.error(LOG_MESSAGES.HISTORY_METHODS_ERROR, error);
     }
 
     // Periodic fallback for sites that navigate only via replaceState.
-    setInterval(handleUrlChange, CONFIG.URL_POLL_INTERVAL);
+    this.urlPollId = setInterval(this.handleUrlChange, CONFIG.URL_POLL_INTERVAL);
   }
 }

@@ -61,14 +61,31 @@
 
 ### 4. Fix the re-initialization leak
 
-- [ ] 4.1 Give `MutationObserverService`, `TooltipService`, `SubtitleCore`,
+- [x] 4.1 Give `MutationObserverService`, `TooltipService`, `SubtitleCore`,
       and `VideoController` a `dispose()` that disconnects observers, removes
-      listeners, and aborts in-flight requests.
-- [ ] 4.2 Have `content.ts` hold the constructed graph and dispose it before
-      `main()` builds a replacement on `storage.onChanged`.
-- [ ] 4.3 Verify by editing settings ~10 times and confirming exactly one
-      observer and one listener set remain (count them in the console, do not
-      assume).
+      listeners, and aborts in-flight requests. `MutationObserverService`'s
+      dispose() disconnects both MutationObservers, clears the container-poll,
+      health-check, and URL-poll intervals, clears the pending word-leave
+      timeout, removes the visibilitychange/pageshow/popstate/hashchange
+      listeners (now named handlers instead of anonymous closures, so they're
+      removable) and the pointer-delegation listeners, and restores the
+      original `history.pushState` (previously monkey-patched afresh on every
+      init with no restore — each re-init wrapped the previous wrapper).
+      `TooltipService.dispose()` aborts any live per-word AbortControllers and
+      clears the active tooltip/selection. `VideoController.dispose()` releases
+      its replay-guard listener and resumes video if it was auto-paused.
+      `SubtitleCore.dispose()` is a documented no-op — its listeners live on
+      caption DOM nodes that MutationObserverService already tears down.
+- [x] 4.2 `content.ts` now holds the constructed graph in a module-level
+      `activeGraph` and calls `disposeActiveGraph()` at the top of `main()`,
+      before `SiteAdapterRegistry.getActiveAdapter()` runs, so every
+      `storage.onChanged` reinit tears down the previous graph first.
+- [ ] 4.3 Code-reviewed (every observer/listener/interval/timeout added in 4.1
+      has a matching removal in dispose(), and 4.2 calls dispose before every
+      reconstruction) and the full build passes clean. Live verification —
+      loading `staging/chrome` unpacked, editing settings ~10× on a YouTube
+      tab, and counting observers/listeners in devtools — handed to the
+      operator to run themselves; not done by this session.
 
 ### 5. Correct the documentation
 
