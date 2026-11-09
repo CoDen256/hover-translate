@@ -3,6 +3,7 @@ import {  MessageService } from "./services/messageService.ts";
 import { DebugDataService } from "./services/debugDataService.ts";
 import { CaptureCommandService } from "./services/captureCommandService.ts";
 import { CaptureOutboxBackgroundService } from "./services/captureOutboxBackgroundService.ts";
+import { TabAudioRecorderService } from "./services/tabAudioRecorderService.ts";
 
 const main = () => {
   try {
@@ -11,6 +12,7 @@ const main = () => {
     new SettingsService();
     new CaptureCommandService();
     new CaptureOutboxBackgroundService();
+    new TabAudioRecorderService();
   } catch (error) {
     console.error(error);
   }

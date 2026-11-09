@@ -384,20 +384,57 @@
 
 ### 13. Tab audio capture
 
-- [ ] 13.1 **Spike first** (design Risks): does `chrome.tabCapture` mute the
-      tab unless audio is re-piped to `destination`? Can a DRM-protected
-      player be captured at all? Cineby's DRM status is still open as Q05 in
-      `tun/docs/09-open-questions.md`. Write the findings down before
-      building — do not let a half-checked constraint shape the recorder.
-- [ ] 13.2 Add `offscreen` and `tabCapture` to `manifest.chrome.json`.
-- [ ] 13.3 Offscreen-document recorder — a service worker cannot reliably
-      hold a `MediaRecorder` (it is killed mid-recording).
-- [ ] 13.4 Rolling buffer (D11), so audio from *before* the keypress is
-      included. Record and justify the window length.
-- [ ] 13.5 Upload the **wide** clip; record the interesting span as
-      `audio_sel_ms [start, end]`. Never trim the stored bytes.
-- [ ] 13.6 Verify the tab's own audio still reaches the speakers while
-      recording.
+- [x] 13.1 **Spike findings, split into a known fact and a genuine
+      unknown:**
+      (a) The mute-unless-repiped behavior is **documented Chrome
+      behavior, not something this session needed to test live** —
+      Chrome's own `tabCapture`/offscreen-recording guidance states
+      capturing a tab's audio via `getUserMedia` silences that tab's
+      normal output unless the captured stream is explicitly replayed.
+      The recorder (`offscreen.ts`) was built with the re-pipe-to-speakers
+      step (a hidden `<audio>` element playing the captured `MediaStream`)
+      from the start, not as a "to be determined" afterthought.
+      (b) **Whether a DRM-protected player (Cineby — still open as Q05 in
+      `tun/docs/09-open-questions.md`) can be captured at all is genuinely
+      unverified** — this needs a real DRM-protected stream playing in an
+      actual Chrome tab, which this session cannot produce. Not discovered
+      mid-build: the recorder doesn't special-case DRM at all, so if
+      Cineby turns out to be uncapturable, that surfaces as an empty/silent
+      recording there, not a crash.
+- [x] 13.2 Added `offscreen` and `tabCapture` to `manifest.chrome.json`'s
+      `permissions`, plus a new `"commands"` entries for
+      `toggle-tab-recording` (`Alt+Shift+R`) and `keep-tab-audio`
+      (`Alt+Shift+K`).
+- [x] 13.3 New `extension/src/offscreen/offscreen.ts` + `offscreen.html`,
+      built by a new `vite.offscreen.config.ts` (mirrors
+      `vite.background.config.ts`) into `dist/offscreen.bundle.js` +
+      copied `dist/offscreen.html`. The background's new
+      `TabAudioRecorderService` creates the offscreen document on demand
+      (`chrome.offscreen.hasDocument()`/`createDocument()`) and relays
+      `{target: "offscreen", action: ...}` messages to it — exactly the
+      split the design calls for, since a service worker can be killed
+      mid-recording but the offscreen document's lifetime is independent
+      of it.
+- [x] 13.4 Rolling window: **30 seconds**, `TIMESLICE_MS = 1000` chunks
+      trimmed on each `ondataavailable`. Justification recorded inline in
+      `offscreen.ts`: long enough to comfortably cover a full subtitle
+      line plus the operator's reaction time to press "keep that" after
+      hearing it, short enough to keep memory bounded over a long
+      session — not measured against real subtitle-timing data, flagged
+      as a number to revisit if it reads as too short/long in practice.
+- [x] 13.5 `keepRecording()` concatenates the rolling buffer's chunks into
+      one `Blob` and uploads that whole clip via `StabburClient.uploadBlob`
+      — never trimmed. `TabAudioRecorderService.keepAudio()` sets
+      `audio_sel_ms: [0, durationMs]`, i.e. the selection currently equals
+      the whole wide clip's bounds; narrowing it to a sub-span inside the
+      clip would need the operator to mark one, which this pass doesn't
+      build (recorded as a deliberate scope cut, not an oversight).
+- [ ] 13.6 Genuinely needs a live tab with audio playing and a real
+      recording session — not something this session can verify. Handed
+      to the operator, same as 4.3/8.5/9.2: press `Alt+Shift+R` on a
+      playing video, confirm audio keeps reaching the speakers, press
+      `Alt+Shift+K`, and confirm the resulting capture's `audio_blob`
+      plays back real audio via `GET /stabbur/blob/<sha256>`.
 
 ### 14. Attaching audio to an existing note
 

@@ -7,7 +7,7 @@
   "description": "__MSG_description__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvqK2CGDB0eRIXs5zwZUYOp5szkdbPgxpMdBGyWhlcOh0TDAeACmKFGSloPxJXDOBc8mGNB7e8CCLltbKphaYhqn7wqr9m5r2Q0FHxsWT/cLyOQ5UlroGVYD+GGVFTKLephZeqonXxjdGYeKW6XQ+5AFuIQsC7lYoQyMKuxf32Z3vpDeQ8SxyCq2yNgAc11KQkNKx6FLDZT5baK61IhKxL2hFbyqpuDDOSYnJyP5/TsBCZSHQBej2LaTrlL+GJlE9yHTSwUVAdJeKrBGhaRGsAi1k9fBKZ5y8ZxkQP3TJhRmhxvYuM/rhHW328pXfcEUAUSnAn0Lqk+sQfI+BTN/vrwIDAQAB",
   "minimum_chrome_version": "88",
-  "permissions": ["storage", "tabs", "scripting", "activeTab"],
+  "permissions": ["storage", "tabs", "scripting", "activeTab", "offscreen", "tabCapture"],
   "host_permissions": ["<all_urls>"],
   "content_scripts": [
     {
@@ -25,6 +25,18 @@
         "default": "Alt+Shift+C"
       },
       "description": "Capture the current page selection to stabbur"
+    },
+    "toggle-tab-recording": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Start/stop recording this tab's audio into a rolling buffer"
+    },
+    "keep-tab-audio": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Keep the last ~30s of recorded tab audio as a capture"
     }
   },
   "web_accessible_resources": [
