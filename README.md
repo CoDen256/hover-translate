@@ -1,14 +1,18 @@
-# HoverTranslate for YouTube Subtitles
+# HoverTranslate
 
-[![Chrome rate](https://img.shields.io/chrome-web-store/rating/jbddomeagbjjdoaehkdffdhifdhnmfic?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/jbddomeagbjjdoaehkdffdhifdhnmfic)
-[![Chrome users](https://img.shields.io/chrome-web-store/users/jbddomeagbjjdoaehkdffdhifdhnmfic?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/jbddomeagbjjdoaehkdffdhifdhnmfic)
+Translate words in video subtitles instantly! Hover over a word or phrase on
+YouTube, Netflix, or Cineby to see its translation, and capture what you're
+watching into [stabbur](https://github.com/kozii-d/stabbur) for later review.
 
-Translate words in video subtitles instantly! Just hover over a word or phrase to see its translation.
+This fork is **not** published to any browser store. It is a private,
+Chrome-only extension built for one operator, running against a
+self-hosted backend (`smia` for translation, `stabbur` for notes and
+captures). The original upstream project (store listings linked below) is
+a separate, unrelated codebase at this point — see `CLAUDE.md` for how far
+this fork has diverged and why.
 
-Download from 
-[Chrome Wb Store](https://chromewebstore.google.com/detail/jbddomeagbjjdoaehkdffdhifdhnmfic)| 
-[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/hovertranslate/) | 
-[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/emnbmkhbohfjmbkdipkppnbdlhgnhmhm)
+Load it unpacked via `npm run stage:chrome` → `chrome://extensions` →
+"Load unpacked" → select `staging/chrome`.
 
 # Preview
 
@@ -22,13 +26,18 @@ Download from
 
 - Instant Hover Translation: Hover your mouse over a word in the subtitles, and see its translation right away.
 - Phrase and Sentence Translation: Select multiple words while holding Shift to translate an entire phrase.
-- Supports 130+ Languages: Translate from any language to your native one.
-- Auto Language Detection: The extension automatically detects the subtitle language.
+- Multiple target languages and translation providers, rendered side-by-side as a matrix.
+- Works with YouTube, Netflix, and Cineby subtitles, auto-generated or not.
 - Auto-Pause Video: Videos are automatically paused when you hover over subtitles, so you can focus on the translation.
-- Works with Auto-Generated Subtitles: Translate even when subtitles are auto-generated.
-- Save Words and Phrases: Like a word or expression? Save it to your dictionary list with a single click.
+- Save Words and Phrases: Like a word or expression? Save it to your dictionary list, or capture it straight into stabbur with provenance (page, timecode).
 - Export Dictionary: Export your saved translations from the dictionary in JSON and CSV format.
-- Customizable Appearance: The translation tooltip adjusts to match your YouTube subtitle settings, or you can customize it to your preference. 
+- Customizable Appearance: The translation tooltip adjusts to match your subtitle settings, or you can customize it to your preference.
+
+# Upstream
+
+This is a fork of [kozii-d/hover-translate](https://github.com/kozii-d/hover-translate),
+whose store listings (Chrome Web Store, Firefox Add-ons, Edge Add-ons) are
+**not** this fork — they ship upstream's code, not this one's.
 
 # Change Log
 - [Change Log](https://github.com/kozii-d/hover-translate/blob/master/CHANGELOG.md)

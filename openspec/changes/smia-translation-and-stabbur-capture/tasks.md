@@ -89,20 +89,28 @@
 
 ### 5. Correct the documentation
 
-- [ ] 5.1 `CLAUDE.md`: fix `TranslatorFactory.create(key, settings?)` — it
-      takes one argument. Fix the storage layout — the saved dictionary is
-      `savedTranslations` in `chrome.storage.local`, not `dictionary[]` in
-      `sync`.
-- [ ] 5.2 `CLAUDE.md`: rewrite the Implementation Status table and the
-      Product Requirements list. The PRD describes an upstream roadmap
-      (DeepL/LibreTranslate as local translators, multi-translator tooltips)
-      that this change answers differently — via smia.
-- [ ] 5.3 `CLAUDE.md`: drop the "cross-browser (Chrome, Firefox, Edge)" and
-      "keep changes minimal and additive, per the fork's conventions" framing.
-      Neither is true after this change.
-- [ ] 5.4 `README.md`: it advertises store listings and a public feature set.
-      Replace with what this is now, or state plainly that the store listings
-      are upstream's and not this fork's.
+- [x] 5.1 `CLAUDE.md`: fixed `TranslatorFactory.create(translatorKey: string)`
+      — one argument, documented as such. Fixed the storage layout — the
+      saved dictionary is `savedTranslations` in `chrome.storage.local`, not
+      `dictionary[]` in `sync`; backend tokens are called out as
+      `local`-only too.
+- [x] 5.2 `CLAUDE.md`: rewrote the Implementation Status table against this
+      change's three phases (decommission/smia/stabbur) instead of the
+      upstream PRD (DeepL/LibreTranslate as local translators,
+      `ITooltipRenderer`, multi-context translation units — none of that is
+      this fork's direction anymore). Product Requirements now points at
+      `openspec/changes/smia-translation-and-stabbur-capture/` as the live
+      plan and summarizes its five pillars instead of restating the deleted
+      upstream roadmap.
+- [x] 5.3 `CLAUDE.md`: dropped "cross-browser (Chrome, Firefox, Edge)" (now:
+      Chrome-only, private, unpublished) and "keep changes minimal and
+      additive, per the fork's conventions" (this change is a large,
+      deliberate deletion-plus-rebuild, not an additive patch).
+- [x] 5.4 `README.md`: rewritten — states plainly this fork is unpublished
+      and private, that the linked store listings belong to upstream and
+      ship upstream's code not this fork's, and describes the actual
+      current feature set (multi-site, multi-provider-in-progress,
+      stabbur capture) instead of the old single-translator pitch.
 
 ## Phase 2 — Translation through smia
 
