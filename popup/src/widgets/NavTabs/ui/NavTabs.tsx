@@ -20,6 +20,7 @@ export const NavTabs = () => {
     { label: t("tabLabel", { ns: "customize" }), value: RouterPath.customize },
     { label: t("tabLabel", { ns: "dictionary" }), value: RouterPath.dictionary },
     { label: "Quick Note", value: RouterPath.quickNote },
+    { label: "Attach Audio", value: RouterPath.attachAudio },
     { label: t("tabLabel", { ns: "about" }), value: RouterPath.about },
     { label: t("tabLabel", { ns: "debug" }), value: RouterPath.debug },
   ];

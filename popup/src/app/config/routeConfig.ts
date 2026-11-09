@@ -5,6 +5,7 @@ import { SettingsPage, SettingsPageSkeleton } from "@/pages/SettingsPage";
 import { CustomizePage, CustomizePageSkeleton } from "@/pages/CustomizePage";
 import { DictionaryPage, DictionaryPageSkeleton } from "@/pages/DictionaryPage";
 import { QuickNotePage, QuickNotePageSkeleton } from "@/pages/QuickNotePage";
+import { AttachAudioPage, AttachAudioPageSkeleton } from "@/pages/AttachAudioPage";
 import { AboutPage, AboutPageSkeleton } from "@/pages/AboutPage";
 import { DebugPage, DebugPageSkeleton } from "@/pages/DebugPage";
 
@@ -35,6 +36,11 @@ export const routeConfig: RouteConfig[] = [
     path: RouterPath.quickNote,
     element: QuickNotePage,
     skeleton: QuickNotePageSkeleton,
+  },
+  {
+    path: RouterPath.attachAudio,
+    element: AttachAudioPage,
+    skeleton: AttachAudioPageSkeleton,
   },
   {
     path: RouterPath.about,

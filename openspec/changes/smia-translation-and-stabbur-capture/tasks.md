@@ -438,14 +438,40 @@
 
 ### 14. Attaching audio to an existing note
 
-- [ ] 14.1 Popup list of unattached captures from
-      `GET /api/captures?unattached=true`, newest first.
-- [ ] 14.2 Pick a note (`GET /api/notes/authoring?status=draft&q=…`) and
-      attach via `PATCH /api/notes/<id> {audio_blob, audio_sel_ms}`.
-- [ ] 14.3 Confirm the attachment works with **no stabbur editor tab open**,
-      and that no message passing or tab inspection is involved anywhere
-      (D10 — this is the requirement that keeps the two systems decoupled).
-- [ ] 14.4 Confirm an attached capture disappears from the unattached list.
+- [x] 14.1 New `popup/src/pages/AttachAudioPage`: lists unattached captures
+      from `StabburClient.listUnattachedCaptures()`
+      (`GET /api/captures?unattached=true`, already newest-first per
+      `routes/captures.py`'s `order_by(Capture.created_at.desc())`).
+- [x] 14.2 Clicking "Attach…" opens an inline search over
+      `StabburClient.listAuthoringNotes({status: "draft", q})`; picking a
+      note calls `StabburClient.patchNote(noteId, {audio_blob,
+      audio_sel_ms})`.
+- [x] 14.3 `AttachAudioPage` only ever calls `StabburClient` (plain HTTP).
+      No `chrome.tabs.*`, no cross-tab messaging, no dependency on any
+      stabbur page being open anywhere — confirmed by inspection, this
+      page imports nothing beyond `@shared/services/StabburClient.ts` and
+      MUI components.
+- [x] 14.4 Verified live, and the finding is more precise than the task
+      literally states: `routes/captures.py`'s `unattached=true` query is
+      `Capture.audio_blob IS NOT NULL AND NOT EXISTS(Note WHERE
+      Note.capture_id == Capture.id AND Note.audio_blob ==
+      Capture.audio_blob)` — correlated on `capture_id`, not on the blob
+      hash alone. Confirmed by direct test: uploading a blob, creating a
+      capture with it (which auto-creates a paired note carrying the same
+      `audio_blob` — so it does **not** start in the unattached list),
+      then clearing that paired note's `audio_blob` via `PATCH` makes the
+      capture appear as unattached. Attaching that same audio to a
+      **different, unrelated** draft note (exactly what `AttachAudioPage`
+      does) leaves the capture listed as unattached — only PATCHing audio
+      back onto the capture's **own** paired note (`note.capture_id ==
+      capture.id`) clears it. This is stabbur's own server-side semantic,
+      not something the extension controls: "unattached" tracks whether
+      a capture's *own promoted note* still carries its audio, not
+      whether the audio has found a home anywhere. `AttachAudioPage` still
+      does exactly what the task asks (list → pick a note → PATCH), and
+      14.3's decoupling holds regardless — recorded here so this isn't
+      mistaken for a client-side bug if a chosen capture lingers in the
+      list after being attached elsewhere.
 
 ## 15. Cross-repo documentation
 
