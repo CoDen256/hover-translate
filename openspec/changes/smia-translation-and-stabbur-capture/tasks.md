@@ -2,52 +2,62 @@
 
 ### 1. Delete the hosted-API and identity stacks
 
-- [ ] 1.1 Delete `extension/src/common/translators/htApi/`,
+- [x] 1.1 Delete `extension/src/common/translators/htApi/`,
       `extension/src/content/services/tokenService.ts`,
       `extension/src/background/services/tokenService.ts`,
       `extension/src/common/types/token.ts`.
-- [ ] 1.2 Delete the popup's auth surface: `pages/LoginPage/`,
+- [x] 1.2 Delete the popup's auth surface: `pages/LoginPage/`,
       `app/guards/AuthGuard.tsx`, `app/providers/AuthProvider/`,
       `shared/lib/helpers/idToken.ts`, `shared/api/htApi.ts`,
       `shared/types/google.ts`. Unwire from `app/config/routeConfig.ts`,
       `routerPath.ts`, `App.tsx`.
-- [ ] 1.3 Remove the `__API_URL__` define from `extension/vite.background.config.ts`,
+- [x] 1.3 Remove the `__API_URL__` define from `extension/vite.background.config.ts`,
       `extension/vite.content.config.ts`, `popup/vite.config.ts`, and the
       `glob.d.ts`/`vite-env.d.ts` declaration if present.
-- [ ] 1.4 Remove the `openPopup` / `restoreIdToken` message actions from
+- [x] 1.4 Remove the `openPopup` / `restoreIdToken` message actions from
       `background/services/messageService.ts`.
-- [ ] 1.5 Grep for `idToken`, `oauth`, `identity`, `API_URL` and confirm zero
+- [x] 1.5 Grep for `idToken`, `oauth`, `identity`, `API_URL` and confirm zero
       remaining references before moving on.
 
 ### 2. Delete AnkiWeb sync
 
-- [ ] 2.1 Delete `extension/src/common/services/AnkiService.ts`,
+- [x] 2.1 Delete `extension/src/common/services/AnkiService.ts`,
       `extension/src/background/services/ankiBackgroundService.ts`,
       `popup/src/pages/SyncPage/`.
-- [ ] 2.2 Remove the `ankiAddCard` handler from `messageService.ts` and the
+- [x] 2.2 Remove the `ankiAddCard` handler from `messageService.ts` and the
       `ankiSettings` read at the end of
       `tooltipService.saveTranslationToDictionary`.
-- [ ] 2.3 Remove the Sync tab from `widgets/NavTabs`, `routeConfig.ts`,
+- [x] 2.3 Remove the Sync tab from `widgets/NavTabs`, `routeConfig.ts`,
       `routerPath.ts`, and the `sync` i18n namespace from
       `app/config/i18n.ts`.
-- [ ] 2.4 Delete `ankiSettings` from storage on upgrade, so a stale key does
+- [x] 2.4 Delete `ankiSettings` from storage on upgrade, so a stale key does
       not linger in an installed profile.
 
 ### 3. Delete the local bing translator and reduce to Chrome
 
-- [ ] 3.1 Delete `extension/src/common/translators/bing/`. Keep
+- [x] 3.1 Delete `extension/src/common/translators/bing/`. Keep
       `google/` — it is D5's fallback, not dead code.
-- [ ] 3.2 Delete `manifest.firefox.json`, `manifest.edge.json`,
+- [x] 3.2 Delete `manifest.firefox.json`, `manifest.edge.json`,
       `FIREFOX_SOURCE_NOTES.txt`, `scripts/update-amo-listing.js`,
       `scripts/create-source-archive.js`, `store-assets/`.
-- [ ] 3.3 Remove the `setup:firefox`/`setup:edge`, `release:*` non-chrome,
+- [x] 3.3 Remove the `setup:firefox`/`setup:edge`, `release:*` non-chrome,
       `stage:firefox`/`stage:edge`, `source-archive`, and `update:amo`
       scripts from `package.json`. Keep chrome build/stage.
-- [ ] 3.4 Decide whether `_locales/` stays. 21 locales for a single-operator
-      tool is dead weight, but `chrome.i18n.getMessage` is used throughout
-      (e.g. `tooltipService` notifications) so removal means replacing those
-      call sites. Recommendation: keep `en` only, delete the other 20.
-      Record whichever is chosen.
+- [x] 3.4 Decided: keep `en` only, deleted the other 17 locale directories
+      (`sync.json` had already been removed with the Anki sync page in task
+      2.3). `chrome.i18n.getMessage` calls (e.g. `tooltipService`
+      notifications) are unaffected since `default_locale` is already `en`
+      and no call sites needed replacing. Also removed the popup's
+      `LangSelector` widget and `i18next-browser-languagedetector` /
+      `i18n.changeLanguage` wiring, since a one-language `supportedLngs`
+      made the selector a disabled no-op menu. Bonus fix: deleted a
+      dangling `translator: "bing"` type option (TranslatorFactory,
+      Settings/schema types, SettingsForm dropdown) since its backing
+      `bing/` module was gone — narrowed `Translator` to `"google"` ahead
+      of task 7.6's full replacement. Also fixed a pre-existing unrelated
+      build break in `HoverHandlerFactory.ts` (stale `adapter.hoverMode`
+      read; the interface property is `usePointerDelegation`) so
+      `npm run build` succeeds again.
 
 ### 4. Fix the re-initialization leak
 

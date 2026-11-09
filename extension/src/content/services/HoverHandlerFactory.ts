@@ -4,7 +4,7 @@ import { DirectHoverHandler } from "./DirectHoverHandler.ts";
 import { DelegatedHoverHandler } from "./DelegatedHoverHandler.ts";
 
 export function createHoverHandler(adapter: ISiteAdapter, services: HoverServices): IHoverHandler {
-  return adapter.hoverMode === "delegated"
+  return adapter.usePointerDelegation
     ? new DelegatedHoverHandler(services)
     : new DirectHoverHandler(services);
 }

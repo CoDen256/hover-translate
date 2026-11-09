@@ -1,10 +1,8 @@
 import { GoogleTranslator } from "./google/google.ts";
-import { BingTranslator } from "./bing/bing.ts";
 import { BaseTranslator } from "./baseTranslator.ts";
 
 const TRANSLATORS = {
   google: GoogleTranslator,
-  bing: BingTranslator,
 } as const;
 
 export class TranslatorFactory {

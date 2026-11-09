@@ -23,7 +23,6 @@ import { useNotifications } from "@toolpad/core";
 
 const TRANSLATORS_OPTIONS: MenuItemType[]  = [
   { value: "google", label: "Google" },
-  { value: "bing", label: "Bing" },
 ];
 
 interface SettingsFormProps {

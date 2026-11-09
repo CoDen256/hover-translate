@@ -1,21 +1,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const browser = process.argv[2];
-
-const browsers = {
-  chrome: "manifest.chrome.json",
-  edge: "manifest.edge.json",
-  firefox: "manifest.firefox.json",
-};
-
-if (!browser || !browsers[browser]) {
-  console.error(`Usage: node stage.js [chrome|edge|firefox]`);
-  process.exit(1);
-}
-
-const manifestFile = browsers[browser];
-const stagingDir = path.join("staging", browser);
+const manifestFile = "manifest.chrome.json";
+const stagingDir = path.join("staging", "chrome");
 
 const filesToCopy = [
   { src: manifestFile, dest: "manifest.json" },

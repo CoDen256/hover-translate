@@ -2,37 +2,16 @@ const fs = require("fs");
 const { execSync } = require("child_process");
 const path = require("path");
 
-// Usage: node archive.js [browser] [mode]
-const browser = process.argv[2];
-const mode = process.argv[3] || "production";
+// Usage: node archive.js [mode]
+const mode = process.argv[2] || "production";
 
-const browsers = {
-  chrome: {
-    manifest: "manifest.chrome.json",
-    format: "zip"
-  },
-  edge: {
-    manifest: "manifest.edge.json",
-    format: "zip"
-  },
-  firefox: {
-    manifest: "manifest.firefox.json",
-    format: "xpi"
-  }
-};
-
-function createArchive(browserName) {
+function createArchive() {
   let originalManifestBackup = null;
 
   try {
     const pkg = JSON.parse(fs.readFileSync("./package.json", "utf8"));
-    const browserConfig = browsers[browserName];
+    const manifestFile = "manifest.chrome.json";
 
-    if (!browserConfig) {
-      throw new Error(`Unknown browser: ${browserName}. Use: chrome, edge, or firefox`);
-    }
-
-    const manifestFile = browserConfig.manifest;
     if (!fs.existsSync(manifestFile)) {
       throw new Error(`Manifest file not found: ${manifestFile}`);
     }
@@ -43,14 +22,13 @@ function createArchive(browserName) {
       console.log(`💾 Backed up existing manifest.json`);
     }
 
-    // Copy the browser-specific manifest to manifest.json
+    // Copy the Chrome manifest to manifest.json
     fs.copyFileSync(manifestFile, "manifest.json");
     console.log(`📋 Using ${manifestFile} as manifest.json`);
 
     const manifest = JSON.parse(fs.readFileSync("./manifest.json", "utf8"));
     const name = pkg.name;
     const version = manifest.version;
-    const extension = browserConfig.format;
 
     // Create structure: releases/version/
     const versionDir = path.join("./releases", version);
@@ -61,7 +39,7 @@ function createArchive(browserName) {
       console.log(`📁 Created version directory: ${versionDir}`);
     }
 
-    const outputName = `${name}-${browserName}-${mode}.${extension}`;
+    const outputName = `${name}-chrome-${mode}.zip`;
     const outputPath = path.join(versionDir, outputName);
 
     const excludePatterns = ["*.DS_Store", ".claude", ".claude/*", "CLAUDE.md"];
@@ -73,7 +51,7 @@ function createArchive(browserName) {
     }
 
     const command = `zip -vr ${outputPath} ${filesToInclude} ${excludeArgs}`;
-    console.log(`📦 Creating ${browserName} package${browserName === 'firefox' ? ' (XPI format)' : ''}...`);
+    console.log(`📦 Creating chrome package...`);
 
     console.log(`Running: ${command}`);
     execSync(command, { stdio: "inherit" });
@@ -119,21 +97,6 @@ function createArchive(browserName) {
   }
 }
 
-if (!browser) {
-  console.log("🚀 Creating packages for all browsers...");
-  const createdFiles = [];
-
-  Object.keys(browsers).forEach(browserName => {
-    console.log(`\n📦 Creating ${browserName} package...`);
-    const outputPath = createArchive(browserName);
-    createdFiles.push(path.relative('.', outputPath));
-  });
-
-  console.log(`\n🎉 All packages created successfully!`);
-  console.log(`📁 Files created:`);
-  createdFiles.forEach(file => console.log(`   - ${file}`));
-} else {
-  console.log(`📦 Creating ${browser} package...`);
-  const outputPath = createArchive(browser);
-  console.log(`📁 File created: ${path.relative('.', outputPath)}`);
-}
+console.log(`📦 Creating chrome package...`);
+const outputPath = createArchive();
+console.log(`📁 File created: ${path.relative('.', outputPath)}`);
