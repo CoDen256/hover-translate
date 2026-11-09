@@ -475,19 +475,44 @@
 
 ## 15. Cross-repo documentation
 
-- [ ] 15.1 ADR row in `tun/docs/07-decisions.md`: the extension calls smia
-      **directly**, with its own token, as an explicit exception to
-      `02-services.md`'s "never from the browser directly" (D1).
-- [ ] 15.2 Annotate `tun/docs/02-services.md` in place with that exception —
-      tun's convention is that a stale claim must not be readable without
-      its correction.
-- [ ] 15.3 Correct `tun/docs/06-smia.md`'s "Translation in the extension:
-      fast-then-enrich" block: the verb is `POST` not `GET`, and the local
-      fast tier is now a transport-failure fallback rather than the primary
-      path. D32 is narrowed, not deleted — record that.
-- [ ] 15.4 ADR row: provider ordering is **display order**, decided
-      client-side; smia's no-fallback rule (D70) is not being reintroduced.
-- [ ] 15.5 ADR row: Chrome-only, private, unpublished. Firefox/Edge and the
-      store listings are dropped.
-- [ ] 15.6 Update `tun/docs/10-roadmap.md` — P7 (capture) is in progress
-      across this change and stabbur's `captures-provenance-and-promote`.
+- [x] 15.1 Added `D143` to `tun/docs/07-decisions.md`: the extension calls
+      smia **directly** (`POST /smia/translations`), with its own token, as
+      an explicit, narrow exception to `02-services.md`'s "never from the
+      browser directly" — scoped to why the proxy-through-stabbur
+      alternative was rejected (adds a hop, makes hover latency depend on
+      stabbur's uptime for an unrelated feature).
+- [x] 15.2 Annotated `tun/docs/02-services.md` in place, directly under the
+      stale claim: a "Correction/exception (D143)" paragraph explaining the
+      rule is about *stabbur's own web UI* (served to any browser) and
+      doesn't extend to a private, single-operator extension configured by
+      the one person who already holds both tokens. Also fixed the repo
+      table's `hover-translate` row, which still said "store releases."
+- [x] 15.3 Rewrote `tun/docs/06-smia.md`'s "Translation in the extension:
+      fast-then-enrich" section (retitled "smia-primary, not
+      fast-then-enrich"): fixed `GET` → `POST`, replaced the
+      fast-local-then-enrich diagram with the actual fan-out-per-cell one,
+      and added `D146` recording that **D32 is narrowed, not deleted** —
+      the "keeps working when the server is down" property survives via
+      the transport-failure fallback, but there is no always-shown
+      fast-local tier underneath a working smia response anymore.
+- [x] 15.4 Added `D145`: provider ordering is **display order**, chosen
+      client-side — smia's own no-fallback rule (D70) is not reintroduced
+      at the extension layer; every configured pair is always called and
+      always rendered, specifically so the operator can compare providers
+      side by side.
+- [x] 15.5 Added `D144`: Chrome-only, private, unpublished — Firefox/Edge
+      manifests and all store-release tooling/assets were deleted, not
+      just unmaintained.
+- [x] 15.6 Rewrote `tun/docs/10-roadmap.md`'s P7 section: marked the
+      original "`POST /capture`; yt-dlp... ffmpeg" bullet **superseded**
+      (stabbur's server-side YouTube clipping is known-blocked by bot
+      checks; replaced by this change's `chrome.tabCapture` + offscreen
+      recorder), marked "Extension: save action on subtitle selection and
+      arbitrary page text" **done**, marked "Fast-local translation first,
+      async smia enrichment" **superseded** (see D146), added done-items
+      for tab audio capture, the offline outbox, and attach-audio-to-note,
+      and left "Dedup feedback" correctly unchecked — it isn't built.
+      Also checked off P6's `/translate` and `/stt` bullets, verified
+      directly against smia's `adapters/` and `app.py` while in the same
+      file (both registered/implemented; the roadmap just hadn't been
+      updated to say so).
