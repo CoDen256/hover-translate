@@ -1,0 +1,347 @@
+<title>HoverTranslate — matrix tooltip mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #0b0d10;
+    --player-bg: #000000;
+    --panel: #1b1e23;
+    --panel-border: #2d3138;
+    --ink: #e9ebee;
+    --ink-dim: #9aa1ac;
+    --accent: #e8a33d;
+    --accent-ink: #1b1308;
+    --ok: #3ddc84;
+    --err: #e5484d;
+    --skeleton-1: #262a31;
+    --skeleton-2: #343841;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: auto;
+  }
+  body { padding: 32px 24px 64px; }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    text-wrap: balance;
+  }
+  .lede { color: var(--ink-dim); margin: 0 0 32px; max-width: 640px; }
+
+  .section-label {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin: 0 0 10px;
+  }
+
+  /* ---- fake video player ---- */
+  .player {
+    position: relative;
+    width: 640px;
+    max-width: 100%;
+    aspect-ratio: 16/9;
+    background: var(--player-bg);
+    border-radius: 6px;
+    overflow: visible;
+    margin-bottom: 44px;
+    background-image:
+      radial-gradient(circle at 30% 30%, #14161a 0%, #000 60%);
+  }
+  .caption-window {
+    position: absolute;
+    left: 50%;
+    bottom: 56px;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .caption-segment {
+    display: inline-block;
+    background: rgba(8, 8, 8, 0.75);
+    padding: 3px 10px;
+    border-radius: 3px;
+    font-size: 19px;
+    color: #fff;
+  }
+  .word {
+    padding: 0 1px;
+    border-radius: 2px;
+  }
+  .word.hovered {
+    background: rgba(232, 163, 61, 0.28);
+    box-shadow: 0 0 0 1px rgba(232, 163, 61, 0.55);
+  }
+
+  /* ---- matrix tooltip ---- */
+  .matrix-tooltip {
+    position: absolute;
+    left: 50%;
+    bottom: 100px;
+    transform: translateX(-38%);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    overflow: hidden;
+    min-width: 340px;
+  }
+  table.matrix {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  table.matrix th, table.matrix td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--panel-border);
+    vertical-align: top;
+  }
+  table.matrix tr:last-child td { border-bottom: none; }
+  table.matrix th {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    font-weight: 600;
+    background: rgba(255,255,255,0.02);
+  }
+  .corner { border-right: 1px solid var(--panel-border); }
+  th.lang-col, td.provider-row {
+    border-right: 1px solid var(--panel-border);
+  }
+  td.provider-row {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-dim);
+    white-space: nowrap;
+  }
+  .cell-candidates {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .candidate {
+    font-size: 14px;
+  }
+  .candidate .context {
+    font-size: 11px;
+    color: var(--ink-dim);
+    margin-left: 4px;
+  }
+  .cell-empty {
+    color: var(--ink-dim);
+    font-size: 13px;
+    font-style: italic;
+  }
+  .cell-error {
+    color: var(--err);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cell-error::before { content: "⚠"; }
+  .cell-fallback-tag {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    background: var(--accent);
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+
+  /* skeleton shimmer */
+  .skeleton-line {
+    height: 12px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--skeleton-1) 25%, var(--skeleton-2) 37%, var(--skeleton-1) 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.4s ease infinite;
+  }
+  .skeleton-line.w70 { width: 70%; }
+  .skeleton-line.w45 { width: 45%; }
+  @keyframes shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton-line { animation: none; }
+  }
+
+  /* ---- settings mockup ---- */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 20px;
+    max-width: 480px;
+    margin-bottom: 40px;
+  }
+  .ordered-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0 14px;
+  }
+  .ordered-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .ordered-item .rank {
+    font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace;
+    color: var(--ink-dim);
+    width: 1.4em;
+  }
+  .ordered-item .handle { color: var(--ink-dim); margin-left: auto; cursor: grab; }
+  .cost-note {
+    font-size: 12px;
+    color: var(--accent);
+    background: rgba(232, 163, 61, 0.12);
+    border: 1px solid rgba(232, 163, 61, 0.35);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--ink-dim);
+    max-width: 640px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+</style>
+
+<h1>Matrix tooltip — layout reference (task 8.1)</h1>
+<p class="lede">
+  Static mockup, not live code. Shows the provider × language cross product
+  as rows × columns, each cell's independent states (resolved / loading /
+  empty / error / fallback-sourced), and the settings surface that makes the
+  N×M request cost visible before the operator turns the dial up.
+</p>
+
+<p class="section-label">1 — tooltip over a subtitle, mid-resolve</p>
+<div class="player">
+  <div class="caption-window">
+    <span class="caption-segment">
+      Jeg <span class="word hovered">rett</span> hjem nå
+    </span>
+  </div>
+  <div class="matrix-tooltip">
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th class="corner"></th>
+          <th class="lang-col">en</th>
+          <th class="lang-col">de</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="provider-row">dictcc</td>
+          <td>
+            <div class="cell-candidates">
+              <div class="candidate">court <span class="context">noun</span></div>
+              <div class="candidate">straight <span class="context">adj</span></div>
+              <div class="candidate">straight <span class="context">adv</span></div>
+            </div>
+          </td>
+          <td>
+            <div class="skeleton-line w70"></div>
+          </td>
+        </tr>
+        <tr>
+          <td class="provider-row">google</td>
+          <td>
+            <div class="cell-candidates">
+              <div class="candidate">right</div>
+            </div>
+          </td>
+          <td>
+            <div class="cell-error">request failed</div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="legend">
+  <span><span class="swatch" style="background:var(--ink)"></span>resolved candidate(s), one row per sense</span>
+  <span><span class="swatch" style="background:var(--skeleton-2)"></span>skeleton — still in flight, no Promise.all wait</span>
+  <span><span class="swatch" style="background:var(--err)"></span>per-cell error — other cells stay intact</span>
+  <span><span class="swatch" style="background:var(--accent)"></span>fallback-sourced (Google, transport failure only)</span>
+</div>
+
+<p class="section-label" style="margin-top:40px;">2 — a successful empty result vs. a fallback cell</p>
+<div class="player" style="margin-bottom:24px;">
+  <div class="caption-window">
+    <span class="caption-segment">
+      Det var <span class="word hovered">digg</span> i dag
+    </span>
+  </div>
+  <div class="matrix-tooltip">
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th class="corner"></th>
+          <th class="lang-col">en</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="provider-row">dictcc</td>
+          <td>
+            <div class="cell-empty">no match — dict.cc has nothing for this word</div>
+          </td>
+        </tr>
+        <tr>
+          <td class="provider-row">google</td>
+          <td>
+            <div class="cell-candidates">
+              <div class="candidate">cool</div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="lede" style="max-width:600px;">
+  D5/7.4: an empty dict.cc result is <em>information</em> — it renders as
+  "no match", never silently replaced by Google. The fallback tag (shown in
+  mockup 1's legend) only appears when smia itself was unreachable, timed
+  out, or 5xx'd — never on a clean empty response.
+</p>
+
+<p class="section-label" style="margin-top:40px;">3 — settings: ordering + visible request cost (task 8.2 / 8.6)</p>
+<div class="panel">
+  <div class="section-label" style="margin:0 0 2px;">Providers (display order)</div>
+  <div class="ordered-list">
+    <div class="ordered-item"><span class="rank">1</span> dictcc_static <span class="handle">⠿</span></div>
+    <div class="ordered-item"><span class="rank">2</span> google (fallback only) <span class="handle">⠿</span></div>
+  </div>
+  <div class="section-label" style="margin:0 0 2px;">Target languages (display order)</div>
+  <div class="ordered-list">
+    <div class="ordered-item"><span class="rank">1</span> en <span class="handle">⠿</span></div>
+    <div class="ordered-item"><span class="rank">2</span> de <span class="handle">⠿</span></div>
+  </div>
+  <div class="cost-note">2 providers × 2 languages = 4 requests per hovered word, no prefetch.</div>
+</div>

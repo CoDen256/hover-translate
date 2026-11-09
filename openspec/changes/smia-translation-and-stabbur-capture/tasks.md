@@ -151,10 +151,14 @@
 
 ### 8. The tooltip matrix
 
-- [ ] 8.1 Build an HTML mockup of the matrix tooltip in
-      `openspec/changes/smia-translation-and-stabbur-capture/assets/` and
-      agree it before implementing, following how stabbur's recent changes
-      treated their mockups (design Risks).
+- [x] 8.1 Built `assets/tooltip-matrix-mockup.html`: provider rows ×
+      language columns, with per-cell states (resolved candidates with
+      sense/context labels, in-flight skeleton, per-cell error, a clean
+      "no match" empty result kept visually distinct from a
+      fallback-sourced cell), plus a settings-panel section showing ordered
+      provider/language lists and the visible N×M request-cost note (8.6).
+      Published for review and approved by the operator as-is before any
+      real implementation.
 - [ ] 8.2 Render providers as rows in the configured order, languages as
       columns in the configured order. Sized for 2×2.
 - [ ] 8.3 Progressive fill (D3): each cell paints on its own resolution, with
