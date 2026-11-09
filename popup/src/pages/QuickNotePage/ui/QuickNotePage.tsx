@@ -12,7 +12,7 @@ import { initialFormValues } from "@/pages/SettingsPage/model/consts/initialValu
 import { SettingsSelect } from "@/shared/ui/SettingsSelect/SettingsSelect.tsx";
 import { StabburClient } from "@shared/services/StabburClient.ts";
 import { SmiaClient } from "@shared/translators/SmiaClient.ts";
-import { toStabburSourceLang } from "@shared/consts/languageMapping.ts";
+import { toSmiaLanguageCode, toStabburSourceLang } from "@shared/consts/languageMapping.ts";
 import { NoteTranslation, NoteType } from "@shared/types/stabbur.ts";
 
 const NOTE_TYPE_OPTIONS = [
@@ -53,7 +53,12 @@ const QuickNotePage: FC = () => {
       const provider = settings.providers[0] ?? "google";
       const results = await Promise.all(
         settings.targetLanguages.map((lang) =>
-          smiaClient.translate({ text: text.trim(), from: settings.sourceLanguageCode, to: lang, provider })
+          smiaClient.translate({
+            text: text.trim(),
+            from: toSmiaLanguageCode(settings.sourceLanguageCode),
+            to: toSmiaLanguageCode(lang),
+            provider,
+          })
             .then((r) => ({ lang, text: r.candidates.map((c) => c.text).join(" / ") }))
             .catch(() => ({ lang, text: "" }))
         )

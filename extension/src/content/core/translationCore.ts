@@ -6,6 +6,7 @@ import { BaseTranslator } from "../../common/translators/baseTranslator.ts";
 import { SmiaClient } from "../../common/translators/SmiaClient.ts";
 import { SmiaCandidate } from "../../common/types/smia.ts";
 import { SmiaNotConfiguredError, SmiaTransportError } from "../../common/types/smia.ts";
+import { toSmiaLanguageCode } from "../../common/consts/languageMapping.ts";
 
 export interface TranslationCellResult {
   provider: string;
@@ -96,10 +97,15 @@ export class TranslationCore {
     signal?: AbortSignal,
   ): Promise<TranslationCellResult> {
     try {
+      // The extension's own catalog/cache/UI speak the operator-facing
+      // code (e.g. "no", inherited from Google's public API's own list);
+      // smia is strict about its own convention (e.g. "nb" for Norwegian
+      // Bokmål — every provider rejects "no" outright). This is the one
+      // point that gap gets closed, right at the wire call (D7).
       const smiaResult = await this.smiaClient.translate({
         text: normalizedText,
-        from: sourceLanguageCode,
-        to: targetLanguageCode,
+        from: toSmiaLanguageCode(sourceLanguageCode),
+        to: toSmiaLanguageCode(targetLanguageCode),
         provider,
         signal,
       });
