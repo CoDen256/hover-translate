@@ -1,13 +1,16 @@
-export type Translator = "google";
 export type LeftClickAction = "nothing" | "copy-original" | "copy-translation" | "save-to-dictionary";
 
 export interface Settings {
+  // smia's /translations requires `from` and has no `auto` — a concrete
+  // code, never "auto" (D-smia-translation).
   sourceLanguageCode: string;
-  targetLanguageCode: string;
-  targetLanguageCodes?: string[];
+  // Ordered smia provider keys (display order, not priority — D2). The
+  // tooltip renders providers[] x targetLanguages[] as a matrix.
+  providers: string[];
+  // Ordered target language codes (display order).
+  targetLanguages: string[];
   autoPause: boolean;
   replaySeconds: number;
-  translator: Translator;
   leftClickAction: LeftClickAction;
   alwaysMultipleSelection: boolean;
   showNotifications: boolean;

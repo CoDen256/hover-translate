@@ -3,10 +3,10 @@ import { TooltipThemeMigrationsService } from "./tooltipThemeMigrationsService.t
 import { StorageService } from "../../common/services/storageService.ts";
 import { defaultSettings, defaultTooltipTheme } from "../../common/consts/defaultValues.ts";
 import type { Settings, TooltipTheme } from "../../common/types/settings.ts";
-import { TranslatorFactory } from "../../common/translators/TranslatorFactory.ts";
+import languageCatalog from "../../common/consts/languageCatalog.json";
 
 export class SettingsService {
-  static readonly SETTINGS_VERSION = 4;
+  static readonly SETTINGS_VERSION = 5;
   static readonly TOOLTIP_THEME_VERSION = 1;
 
   constructor(
@@ -97,22 +97,14 @@ export class SettingsService {
   }
 
   private async getInitialSettings(): Promise<Settings> {
-    try {
-      const translator = TranslatorFactory.create(defaultSettings.translator);
-      const availableLanguages = await translator.getAvailableLanguages();
+    const userLanguage = this.getUserLanguage();
+    const availableTargetLanguages = languageCatalog.targetLanguages.map((lang) => lang.code);
 
-      const userLanguage = this.getUserLanguage();
-      const availableTargetLanguages = availableLanguages.targetLanguages.map((lang) => lang.code);
+    const targetLanguages = availableTargetLanguages.includes(userLanguage)
+      ? [userLanguage]
+      : defaultSettings.targetLanguages;
 
-      const targetLanguageCode = availableTargetLanguages.includes(userLanguage)
-        ? userLanguage
-        : defaultSettings.targetLanguageCode;
-
-      return { ...defaultSettings, targetLanguageCode };
-    } catch (error) {
-      console.error("Failed to fetch languages from server:", error);
-      return defaultSettings;
-    }
+    return { ...defaultSettings, targetLanguages };
   }
 
   private async initializeDefaultSettings() {

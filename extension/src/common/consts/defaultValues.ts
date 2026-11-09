@@ -1,10 +1,9 @@
 import { Settings, TooltipTheme } from "../types/settings.ts";
 
 export const defaultSettings: Settings = {
-  sourceLanguageCode: "auto",
-  targetLanguageCode: "en",
-  targetLanguageCodes: [],
-  translator: "google",
+  sourceLanguageCode: "nb",
+  providers: ["google"],
+  targetLanguages: ["en"],
   autoPause: true,
   replaySeconds: 3,
   leftClickAction: "save-to-dictionary",

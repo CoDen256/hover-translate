@@ -4,6 +4,19 @@ export const NOTIFICATION_TOOLTIP_CLASS = "custom-notification-tooltip";
 export const TOOLTIP_WORD_CLASS = "custom-tooltip-word";
 export const TOOLTIP_SELECTED_WORD_CLASS = "custom-tooltip-word-selected";
 
+// Matrix tooltip (providers[] x targetLanguages[]) classes
+export const TOOLTIP_MATRIX_CLASSES = {
+  TABLE: "ht-tooltip-matrix",
+  PROVIDER_LABEL: "ht-tooltip-matrix-provider",
+  SKELETON: "ht-tooltip-matrix-skeleton",
+  CANDIDATES: "ht-tooltip-matrix-candidates",
+  CANDIDATE: "ht-tooltip-matrix-candidate",
+  CANDIDATE_CONTEXT: "ht-tooltip-matrix-candidate-context",
+  EMPTY: "ht-tooltip-matrix-empty",
+  ERROR: "ht-tooltip-matrix-error",
+  FALLBACK_TAG: "ht-tooltip-matrix-fallback-tag",
+};
+
 // YouTube classes
 export const CAPTION_WINDOW_CONTAINER = "ytp-caption-window-container";
 export const CAPTION_WINDOW = "caption-window";

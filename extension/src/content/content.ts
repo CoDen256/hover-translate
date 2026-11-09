@@ -54,10 +54,10 @@ const main = async () => {
 
     const settings = await chrome.storage.sync.get("settings");
 
-    const translatorKey = settings?.settings?.translator || "google";
-    const translator = TranslatorFactory.create(translatorKey);
+    const providers: string[] = settings?.settings?.providers?.length ? settings.settings.providers : ["google"];
+    const googleFallback = TranslatorFactory.create("google");
 
-    const translationCore = new TranslationCore(translator);
+    const translationCore = new TranslationCore(providers, googleFallback);
     const tooltipService = new TooltipService(translationCore, adapter);
     const subtitleCore = new SubtitleCore(tooltipService, adapter);
     const videoController = new VideoController();

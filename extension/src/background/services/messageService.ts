@@ -1,4 +1,3 @@
-import { TranslatorFactory } from "../../common/translators/TranslatorFactory.ts";
 import { DebugDataService } from "./debugDataService.ts";
 import { DebugConfig, DebugSnapshot, DebugSubtitleEvent } from "../../common/types/debug.ts";
 
@@ -101,13 +100,6 @@ export class MessageService {
 
   private setupMessageListeners(): void {
     chrome.runtime.onMessage.addListener((message, _, sendResponse) => {
-      if (message.action === "getAvailableLanguages") {
-        const translator = TranslatorFactory.create(message.value);
-        translator.getAvailableLanguages().then((availableLanguages) => {
-          sendResponse({ availableLanguages });
-        });
-      }
-
       // ── Debug: on-demand DOM + selector snapshot ──────────────────────────
       if (message.action === "captureDebugSnapshot") {
         (async () => {

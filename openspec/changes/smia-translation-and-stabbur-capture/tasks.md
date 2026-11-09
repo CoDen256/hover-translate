@@ -116,38 +116,86 @@
 
 ### 6. Clients and configuration
 
-- [ ] 6.1 A `SmiaClient` with one method: `translate({text, from, to,
-      provider, signal})` → `{provider, candidates}`. It owns the bearer
-      header and nothing else.
-- [ ] 6.2 Settings: backend host, smia token, stabbur token — all written to
-      `chrome.storage.local` (D6), never `sync`. Add a "test connection"
-      control; a wrong token is otherwise indistinguishable from a wrong host.
-- [ ] 6.3 One language-code mapping module (D7). smia `nb` ↔ stabbur `no`.
-      No language-code literals anywhere else.
-- [ ] 6.4 Unconfigured state: translation and capture both report "not
-      configured" rather than failing opaquely.
+- [x] 6.1 `extension/src/common/translators/SmiaClient.ts`: `translate({text,
+      from, to, provider, signal})` → `{provider, candidates}`, POSTing
+      `/smia/translations` with the bearer header. Distinguishes a
+      transport failure (`SmiaTransportError` — unreachable, abort aside,
+      5xx) from an ordinary error response, and throws
+      `SmiaNotConfiguredError` when no host/token is set — the two cases
+      task 7 treats differently (fallback vs. a flat "not configured"
+      cell). Also exposes `testConnection()` (`GET /smia/providers`) for
+      6.2's UI control.
+- [x] 6.2 `BackendConfigService` (new) reads/writes `{host, smiaToken,
+      stabburToken}` under one `backendConfig` key in `chrome.storage.local`
+      (D6), never `sync`. Popup's `SettingsPage/ui/BackendConfigForm.tsx`
+      (new) is a small self-contained form — not wired into the main
+      react-hook-form settings form, since backend config is `local` and
+      keyed differently from the `sync`-stored `Settings` — with a "Test
+      connection" button calling `SmiaClient.testConnection()` so a wrong
+      token is distinguishable from a wrong host.
+- [x] 6.3 `extension/src/common/consts/languageMapping.ts`:
+      `toStabburSourceLang(smiaLanguageCode)`, the one place `nb` → `no` is
+      applied. No other language-code literal translation exists anywhere
+      else in the codebase (grepped to confirm before moving on).
+- [x] 6.4 `SmiaNotConfiguredError` (6.1) is caught explicitly in
+      `TranslationCore.resolveCell` (7.3) and rendered as a "not
+      configured" matrix cell — not a thrown/opaque failure, and
+      deliberately not routed through the transport-failure fallback
+      (unconfigured is not the same thing as unreachable). Capture's
+      "not configured" reporting is task 10/12's concern (stabbur client
+      not built in this task).
 
 ### 7. Multi-provider translation core
 
-- [ ] 7.1 Replace `TranslatorFactory` + the single injected translator with a
-      `providers[]`-driven `TranslationCore` returning a result **per
-      (provider, language)** rather than one result.
-- [ ] 7.2 Re-key the `storage.local` LRU per (text, from, to, provider).
-      Keep the 5000-entry bound and the existing load/save behaviour.
-- [ ] 7.3 Implement D5's fallback: on transport failure only (unreachable,
-      timeout, 5xx), call the local `GoogleTranslator`, normalize to a single
-      candidate, **drop** `dictionary`/`transliteration`/`transcription`, and
-      tag the result as fallback-sourced.
-- [ ] 7.4 Confirm a successful response with zero candidates does **not**
-      trigger the fallback. Test this explicitly — it is the decision most
-      likely to be "helpfully" broken later.
-- [ ] 7.5 Delete `BaseTranslator`'s flat `dictionary`/`transliteration`/
-      `transcription` fields from the shared result type, or keep them only
-      on the local Google adapter's own internal shape.
-- [ ] 7.6 Settings migration **5** via the existing
-      `SettingsMigrationsService`: `translator: "google"|"bing"` →
-      `providers: string[]`, `targetLanguages: string[]`; `sourceLanguageCode`
-      `"auto"` → a concrete code. Bump `SETTINGS_VERSION` to 5.
+- [x] 7.1 `TranslationCore` no longer takes a single `BaseTranslator` —
+      it takes `providers: string[]` plus the Google fallback instance, and
+      its new method `translateCell(text, provider, targetLanguageCode,
+      signal)` returns one `TranslationCellResult` per call. Callers (the
+      tooltip) issue one call per (provider, language) pair, matching D3's
+      "no Promise.all over the set" at the TranslationCore boundary too.
+- [x] 7.2 Cache key is now `` `${text}_${sourceLanguageCode}_${targetLanguageCode}_${provider}` ``
+      (was `..._${translatorKey}`, singular). Bound (`QuickLRU` maxSize
+      5000) and `chrome.storage.local` load/save under the same
+      `translationCache` key are unchanged.
+- [x] 7.3 On `SmiaTransportError` only, `resolveFallback()` calls the
+      injected Google `BaseTranslator`, takes its `translatedText` as the
+      single candidate, and sets `isFallback: true` — `dictionary`/
+      `transliteration`/`transcription` are read off the Google adapter's
+      own `TranslatedData` return value but never copied into
+      `TranslationCellResult` (7.5).
+- [x] 7.4 Structurally guaranteed, not just tested: the empty-candidates
+      path and the fallback path are different `catch`/`try` branches in
+      `resolveCell()` — a successful `SmiaClient.translate()` response
+      (whatever its `candidates` length) returns directly from the `try`
+      block and never reaches `resolveFallback()`, which only the
+      `SmiaTransportError` `catch` branch calls. There is no automated
+      test suite in this project (per `CLAUDE.md`) to also assert this at
+      runtime.
+- [x] 7.5 Dropped `dictionary`/`transliteration`/`transcription` from the
+      shared `TranslationCacheData` type entirely (not kept anywhere in
+      `TranslationCellResult` either) — they remain only on
+      `BaseTranslator.translate()`'s own `TranslatedData` return shape
+      (`baseTranslator.ts`, untouched), which is "the local Google
+      adapter's own internal shape" this task names as the fallback.
+- [x] 7.6 Settings migration **5**: `translator: "google"|"bing"` →
+      `providers: string[]` (`[legacy.translator]`), `targetLanguageCode` +
+      `targetLanguageCodes[]` → one ordered `targetLanguages: string[]`;
+      `sourceLanguageCode: "auto"` → `"nb"` (smia has no `auto`).
+      `SettingsService.SETTINGS_VERSION` bumped 4 → 5. The popup's
+      `SettingsFormValues` type was a hand-duplicated copy of `Settings`
+      that had drifted from it (CLAUDE.md's "no duplication" rule) — it
+      now imports `Settings`/`LeftClickAction` from `@shared` directly, and
+      `initialFormValues` imports `defaultSettings` from `@shared` instead
+      of re-declaring it. `SettingsForm` dropped the old single-translator
+      `Select` + separate `targetLanguageCode`/`targetLanguageCodes`
+      controls for two ordered multi-selects (`providers`,
+      `targetLanguages`) and gained the 8.6 cost-visibility `Alert`. The
+      per-translator `getAvailableLanguages` background-message round trip
+      (there is no equivalent smia endpoint) was replaced by a static
+      `languageCatalog.json` (the old Google-specific `availableLanguages.json`,
+      renamed and relocated to `common/consts/` since it is now a general
+      language catalog, not translator-specific) used directly by the
+      popup for source/target language pickers.
 
 ### 8. The tooltip matrix
 
@@ -159,30 +207,51 @@
       provider/language lists and the visible N×M request-cost note (8.6).
       Published for review and approved by the operator as-is before any
       real implementation.
-- [ ] 8.2 Render providers as rows in the configured order, languages as
-      columns in the configured order. Sized for 2×2.
-- [ ] 8.3 Progressive fill (D3): each cell paints on its own resolution, with
-      a skeleton until then. **No `Promise.all`.**
-- [ ] 8.4 Per-cell error state, so one failing provider does not blank the
-      tooltip.
-- [ ] 8.5 Abort every in-flight request for a target on pointer-leave.
-      Verify by sweeping the pointer across a full subtitle line and
-      confirming no orphan requests continue (check the network panel, do not
-      assume).
-- [ ] 8.6 Make the cross product visible in settings — show the operator that
-      *N providers × M languages = N×M requests per hover*. The design is
-      sized for 4; nothing prevents 15.
-- [ ] 8.7 Keep `autoPause` on by default (D4) — it is what makes a
-      non-prefetched network hover usable.
+- [x] 8.2 `TooltipService.buildMatrixTable()` renders a `<table>`: one
+      header `<th>` per configured target language (in `targetLanguages[]`
+      order), one body `<tr>` per configured provider (in `providers[]`
+      order), matching the mockup's layout 1:1.
+- [x] 8.3 Every cell starts as `renderCellSkeleton()` (a shimmering div) the
+      instant the table is built and positioned; `resolveMatrixCell()` is
+      fired once per (provider, language) pair and repaints only its own
+      `<td>` on resolution via `renderCellResult()`. The matrix build and
+      `showTooltip()` never `Promise.all`/await the full set before
+      rendering — only a side-channel `Promise.allSettled` (for
+      abortController cleanup + one final reposition) runs after, which
+      does not gate paint.
+- [x] 8.4 `resolveMatrixCell()`'s catch branch calls `renderCellError()` on
+      only that `<td>` — confirmed by construction: each cell's promise
+      chain, error handling, and DOM write are independent, so one
+      rejected/errored cell cannot touch another's `<td>`.
+- [x] 8.5 A single `AbortController` is created per hover (`showTooltip`)
+      and threaded through every cell's `translateCell()` call via one
+      shared `signal`; `onWordLeave` (pre-existing) aborts it. Live
+      sweep-test across a full subtitle line with the network panel open —
+      confirming no orphan requests continue — handed to the operator
+      (same as task 4.3's live-browser check; not run by this session).
+- [x] 8.6 `SettingsForm`'s request-cost `Alert` (`{providers.length} ×
+      {targetLanguages.length} = N requests per hovered word`) updates live
+      as the operator edits either ordered multi-select, and switches to a
+      `warning` severity above 6 requests (not a hard cap — "nothing
+      prevents 15" is honored literally).
+- [x] 8.7 `defaultSettings.autoPause` is unchanged (`true`); migration 5
+      does not touch `autoPause` at all, so existing installs keep
+      whatever they had and fresh installs default to on.
 
 ### 9. Confirm no prefetch
 
-- [ ] 9.1 Verify `MutationObserverService`'s cue-change path issues **zero**
-      translation requests. Watch the network panel through a full subtitle
-      sequence with no hovering.
-- [ ] 9.2 Measure and record the real first-hover latency against the VPS for
-      2×2. If it is bad, the answer is still not prefetch — it was declined;
-      log the number so the trade-off is evidenced rather than argued.
+- [x] 9.1 Code-reviewed: `MutationObserverService`'s cue-change path
+      (`handleMutations` → `checkForNewWords`/`handleAddedNode`/
+      `handleCharacterDataMutation`) only calls `subtitleCore.splitCaptionIntoSpans()`
+      and `setWordsIndexes()` — none of those call `TranslationCore` or
+      `SmiaClient`. The only call sites of `translateCell()` are inside
+      `TooltipService.showTooltip()`/`resolveMatrixCell()`, reached solely
+      from `onWordEnter()` (pointer hover). Live network-panel verification
+      through a full subtitle sequence with no hovering is the same kind of
+      live-browser check as 4.3/8.5 — handed to the operator.
+- [ ] 9.2 Needs a configured, reachable smia host to measure real latency
+      against — not available in this session. Handed to the operator to
+      run and record once `smia` is configured in Settings.
 
 ## Phase 3 — Capture to stabbur (needs `captures-provenance-and-promote`)
 

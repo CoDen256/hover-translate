@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useMemo } from "react";
+import { FC, useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
@@ -11,35 +11,41 @@ import FormHelperText from "@mui/material/FormHelperText";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Alert from "@mui/material/Alert";
+import Divider from "@mui/material/Divider";
+import Typography from "@mui/material/Typography";
 
-import { AvailableLanguages, Language, LeftClickAction, SettingsFormValues, Translator } from "../model/types/schema.ts";
+import { LeftClickAction, SettingsFormValues } from "../model/types/schema.ts";
 import { SettingsFormSkeleton } from "./skeletons/SettingsFormSkeleton.tsx";
 import { SettingsSelect } from "@/shared/ui/SettingsSelect/SettingsSelect.tsx";
 import { initialFormValues } from "../model/consts/initialValues.ts";
 import { ConfirmationModal } from "@/shared/ui/ConfirmationModal/ConfirmationModal.tsx";
+import { BackendConfigForm } from "./BackendConfigForm.tsx";
 import { useTranslation } from "react-i18next";
 import { MenuItemType } from "@/shared/types/types.ts";
-import { useNotifications } from "@toolpad/core";
+import languageCatalog from "@shared/consts/languageCatalog.json";
+import { SMIA_PROVIDERS } from "@shared/consts/smiaProviders.ts";
 
-const TRANSLATORS_OPTIONS: MenuItemType[]  = [
-  { value: "google", label: "Google" },
-];
+const PROVIDER_OPTIONS: MenuItemType[] = SMIA_PROVIDERS.map((p) => ({ value: p.key, label: p.label }));
+
+const getLanguageName = (code: string, locale: string = "en") => {
+  const displayNames = new Intl.DisplayNames(locale, { type: "language" });
+  return displayNames.of(code);
+};
+
+const LANGUAGE_OPTIONS: MenuItemType[] = languageCatalog.targetLanguages.map((language) => ({
+  value: language.code,
+  label: language.name || getLanguageName(language.code) || language.code,
+}));
 
 interface SettingsFormProps {
   initialValues: SettingsFormValues;
   onSubmit: (values: SettingsFormValues) => Promise<void>;
-  sourceLanguages: Language[];
-  targetLanguages: Language[];
-  fetchAvailableLanguages: (translator: Translator) => Promise<AvailableLanguages>;
   loading: boolean;
 }
 
 export const SettingsForm: FC<SettingsFormProps> = ({
   initialValues,
   onSubmit,
-  sourceLanguages,
-  targetLanguages,
-  fetchAvailableLanguages,
   loading,
 }) => {
   const { t } = useTranslation("settings");
@@ -47,32 +53,9 @@ export const SettingsForm: FC<SettingsFormProps> = ({
     defaultValues: initialValues,
   });
 
-  const notifications = useNotifications();
-
   useEffect(() => {
     reset(initialValues);
   }, [initialValues, reset]);
-
-  const getLanguageName = (code: string, locale: string = "en") => {
-    const displayNames = new Intl.DisplayNames(locale, { type: "language" });
-    return displayNames.of(code);
-  };
-
-  const sourceOptions = useMemo(() => {
-    const result = sourceLanguages.map((language) => ({
-      value: language.code,
-      label: language.name || getLanguageName(language.code) || language.code
-    }));
-    result.unshift({ value: "auto", label: "Auto" });
-    return result;
-  }, [sourceLanguages]);
-
-  const targetOptions = useMemo(() => {
-    return targetLanguages.map((language) => ({
-      value: language.code,
-      label: language.name || getLanguageName(language.code) || language.code
-    }));
-  }, [targetLanguages]);
 
   const leftClickActionOptions: MenuItemType<LeftClickAction>[]  = [
     { value: "save-to-dictionary", label: t("fields.leftClickAction.options.saveToDictionary") },
@@ -81,65 +64,26 @@ export const SettingsForm: FC<SettingsFormProps> = ({
     { value: "nothing", label: t("fields.leftClickAction.options.nothing") },
   ];
 
-  const checkSelectedLanguages = useCallback((availableLanguages: AvailableLanguages) => {
-    const watchSourceLanguageCode = watch("sourceLanguageCode");
-    const watchTargetLanguageCode = watch("targetLanguageCode");
-    const watchTranslator = watch("translator");
+  const watchProviders = watch("providers") ?? [];
+  const watchTargetLanguages = watch("targetLanguages") ?? [];
+  const requestCost = watchProviders.length * watchTargetLanguages.length;
 
-    const selectedSourceLanguage = sourceOptions.find(langOption => langOption.value === watchSourceLanguageCode);
-    const selectedTargetLanguage = targetOptions.find(langOption => langOption.value === watchTargetLanguageCode);
-
-
-    const selectedTranslatorLabel = TRANSLATORS_OPTIONS.find(option => option.value === watchTranslator)?.label || "Unknown";
-
-    if (watchSourceLanguageCode !== "auto") {
-      const sourceLanguagesCodes = availableLanguages.sourceLanguages.map((lang) => lang.code);
-      if (!sourceLanguagesCodes.includes(watchSourceLanguageCode)) {
-        setValue("sourceLanguageCode", "auto", { shouldDirty: true });
-
-        const notificationMessage = t("errors.sourceLanguageCode", {
-          incorrectLanguage: selectedSourceLanguage?.label || "Unknown",
-          translatorName: selectedTranslatorLabel,
-          defaultLanguage: "'Auto'"
-        });
-        notifications.show(notificationMessage, { severity: "warning", autoHideDuration: 5000 });
-      }
-    }
-
-    const targetLanguagesCodes = availableLanguages.targetLanguages.map((lang) => lang.code);
-    const userLanguage = chrome.i18n.getUILanguage();
-
-    if (!targetLanguagesCodes.includes(watchTargetLanguageCode)) {
-      const newTargetLanguage = targetLanguagesCodes.includes(userLanguage) ? userLanguage : "en";
-      setValue("targetLanguageCode", newTargetLanguage, { shouldDirty: true });
-
-      const notificationMessage = t("errors.targetLanguageCode", {
-        incorrectLanguage: selectedTargetLanguage?.label || "Unknown",
-        translatorName: selectedTranslatorLabel,
-        defaultLanguage: getLanguageName(newTargetLanguage)
-      });
-      notifications.show(notificationMessage, { severity: "warning", autoHideDuration: 5000 });
-    }
-  }, [notifications, setValue, sourceOptions, t, targetOptions, watch]);
-
-  const handleChangeSwitch = useCallback((field: keyof SettingsFormValues, value: boolean) => {
+  const handleChangeSwitch = (field: keyof SettingsFormValues, value: boolean) => {
     setValue(field, value, { shouldDirty: true });
     handleSubmit(onSubmit)();
-  }, [onSubmit, setValue, handleSubmit]);
+  };
 
-  const resetFormToDefault = useCallback(() => {
-    const userLanguage = chrome.i18n.getUILanguage();
-    const availableTargetLanguages = targetLanguages.map((lang) => lang.code);
-    const isUserLanguageAvailable = availableTargetLanguages.includes(userLanguage);
+  const resetFormToDefault = () => {
+    reset(initialFormValues);
+    onSubmit(initialFormValues);
+  };
 
-    const newValues = {
-      ...initialFormValues,
-      targetLanguageCode: isUserLanguageAvailable ? userLanguage : initialFormValues.targetLanguageCode
-    };
-
-    reset(newValues);
-    onSubmit(newValues);
-  }, [onSubmit, reset, targetLanguages]);
+  const sourceOptions = useMemo(() => {
+    return languageCatalog.sourceLanguages.map((language) => ({
+      value: language.code,
+      label: language.name || getLanguageName(language.code) || language.code,
+    }));
+  }, []);
 
   if (loading) {
     return <SettingsFormSkeleton/>;
@@ -148,6 +92,12 @@ export const SettingsForm: FC<SettingsFormProps> = ({
   return (
     <Box component="form" onSubmit={handleSubmit(onSubmit)}>
       <Stack spacing={2}>
+        <Typography variant="subtitle2">Backend</Typography>
+        <BackendConfigForm />
+
+        <Divider />
+        <Typography variant="subtitle2">Translation</Typography>
+
         <Controller
           name="sourceLanguageCode"
           control={control}
@@ -166,67 +116,56 @@ export const SettingsForm: FC<SettingsFormProps> = ({
           )}
         />
         <Controller
-          name="targetLanguageCode"
-          control={control}
-          render={({ field }) => (
-            <SettingsSelect
-              id="targetLanguageCode"
-              label={t("fields.targetLanguageCode.label")}
-              tooltip={t("fields.targetLanguageCode.tooltip")}
-              value={field.value}
-              onChange={(value) => {
-                setValue("targetLanguageCode", value, { shouldDirty: true });
-                handleSubmit(onSubmit)();
-              }}
-              options={targetOptions}
-            />
-          )}
-        />
-        <Controller
-          name="targetLanguageCodes"
+          name="providers"
           control={control}
           render={({ field }) => (
             <Autocomplete
               multiple
-              options={targetOptions}
+              options={PROVIDER_OPTIONS}
               getOptionLabel={(o) => o.label}
-              value={targetOptions.filter(o => (field.value ?? []).includes(o.value))}
+              value={PROVIDER_OPTIONS.filter(o => (field.value ?? []).includes(o.value))}
               onChange={(_, selected) => {
-                setValue("targetLanguageCodes", selected.map(o => o.value), { shouldDirty: true });
+                setValue("providers", selected.map(o => o.value), { shouldDirty: true });
                 handleSubmit(onSubmit)();
               }}
               renderTags={(values, getTagProps) =>
                 values.map((o, i) => <Chip {...getTagProps({ index: i })} key={o.value} label={o.label} size="small" />)
               }
               renderInput={(params) => (
-                <TextField {...params} size="small" label={t("fields.targetLanguageCodes.label")} />
+                <TextField {...params} size="small" label="Providers (display order)" />
               )}
             />
           )}
         />
         <Controller
-          name="translator"
+          name="targetLanguages"
           control={control}
           render={({ field }) => (
-            <SettingsSelect
-              id="translator"
-              label={t("fields.translator.label")}
-              tooltip={t("fields.translator.tooltip")}
-              value={field.value}
-              onChange={(value) => {
-                setValue("translator", value as Translator, { shouldDirty: true });
-                fetchAvailableLanguages(value as Translator).then(availableLanguages => {
-                  checkSelectedLanguages(availableLanguages);
-                  handleSubmit(onSubmit)();
-                });
+            <Autocomplete
+              multiple
+              options={LANGUAGE_OPTIONS}
+              getOptionLabel={(o) => o.label}
+              value={LANGUAGE_OPTIONS.filter(o => (field.value ?? []).includes(o.value))}
+              onChange={(_, selected) => {
+                setValue("targetLanguages", selected.map(o => o.value), { shouldDirty: true });
+                handleSubmit(onSubmit)();
               }}
-              options={TRANSLATORS_OPTIONS}
+              renderTags={(values, getTagProps) =>
+                values.map((o, i) => <Chip {...getTagProps({ index: i })} key={o.value} label={o.label} size="small" />)
+              }
+              renderInput={(params) => (
+                <TextField {...params} size="small" label="Target languages (display order)" />
+              )}
             />
           )}
         />
-        <Alert severity="info">
-          {t("tips.multipleSelection")}
+        <Alert severity={requestCost > 6 ? "warning" : "info"}>
+          {watchProviders.length} provider{watchProviders.length === 1 ? "" : "s"} × {watchTargetLanguages.length} language{watchTargetLanguages.length === 1 ? "" : "s"} = {requestCost} request{requestCost === 1 ? "" : "s"} per hovered word (no prefetch).
         </Alert>
+
+        <Divider />
+        <Typography variant="subtitle2">Behaviour</Typography>
+
         <Controller
           name="autoPause"
           control={control}

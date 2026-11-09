@@ -6,7 +6,6 @@ export class SettingsMigrationsService {
   private readonly settingsMigrations: Record<number, SettingsMigration> = {
     2: (oldSettings) => ({
       ...oldSettings,
-      translator: "google",
     }),
     3: (oldSettings) => ({
       ...oldSettings,
@@ -27,6 +26,30 @@ export class SettingsMigrationsService {
         ...oldSettings,
         leftClickAction,
         useDictionary: undefined,
+      };
+    },
+    5: (oldSettings) => {
+      // NOTE: translator/targetLanguageCode/targetLanguageCodes — replaced by
+      // providers[]/targetLanguages[] (smia-translation-and-stabbur-capture).
+      const legacy = oldSettings as unknown as {
+        translator?: string;
+        targetLanguageCode?: string;
+        targetLanguageCodes?: string[];
+      };
+
+      const providers = legacy.translator ? [legacy.translator] : ["google"];
+
+      const targetLanguages = legacy.targetLanguageCode
+        ? [legacy.targetLanguageCode, ...(legacy.targetLanguageCodes ?? []).filter((l) => l !== legacy.targetLanguageCode)]
+        : ["en"];
+
+      const sourceLanguageCode = oldSettings.sourceLanguageCode === "auto" ? "nb" : oldSettings.sourceLanguageCode;
+
+      return {
+        ...oldSettings,
+        sourceLanguageCode,
+        providers,
+        targetLanguages,
       };
     },
   };

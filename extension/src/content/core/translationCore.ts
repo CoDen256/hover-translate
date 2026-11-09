@@ -3,20 +3,36 @@ import { state } from "../state/stateManager.ts";
 import { StorageService } from "../../common/services/storageService.ts";
 import { TranslationCacheData } from "../../common/types/translations.ts";
 import { BaseTranslator } from "../../common/translators/baseTranslator.ts";
+import { SmiaClient } from "../../common/translators/SmiaClient.ts";
+import { SmiaCandidate } from "../../common/types/smia.ts";
+import { SmiaNotConfiguredError, SmiaTransportError } from "../../common/types/smia.ts";
 
-type TranslationCache = QuickLRU<string, TranslationCacheData>;
+export interface TranslationCellResult {
+  provider: string;
+  targetLanguageCode: string;
+  sourceLanguageCode: string;
+  originalText: string;
+  candidates: SmiaCandidate[];
+  isFallback: boolean;
+  notConfigured?: boolean;
+  errorMessage?: string;
+}
 
-type TranslationCacheFromStorage = { key: string; value: TranslationCacheData }[];
+type TranslationCache = QuickLRU<string, TranslationCellResult>;
+
+type TranslationCacheFromStorage = { key: string; value: TranslationCellResult }[];
 
 export class TranslationCore {
   private translationCache: TranslationCache;
   public currentTranslationData: TranslationCacheData | null;
 
   constructor(
-    private readonly translator: BaseTranslator,
+    private readonly providers: string[],
+    private readonly googleFallback: BaseTranslator,
+    private readonly smiaClient: SmiaClient = new SmiaClient(),
     private readonly storageService: StorageService = new StorageService(),
   ) {
-    this.translationCache = new QuickLRU<string, TranslationCacheData>({ maxSize: 5000 });
+    this.translationCache = new QuickLRU<string, TranslationCellResult>({ maxSize: 5000 });
     this.currentTranslationData = null;
 
     this.loadTranslationCache();
@@ -36,61 +52,138 @@ export class TranslationCore {
     this.storageService.set<TranslationCacheFromStorage>("translationCache", newCacheArray, "local");
   }
 
-  async translateText(text: string, signal?: AbortSignal, targetLang?: string): Promise<TranslationCacheData | null> {
+  /**
+   * Resolves one (provider, targetLanguageCode) cell. Callers issue one of
+   * these per cell and render on resolution — never Promise.all the set
+   * (D3): with no prefetch, awaiting the slowest provider would cost every
+   * hover the worst-case latency instead of each cell's own.
+   */
+  public async translateCell(
+    text: string,
+    provider: string,
+    targetLanguageCode: string,
+    signal?: AbortSignal,
+  ): Promise<TranslationCellResult> {
     const normalizedText = text.trim();
+    const sourceLanguageCode = state.settings.sourceLanguageCode;
 
     if (!normalizedText) {
-      return null;
+      return { provider, targetLanguageCode, sourceLanguageCode, originalText: text, candidates: [], isFallback: false };
     }
 
-    const tgt = targetLang ?? state.settings.targetLanguageCode;
-    const cacheKey = `${normalizedText}_${state.settings.sourceLanguageCode}_${tgt}_${this.translator.key}`;
-
-    if (this.translationCache.has(cacheKey)) {
-      const cachedData = this.translationCache.get(cacheKey);
-      if (!cachedData) {
-        return null;
-      }
-      if (!targetLang) this.currentTranslationData = cachedData;
-      return cachedData;
+    const cacheKey = `${normalizedText}_${sourceLanguageCode}_${targetLanguageCode}_${provider}`;
+    const cached = this.translationCache.get(cacheKey);
+    if (cached) {
+      this.updateCurrentTranslationData(provider, targetLanguageCode, cached);
+      return cached;
     }
 
+    const result = await this.resolveCell(normalizedText, text, provider, sourceLanguageCode, targetLanguageCode, signal);
+
+    this.translationCache.set(cacheKey, result);
+    this.saveTranslationCache();
+    this.updateCurrentTranslationData(provider, targetLanguageCode, result);
+
+    return result;
+  }
+
+  private async resolveCell(
+    normalizedText: string,
+    originalText: string,
+    provider: string,
+    sourceLanguageCode: string,
+    targetLanguageCode: string,
+    signal?: AbortSignal,
+  ): Promise<TranslationCellResult> {
     try {
-      const translatedData = await this.translator.translate(
-        normalizedText,
-        state.settings.sourceLanguageCode,
-        tgt,
-        signal
-      );
+      const smiaResult = await this.smiaClient.translate({
+        text: normalizedText,
+        from: sourceLanguageCode,
+        to: targetLanguageCode,
+        provider,
+        signal,
+      });
 
-      if (!translatedData) {
-        return null;
-      }
-
-      const result: TranslationCacheData = {
-        sourceLanguageCode: translatedData.detectedLanguageCode,
-        targetLanguageCode: tgt,
-        translatedText: translatedData.translatedText,
-        originalText: text,
-        dictionary: translatedData.dictionary,
-        transliteration: translatedData.transliteration,
-        transcription: translatedData.transcription,
-        translatorName: this.translator.name,
+      // A successful response with zero candidates is information about
+      // the provider (e.g. dict.cc has no entry) — it is NOT a transport
+      // failure, so it must never fall through to the Google fallback
+      // below (D5/task 7.4).
+      return {
+        provider,
+        targetLanguageCode,
+        sourceLanguageCode,
+        originalText,
+        candidates: smiaResult.candidates,
+        isFallback: false,
       };
-
-      if (!targetLang) this.currentTranslationData = result;
-      this.translationCache.set(cacheKey, result);
-      this.saveTranslationCache();
-
-      return result;
     } catch (error) {
       if ((error as Error)?.name === "AbortError") {
-        // eslint-disable-next-line no-console
-        console.log("Fetch aborted");
-        return null;
-      } else {
         throw error;
       }
+
+      if (error instanceof SmiaNotConfiguredError) {
+        return {
+          provider, targetLanguageCode, sourceLanguageCode, originalText,
+          candidates: [], isFallback: false, notConfigured: true,
+        };
+      }
+
+      if (error instanceof SmiaTransportError) {
+        return this.resolveFallback(originalText, normalizedText, provider, sourceLanguageCode, targetLanguageCode, signal);
+      }
+
+      return {
+        provider, targetLanguageCode, sourceLanguageCode, originalText,
+        candidates: [], isFallback: false,
+        errorMessage: (error as Error)?.message ?? "translation failed",
+      };
     }
+  }
+
+  private async resolveFallback(
+    originalText: string,
+    normalizedText: string,
+    provider: string,
+    sourceLanguageCode: string,
+    targetLanguageCode: string,
+    signal?: AbortSignal,
+  ): Promise<TranslationCellResult> {
+    try {
+      const googleResult = await this.googleFallback.translate(normalizedText, sourceLanguageCode, targetLanguageCode, signal);
+      return {
+        provider,
+        targetLanguageCode,
+        sourceLanguageCode: googleResult.detectedLanguageCode || sourceLanguageCode,
+        originalText,
+        candidates: googleResult.translatedText ? [{ text: googleResult.translatedText }] : [],
+        isFallback: true,
+      };
+    } catch (fallbackError) {
+      if ((fallbackError as Error)?.name === "AbortError") {
+        throw fallbackError;
+      }
+      return {
+        provider, targetLanguageCode, sourceLanguageCode, originalText,
+        candidates: [], isFallback: false,
+        errorMessage: (fallbackError as Error)?.message ?? "translation failed",
+      };
+    }
+  }
+
+  // Keeps save-to-dictionary / copy-original / copy-translation working
+  // against one representative cell: the first configured provider's
+  // result for the primary target language (state.settings.targetLanguageCode).
+  // Those actions predate the matrix and only ever acted on one translation.
+  private updateCurrentTranslationData(provider: string, targetLanguageCode: string, result: TranslationCellResult): void {
+    const isPrimaryCell = provider === this.providers[0] && targetLanguageCode === state.settings.targetLanguages[0];
+    if (!isPrimaryCell) return;
+
+    this.currentTranslationData = {
+      originalText: result.originalText,
+      sourceLanguageCode: result.sourceLanguageCode,
+      targetLanguageCode: result.targetLanguageCode,
+      translatedText: result.candidates.map((c) => c.text).join(" / "),
+      translatorName: result.isFallback ? `${provider} (fallback: google)` : provider,
+    };
   }
 }

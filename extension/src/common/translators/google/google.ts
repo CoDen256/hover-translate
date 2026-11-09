@@ -1,6 +1,6 @@
 import ky from "ky";
 import { BaseTranslator } from "../baseTranslator.ts";
-import availableLanguages from "./availableLanguages.json";
+import availableLanguages from "../../consts/languageCatalog.json";
 import { GoogleTranslation } from "./types.ts";
 
 export class GoogleTranslator extends BaseTranslator {
