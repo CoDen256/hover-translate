@@ -52,6 +52,10 @@ export class SettingsMigrationsService {
         targetLanguages,
       };
     },
+    6: (oldSettings) => ({
+      ...oldSettings,
+      maxCandidatesPerCell: 0,
+    }),
   };
 
   /*

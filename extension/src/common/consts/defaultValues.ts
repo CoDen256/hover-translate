@@ -4,6 +4,7 @@ export const defaultSettings: Settings = {
   sourceLanguageCode: "nb",
   providers: ["google"],
   targetLanguages: ["en"],
+  maxCandidatesPerCell: 0,
   autoPause: true,
   replaySeconds: 3,
   leftClickAction: "save-to-dictionary",

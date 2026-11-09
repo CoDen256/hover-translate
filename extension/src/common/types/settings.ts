@@ -9,6 +9,9 @@ export interface Settings {
   providers: string[];
   // Ordered target language codes (display order).
   targetLanguages: string[];
+  // Caps how many candidates a single matrix cell shows (e.g. dict.cc can
+  // return many senses for one word). 0 means no limit.
+  maxCandidatesPerCell: number;
   autoPause: boolean;
   replaySeconds: number;
   leftClickAction: LeftClickAction;

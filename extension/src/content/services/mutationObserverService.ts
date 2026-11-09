@@ -18,11 +18,6 @@ const CONFIG = {
 } as const;
 
 const LOG_MESSAGES = {
-  OBSERVING_STARTED: "[MutationObserverService] Observing started",
-  NO_CONTAINER: "[MutationObserverService] No container, polling...",
-  TAB_VISIBLE: "[MutationObserverService] Tab is visible, reinit observer",
-  PAGE_RESTORED: "[MutationObserverService] Page restored from cache, reinit observer",
-  URL_CHANGED: "[MutationObserverService] URL changed, reinit observer",
   HISTORY_METHODS_ERROR: "[MutationObserverService] Failed to override history methods:",
 } as const;
 
@@ -207,13 +202,8 @@ export class MutationObserverService {
         subtree: true,
         characterData: true,
       });
-      // eslint-disable-next-line no-console
-      console.log(LOG_MESSAGES.OBSERVING_STARTED);
       return;
     }
-
-    // eslint-disable-next-line no-console
-    console.log(LOG_MESSAGES.NO_CONTAINER);
 
     // Poll cheaply until the container appears. The guard in stopObserving()
     // ensures we never run more than one interval at a time.
@@ -291,16 +281,12 @@ export class MutationObserverService {
 
   private handleVisibilityChange = (): void => {
     if (document.visibilityState === "visible") {
-      // eslint-disable-next-line no-console
-      console.log(LOG_MESSAGES.TAB_VISIBLE);
       this.startObserving();
     }
   };
 
   private handlePageShow = (event: PageTransitionEvent): void => {
     if (event.persisted) {
-      // eslint-disable-next-line no-console
-      console.log(LOG_MESSAGES.PAGE_RESTORED);
       this.startObserving();
     }
   };
@@ -333,8 +319,6 @@ export class MutationObserverService {
     const newPath = document.location.pathname;
     if (this.lastUrlPath !== newPath) {
       this.lastUrlPath = newPath;
-      // eslint-disable-next-line no-console
-      console.log(LOG_MESSAGES.URL_CHANGED);
       this.startObserving();
     }
   };

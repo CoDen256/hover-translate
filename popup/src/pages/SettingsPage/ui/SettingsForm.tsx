@@ -162,6 +162,29 @@ export const SettingsForm: FC<SettingsFormProps> = ({
         <Alert severity={requestCost > 6 ? "warning" : "info"}>
           {watchProviders.length} provider{watchProviders.length === 1 ? "" : "s"} × {watchTargetLanguages.length} language{watchTargetLanguages.length === 1 ? "" : "s"} = {requestCost} request{requestCost === 1 ? "" : "s"} per hovered word (no prefetch).
         </Alert>
+        <Controller
+          name="maxCandidatesPerCell"
+          control={control}
+          render={({ field }) => (
+            <SettingsSelect
+              id="maxCandidatesPerCell"
+              label="Max candidates per cell"
+              tooltip="Caps how many senses/candidates one matrix cell shows — useful for dict.cc, which can return many for one word."
+              value={String(field.value ?? 0)}
+              onChange={(value) => {
+                setValue("maxCandidatesPerCell", Number(value), { shouldDirty: true });
+                handleSubmit(onSubmit)();
+              }}
+              options={[
+                { value: "0", label: "No limit" },
+                { value: "1", label: "1" },
+                { value: "2", label: "2" },
+                { value: "3", label: "3" },
+                { value: "5", label: "5" },
+              ]}
+            />
+          )}
+        />
 
         <Divider />
         <Typography variant="subtitle2">Behaviour</Typography>

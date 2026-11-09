@@ -8,11 +8,15 @@ import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Alert from "@mui/material/Alert";
 import Typography from "@mui/material/Typography";
+import Chip from "@mui/material/Chip";
 import Collapse from "@mui/material/Collapse";
+import Divider from "@mui/material/Divider";
+import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import { useNotifications } from "@toolpad/core";
 
 import { StabburClient } from "@shared/services/StabburClient.ts";
 import { StabburCapture, StabburNote } from "@shared/types/stabbur.ts";
+import { RecordingHistoryEntry } from "@shared/types/recordingHistory.ts";
 
 const stabburClient = new StabburClient();
 
@@ -22,18 +26,75 @@ const describeSource = (capture: StabburCapture): string => {
   return "Unknown source";
 };
 
+const statusColor: Record<RecordingHistoryEntry["status"], "success" | "warning" | "error"> = {
+  sent: "success",
+  queued: "warning",
+  failed: "error",
+};
+
 const AttachAudioPage: FC = () => {
   const notifications = useNotifications();
 
+  // --- Recording controls (item 4: do this from the popup, not just shortcuts) ---
+  const [recording, setRecording] = useState(false);
+  const [recordingTabTitle, setRecordingTabTitle] = useState<string | undefined>();
+  const [toggling, setToggling] = useState(false);
+  const [keeping, setKeeping] = useState(false);
+  const [history, setHistory] = useState<RecordingHistoryEntry[]>([]);
+
+  const refreshStatus = useCallback(() => {
+    chrome.runtime.sendMessage({ action: "getTabRecordingStatus" }, (response: { recording: boolean; tabTitle?: string }) => {
+      if (!response) return;
+      setRecording(response.recording);
+      setRecordingTabTitle(response.tabTitle);
+    });
+  }, []);
+
+  const refreshHistory = useCallback(() => {
+    chrome.runtime.sendMessage({ action: "getRecordingHistory" }, (response: RecordingHistoryEntry[]) => {
+      if (response) setHistory(response);
+    });
+  }, []);
+
+  useEffect(() => {
+    refreshStatus();
+    refreshHistory();
+  }, [refreshStatus, refreshHistory]);
+
+  const handleToggleRecording = useCallback(() => {
+    setToggling(true);
+    chrome.runtime.sendMessage({ action: "toggleTabRecording" }, (response: { success: boolean; recording: boolean; error?: string }) => {
+      setToggling(false);
+      if (!response?.success) {
+        notifications.show(response?.error ?? "Failed to toggle recording", { severity: "error", autoHideDuration: 5000 });
+      }
+      refreshStatus();
+    });
+  }, [notifications, refreshStatus]);
+
+  const handleKeepAudio = useCallback(() => {
+    setKeeping(true);
+    chrome.runtime.sendMessage({ action: "keepTabAudio" }, (response: { success: boolean; error?: string }) => {
+      setKeeping(false);
+      if (response?.success) {
+        notifications.show("Audio kept", { severity: "success", autoHideDuration: 3000 });
+      } else {
+        notifications.show(response?.error ?? "Failed to keep audio", { severity: "error", autoHideDuration: 5000 });
+      }
+      refreshHistory();
+    });
+  }, [notifications, refreshHistory]);
+
+  // --- Unattached-capture re-homing (rare case: see note below) ---
   const [captures, setCaptures] = useState<StabburCapture[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loadingCaptures, setLoadingCaptures] = useState(false);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
   const [noteQuery, setNoteQuery] = useState("");
   const [notes, setNotes] = useState<StabburNote[]>([]);
   const [attaching, setAttaching] = useState(false);
 
   const loadCaptures = useCallback(async () => {
-    setLoading(true);
+    setLoadingCaptures(true);
     try {
       const unattached = await stabburClient.listUnattachedCaptures();
       setCaptures(unattached);
@@ -41,7 +102,7 @@ const AttachAudioPage: FC = () => {
       const message = error instanceof Error ? error.message : "Failed to load unattached captures";
       notifications.show(message, { severity: "error", autoHideDuration: 5000 });
     } finally {
-      setLoading(false);
+      setLoadingCaptures(false);
     }
   }, [notifications]);
 
@@ -93,14 +154,68 @@ const AttachAudioPage: FC = () => {
   }, [captures, loadCaptures, notifications, pickingFor]);
 
   return (
-    <Page title="Attach Audio">
+    <Page title="Audio">
       <Stack spacing={2} sx={{ marginTop: 2 }}>
+        <Typography variant="subtitle2">Recording</Typography>
+        <Stack direction="row" spacing={1} alignItems="center">
+          {recording && <FiberManualRecordIcon color="error" fontSize="small" />}
+          <Typography variant="body2" color={recording ? "error" : "text.secondary"}>
+            {recording ? `Recording "${recordingTabTitle ?? "this tab"}"` : "Not recording"}
+          </Typography>
+        </Stack>
+        <Stack direction="row" spacing={2}>
+          <Button
+            variant={recording ? "outlined" : "contained"}
+            color={recording ? "error" : "primary"}
+            onClick={handleToggleRecording}
+            disabled={toggling}
+          >
+            {recording ? "Stop" : "Start recording"}
+          </Button>
+          <Button variant="contained" onClick={handleKeepAudio} disabled={!recording || keeping}>
+            Keep last 30s
+          </Button>
+        </Stack>
+        <Typography variant="caption" color="text.secondary">
+          Starts recording the active tab's audio into a rolling 30s buffer. "Keep last 30s" uploads
+          that buffer and sends it to stabbur as a capture. Switching tabs doesn't stop the recording —
+          "Keep" only works while you're on the tab being recorded.
+        </Typography>
+
+        <Divider />
+        <Typography variant="subtitle2">Recent recordings</Typography>
+        {history.length === 0 && (
+          <Typography color="text.secondary" variant="body2">Nothing kept yet.</Typography>
+        )}
+        <List dense>
+          {history.map((entry) => (
+            <ListItem key={entry.id} disableGutters>
+              <ListItemText
+                primary={
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <span>{entry.tabTitle || "Untitled tab"}</span>
+                    <Chip size="small" label={entry.status} color={statusColor[entry.status]} />
+                  </Stack>
+                }
+                secondary={
+                  entry.status === "failed"
+                    ? entry.errorMessage
+                    : `${entry.durationMs ? Math.round(entry.durationMs / 1000) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}`
+                }
+              />
+            </ListItem>
+          ))}
+        </List>
+
+        <Divider />
+        <Typography variant="subtitle2">Re-home audio to a different note</Typography>
         <Alert severity="info">
-          Unattached tab-audio captures. Pick one, then pick a draft note to
-          attach its audio to — no stabbur editor tab needs to be open.
+          A kept recording is already attached to its own note automatically — this list is only for
+          the rare case where that note's audio was cleared or reassigned and the recording needs a
+          new home.
         </Alert>
-        {!loading && captures.length === 0 && (
-          <Typography color="text.secondary">No unattached audio captures.</Typography>
+        {!loadingCaptures && captures.length === 0 && (
+          <Typography color="text.secondary" variant="body2">Nothing needs re-homing.</Typography>
         )}
         <List>
           {captures.map((capture) => (

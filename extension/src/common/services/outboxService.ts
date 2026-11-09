@@ -31,6 +31,11 @@ export class OutboxService {
     await this.setEntries(entries);
   }
 
+  public async has(id: string): Promise<boolean> {
+    const entries = await this.getEntries();
+    return entries.some((e) => e.id === id);
+  }
+
   public async getCounts(): Promise<OutboxCounts> {
     const entries = await this.getEntries();
     return {

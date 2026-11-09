@@ -6,7 +6,7 @@ import type { Settings, TooltipTheme } from "../../common/types/settings.ts";
 import languageCatalog from "../../common/consts/languageCatalog.json";
 
 export class SettingsService {
-  static readonly SETTINGS_VERSION = 5;
+  static readonly SETTINGS_VERSION = 6;
   static readonly TOOLTIP_THEME_VERSION = 1;
 
   constructor(

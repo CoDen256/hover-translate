@@ -21,7 +21,10 @@ interface OffscreenMessage {
 
 const stabburClient = new StabburClient();
 
-let stream: MediaStream | null = null;
+// The raw tabCapture stream (holds both the audio track we use and a video
+// track we never use) — kept only so stopRecording() can stop every track
+// it opened.
+let rawStream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
 let chunks: Chunk[] = [];
 let monitorAudio: HTMLAudioElement | null = null;
@@ -34,24 +37,46 @@ function trimOldChunks(): void {
 async function startRecording(streamId: string): Promise<void> {
   stopRecording();
 
-  stream = await navigator.mediaDevices.getUserMedia({
+  // Chrome's legacy chromeMediaSource/chromeMediaSourceId constraint
+  // (the only way to consume a tabCapture stream id) requires BOTH audio
+  // and video mandatory blocks even when only audio is wanted — omitting
+  // video here makes getUserMedia reject outright on current Chrome.
+  // Confirmed against Chrome's own offscreen-recording sample, not
+  // guessed — this was the actual bug blocking every recording attempt.
+  const constraints = {
     audio: {
       mandatory: {
         chromeMediaSource: "tab",
         chromeMediaSourceId: streamId,
       },
-    } as MediaTrackConstraints,
-  });
+    },
+    video: {
+      mandatory: {
+        chromeMediaSource: "tab",
+        chromeMediaSourceId: streamId,
+      },
+    },
+  } as unknown as MediaStreamConstraints;
+
+  rawStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+  // The video track is required to obtain the stream at all, but never
+  // used — stop it immediately so it isn't held open for nothing, and
+  // build an audio-only stream for the monitor/recorder below (a stopped-
+  // but-present video track in a MediaRecorder's input can produce a
+  // malformed container).
+  rawStream.getVideoTracks().forEach((track) => track.stop());
+  const audioStream = new MediaStream(rawStream.getAudioTracks());
 
   // chrome.tabCapture silences the tab's own audio output once captured —
   // documented Chrome behavior, not something this session needed to
   // verify live. Re-piping the captured stream back out through a <audio>
   // element is what keeps the tab audible while recording (task 13.6).
   monitorAudio = new Audio();
-  monitorAudio.srcObject = stream;
+  monitorAudio.srcObject = audioStream;
   monitorAudio.play().catch((error) => console.error("[HoverTranslate] monitor playback failed:", error));
 
-  recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+  recorder = new MediaRecorder(audioStream, { mimeType: "audio/webm" });
   recorder.ondataavailable = (event: BlobEvent) => {
     if (event.data.size === 0) return;
     chunks.push({ blob: event.data, timestamp: Date.now() });
@@ -63,8 +88,8 @@ async function startRecording(streamId: string): Promise<void> {
 function stopRecording(): void {
   recorder?.stop();
   recorder = null;
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
+  rawStream?.getTracks().forEach((track) => track.stop());
+  rawStream = null;
   if (monitorAudio) {
     monitorAudio.pause();
     monitorAudio.srcObject = null;
@@ -73,9 +98,16 @@ function stopRecording(): void {
   chunks = [];
 }
 
+function isRecording(): boolean {
+  return recorder !== null && recorder.state === "recording";
+}
+
 async function keepRecording(): Promise<{ sha256: string; durationMs: number } | { error: string }> {
+  if (!isRecording()) {
+    return { error: "not recording — press start first" };
+  }
   if (chunks.length === 0) {
-    return { error: "no buffered audio — recording may not be active" };
+    return { error: "recording just started — no audio buffered yet, wait a second and try again" };
   }
 
   trimOldChunks();
@@ -97,7 +129,7 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
   if (message.action === "startTabRecording" && message.streamId) {
     startRecording(message.streamId)
       .then(() => sendResponse({ success: true }))
-      .catch((error) => sendResponse({ success: false, error: error?.message }));
+      .catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
     return true;
   }
 
@@ -110,6 +142,11 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
   if (message.action === "keepTabRecording") {
     keepRecording().then(sendResponse);
     return true;
+  }
+
+  if (message.action === "getRecordingState") {
+    sendResponse({ recording: isRecording(), bufferedMs: chunks.length * TIMESLICE_MS });
+    return undefined;
   }
 
   return undefined;
