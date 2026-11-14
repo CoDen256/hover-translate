@@ -14,15 +14,46 @@ export class StabburClient {
 
   private async authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
     const config = await this.backendConfigService.get();
-    if (!this.backendConfigService.isStabburConfigured(config)) {
+    if (!this.backendConfigService.isConfigured(config)) {
       throw new StabburNotConfiguredError();
     }
 
     const url = `${this.backendConfigService.stabburBaseUrl(config)}${path}`;
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${config.stabburToken}`);
+    // Basic, not Bearer — see BackendConfigService.authorizationHeader. The
+    // credential is the same operator credential smia is reached with; the
+    // INDEPENDENCE that matters is per-service availability (a stabbur outage
+    // must not touch translation), not per-service secrets.
+    headers.set("Authorization", this.backendConfigService.authorizationHeader(config));
 
     return fetch(url, { ...init, headers });
+  }
+
+  /**
+   * Does stabbur answer, with this credential?
+   *
+   * Deliberately its OWN method rather than folded into a single "test the
+   * backend" call: stabbur (capture) and smia (translation) are separate
+   * failure domains behind one gateway, and the operator must be able to see
+   * one reported down while the other reports OK. A combined check would
+   * report "backend down" for a half outage and hide which half.
+   *
+   * `/api/settings` is used because stabbur has no health route of its own and
+   * this is its cheapest authenticated GET.
+   */
+  public async testConnection(): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const response = await this.authorizedFetch("/api/settings");
+      if (!response.ok) {
+        return { ok: false, error: `stabbur returned ${response.status}` };
+      }
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof StabburNotConfiguredError) {
+        return { ok: false, error: "stabbur is not configured" };
+      }
+      return { ok: false, error: (error as Error)?.message ?? "request failed" };
+    }
   }
 
   private async parseJsonOrThrow<T>(response: Response): Promise<T> {

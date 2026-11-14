@@ -8,15 +8,24 @@ import FormControl from "@mui/material/FormControl";
 import { BackendConfig } from "@shared/types/backendConfig.ts";
 import { BackendConfigService } from "@shared/services/backendConfigService.ts";
 import { SmiaClient } from "@shared/translators/SmiaClient.ts";
+import { StabburClient } from "@shared/services/StabburClient.ts";
 
-const EMPTY_CONFIG: BackendConfig = { host: "", smiaToken: "", stabburToken: "" };
+type ServiceResult = { ok: boolean; message: string };
+
+const EMPTY_CONFIG: BackendConfig = { host: "", operatorToken: "" };
 
 const backendConfigService = new BackendConfigService();
 const smiaClient = new SmiaClient();
+const stabburClient = new StabburClient();
 
 export const BackendConfigForm: FC = () => {
   const [config, setConfig] = useState<BackendConfig>(EMPTY_CONFIG);
-  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  // Two results, never one. Translation (smia) and capture (stabbur) are
+  // independent failure domains behind the same gateway and the same
+  // credential, so a half outage must be visible AS a half outage — see
+  // StabburClient.testConnection.
+  const [smiaResult, setSmiaResult] = useState<ServiceResult | null>(null);
+  const [stabburResult, setStabburResult] = useState<ServiceResult | null>(null);
   const [testing, setTesting] = useState(false);
 
   useEffect(() => {
@@ -31,16 +40,26 @@ export const BackendConfigForm: FC = () => {
       backendConfigService.set(next);
       return next;
     });
-    setTestResult(null);
+    setSmiaResult(null);
+    setStabburResult(null);
   }, []);
 
   const handleTestConnection = useCallback(async () => {
     setTesting(true);
-    setTestResult(null);
+    setSmiaResult(null);
+    setStabburResult(null);
     try {
       await backendConfigService.set(config);
-      const result = await smiaClient.testConnection();
-      setTestResult(result.ok ? { ok: true, message: "Connected" } : { ok: false, message: result.error ?? "Failed" });
+      // Both probes are issued, and each is rendered from its own settled
+      // outcome. Neither client throws out of testConnection, and they are not
+      // chained — one service being down can neither skip nor fail the other's
+      // probe.
+      const [smia, stabbur] = await Promise.all([
+        smiaClient.testConnection(),
+        stabburClient.testConnection(),
+      ]);
+      setSmiaResult(smia.ok ? { ok: true, message: "smia: connected" } : { ok: false, message: `smia: ${smia.error ?? "failed"}` });
+      setStabburResult(stabbur.ok ? { ok: true, message: "stabbur: connected" } : { ok: false, message: `stabbur: ${stabbur.error ?? "failed"}` });
     } finally {
       setTesting(false);
     }
@@ -59,30 +78,23 @@ export const BackendConfigForm: FC = () => {
       </FormControl>
       <FormControl fullWidth>
         <TextField
-          label="smia token"
+          label="Operator token"
           type="password"
-          value={config.smiaToken}
-          onChange={handleChange("smiaToken")}
+          value={config.operatorToken}
+          onChange={handleChange("operatorToken")}
           size="small"
+          helperText={"One credential for the whole backend, sent as HTTP Basic with the username \"operator\". Replaces the separate smia and stabbur tokens; an existing one was carried over automatically."}
         />
       </FormControl>
-      <FormControl fullWidth>
-        <TextField
-          label="stabbur token"
-          type="password"
-          value={config.stabburToken}
-          onChange={handleChange("stabburToken")}
-          size="small"
-        />
-      </FormControl>
-      <Stack direction="row" spacing={2} alignItems="center">
-        <Button variant="outlined" onClick={handleTestConnection} disabled={testing}>
+      <Stack spacing={1}>
+        <Button variant="outlined" onClick={handleTestConnection} disabled={testing} sx={{ alignSelf: "flex-start" }}>
           Test connection
         </Button>
-        {testResult && (
-          <Alert severity={testResult.ok ? "success" : "error"} sx={{ flex: 1 }}>
-            {testResult.message}
-          </Alert>
+        {smiaResult && (
+          <Alert severity={smiaResult.ok ? "success" : "error"}>{smiaResult.message}</Alert>
+        )}
+        {stabburResult && (
+          <Alert severity={stabburResult.ok ? "success" : "error"}>{stabburResult.message}</Alert>
         )}
       </Stack>
     </Stack>

@@ -28,7 +28,9 @@ export class SmiaClient {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${config.smiaToken}`,
+          // Basic, not Bearer — the gateway's operator-plane `basic_auth`
+          // block is what checks this now, and it accepts nothing else.
+          "Authorization": this.backendConfigService.authorizationHeader(config),
         },
         body: JSON.stringify({ text, from, to, provider }),
         signal,
@@ -63,7 +65,7 @@ export class SmiaClient {
 
     try {
       const response = await fetch(`${this.backendConfigService.smiaBaseUrl(config)}/providers`, {
-        headers: { "Authorization": `Bearer ${config.smiaToken}` },
+        headers: { "Authorization": this.backendConfigService.authorizationHeader(config) },
       });
       if (!response.ok) {
         return { ok: false, error: `smia returned ${response.status}` };
