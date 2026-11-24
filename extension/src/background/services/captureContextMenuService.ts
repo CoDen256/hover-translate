@@ -14,8 +14,8 @@ export class CaptureContextMenuService {
     chrome.contextMenus.removeAll(() => {
       chrome.contextMenus.create({
         id: MENU_ID,
-        title: "Capture selection to stabbur",
-        contexts: ["selection"],
+        title: "Capture selection to stabbur…",
+        contexts: ["selection", "page"],
       });
     });
     chrome.contextMenus.onClicked.addListener(this.handleClick);
