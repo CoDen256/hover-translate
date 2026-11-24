@@ -20,9 +20,20 @@ import { useNotifications } from "@toolpad/core";
 import { StabburClient } from "@shared/services/StabburClient.ts";
 import { AudioOutboxService } from "@shared/services/audioOutboxService.ts";
 import { RecordingHistoryService } from "@shared/services/recordingHistoryService.ts";
-import { StabburCapture, StabburNote } from "@shared/types/stabbur.ts";
+import { StabburCapture, StabburNote, NoteType } from "@shared/types/stabbur.ts";
 import { AudioOutboxEntry } from "@shared/types/outbox.ts";
 import { RecordingHistoryEntry } from "@shared/types/recordingHistory.ts";
+import { trimAudioBlob } from "../lib/trimAudio.ts";
+import { SliceSelector } from "./SliceSelector.tsx";
+
+const NOTE_TYPE_CHIPS: { value: NoteType | "none"; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "word", label: "Word" },
+  { value: "expression", label: "Expression" },
+  { value: "listening", label: "Listening" },
+  { value: "pronunciation", label: "Pronunciation" },
+  { value: "grammar", label: "Grammar" },
+];
 
 const stabburClient = new StabburClient();
 const audioOutboxService = new AudioOutboxService();
@@ -56,6 +67,17 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
   const [notes, setNotes] = useState<StabburNote[]>([]);
   const [assigning, setAssigning] = useState(false);
 
+  const [sliceStartMs, setSliceStartMs] = useState(0);
+  const [sliceEndMs, setSliceEndMs] = useState(entry.durationMs);
+  const onSliceChange = useCallback((startMs: number, endMs: number) => {
+    setSliceStartMs(startMs);
+    setSliceEndMs(endMs);
+  }, []);
+
+  const [noteText, setNoteText] = useState("");
+  const [noteContext, setNoteContext] = useState("");
+  const [noteType, setNoteType] = useState<NoteType | "none">("none");
+
   useEffect(() => {
     return () => URL.revokeObjectURL(audioUrl);
   }, [audioUrl]);
@@ -63,18 +85,27 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
   const handleSend = useCallback(async () => {
     setSending(true);
     try {
-      const { sha256 } = await stabburClient.uploadBlob(entry.audio);
+      const sliceDurationMs = sliceEndMs - sliceStartMs;
+      // D7: trimmed irreversibly here — only the selected bytes are
+      // uploaded; the untrimmed recording in IndexedDB is untouched until
+      // this whole send succeeds (A22).
+      const trimmed = await trimAudioBlob(entry.audio, sliceStartMs, sliceEndMs);
+      const { sha256 } = await stabburClient.uploadBlob(trimmed);
+      const text = noteText.trim();
+      const context = noteContext.trim();
       const { note } = await stabburClient.createCapture({
         id: entry.id,
-        selected_text: "(audio capture)",
+        selected_text: text || "(audio capture)",
         source: { web: entry.tabUrl, title: entry.tabTitle },
+        type: noteType === "none" ? undefined : noteType,
+        context_text: context || undefined,
         audio_blob: sha256,
-        audio_sel_ms: [0, entry.durationMs],
+        audio_sel_ms: [0, sliceDurationMs],
       });
       await recordingHistoryService.add({
         id: entry.id,
         createdAt: entry.createdAt,
-        durationMs: entry.durationMs,
+        durationMs: sliceDurationMs,
         tabTitle: entry.tabTitle,
         tabUrl: entry.tabUrl,
         status: "sent",
@@ -91,7 +122,7 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
     } finally {
       setSending(false);
     }
-  }, [entry, notifications, onSent]);
+  }, [entry, noteContext, noteText, noteType, notifications, onSent, sliceEndMs, sliceStartMs]);
 
   const openPicker = useCallback(async () => {
     setPicking(true);
@@ -162,6 +193,38 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
         </IconButton>
       </Stack>
       <audio controls src={audioUrl} style={{ width: "100%", height: 32 }} />
+
+      <SliceSelector audio={entry.audio} durationMs={entry.durationMs} onChange={onSliceChange} />
+
+      <Stack spacing={1}>
+        <Typography variant="caption" color="text.secondary">
+          Optional — text, type, context. Sending blank still creates a note titled "(audio capture)".
+        </Typography>
+        <TextField
+          size="small"
+          label="Text (optional)"
+          value={noteText}
+          onChange={(e) => setNoteText(e.target.value)}
+        />
+        <TextField
+          size="small"
+          label="Context (optional)"
+          value={noteContext}
+          onChange={(e) => setNoteContext(e.target.value)}
+        />
+        <Stack direction="row" spacing={0.5} flexWrap="wrap">
+          {NOTE_TYPE_CHIPS.map((option) => (
+            <Chip
+              key={option.value}
+              size="small"
+              label={option.label}
+              color={noteType === option.value ? "primary" : "default"}
+              onClick={() => setNoteType(option.value)}
+            />
+          ))}
+        </Stack>
+      </Stack>
+
       <Stack direction="row" spacing={2}>
         <Button size="small" variant="contained" onClick={handleSend} disabled={sending}>
           Send to stabbur
