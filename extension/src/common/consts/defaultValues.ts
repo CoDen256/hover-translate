@@ -13,12 +13,5 @@ export const defaultSettings: Settings = {
 };
 
 export const defaultTooltipTheme: TooltipTheme = {
-  useYouTubeSettings: true,
-  fontFamily: "auto",
-  fontColor: "auto",
-  fontSize: "auto",
-  backgroundColor: "auto",
-  backgroundOpacity: "auto",
-  characterEdgeStyle: "auto",
-  fontOpacity: "auto",
+  size: "medium",
 };

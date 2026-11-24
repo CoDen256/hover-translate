@@ -1,18 +1,17 @@
 import { FC } from "react";
 import { Control, Controller } from "react-hook-form";
 import { SettingsSelect } from "@/shared/ui/SettingsSelect/SettingsSelect.tsx";
-import { CustomizeFormValues } from "../model/types/schema.ts";
+import { CustomizeFormValues, TooltipSize } from "../model/types/schema.ts";
 
 
 interface ControlledSettingsSelectProps {
-  name: Exclude<keyof CustomizeFormValues, "useYouTubeSettings">;
+  name: keyof CustomizeFormValues;
   control: Control<CustomizeFormValues>;
   label: string;
   tooltip: string;
   options: Array<{ value: string; label: string }>;
-  disabled?: boolean;
   onSubmit: (values: CustomizeFormValues) => Promise<void>;
-  setValue: (name: keyof CustomizeFormValues, value: string, options?: { shouldDirty?: boolean }) => void;
+  setValue: (name: "size", value: TooltipSize, options?: { shouldDirty?: boolean }) => void;
   handleSubmit: (onSubmit: (values: CustomizeFormValues) => Promise<void>) => () => void;
 }
 
@@ -22,7 +21,6 @@ export const ControlledSettingsSelect: FC<ControlledSettingsSelectProps> = ({
   label,
   tooltip,
   options,
-  disabled,
   onSubmit,
   setValue,
   handleSubmit,
@@ -37,11 +35,10 @@ export const ControlledSettingsSelect: FC<ControlledSettingsSelectProps> = ({
         tooltip={tooltip}
         value={field.value}
         onChange={(value) => {
-          setValue(name, value, { shouldDirty: true });
+          setValue("size", value as TooltipSize, { shouldDirty: true });
           handleSubmit(onSubmit)();
         }}
         options={options}
-        disabled={disabled}
       />
     )}
   />

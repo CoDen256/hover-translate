@@ -19,7 +19,15 @@ export interface Settings {
   showNotifications: boolean;
 }
 
+export type TooltipSize = "small" | "medium" | "large";
+
 export interface TooltipTheme {
+  size: TooltipSize;
+}
+
+// The pre-capture-and-tooltip-ux shape, kept only so a stored legacy value
+// can be recognised and discarded rather than migrated (design D1/T6).
+export interface LegacyTooltipTheme {
   useYouTubeSettings: boolean;
   fontFamily: string;
   fontColor: string;

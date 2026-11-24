@@ -8,17 +8,8 @@ import { useTranslation } from "react-i18next";
 import { ConfirmationModal } from "@/shared/ui/ConfirmationModal/ConfirmationModal.tsx";
 import { initialFormValues } from "../model/consts/initialValues.ts";
 import { CustomizeFormValues } from "../model/types/schema.ts";
-import {
-  BACKGROUND_COLOR_ITEMS,
-  BACKGROUND_OPACITY_ITEMS,
-  CHARACTER_EDGE_STYLE_ITEMS,
-  FONT_COLOR_ITEMS,
-  FONT_FAMILY_ITEMS,
-  FONT_OPACITY_ITEMS,
-  FONT_SIZE_ITEMS
-} from "../model/consts/menuItems.ts";
+import { TOOLTIP_SIZE_ITEMS } from "../model/consts/menuItems.ts";
 import { CustomizeFormSkeleton } from "./skeletons/CustomizeFormSkeleton.tsx";
-import { ControlledSwitch } from "./ControlledSwitch.tsx";
 import { ControlledSettingsSelect } from "./ControlledSettingsSelect.tsx";
 
 interface CustomizeFormProps {
@@ -33,15 +24,13 @@ export const CustomizeForm: FC<CustomizeFormProps> = ({
   loading,
 }) => {
   const { t } = useTranslation("customize");
-  const { control, handleSubmit, setValue, watch, reset } = useForm<CustomizeFormValues>({
+  const { control, handleSubmit, setValue, reset } = useForm<CustomizeFormValues>({
     defaultValues: initialValues,
   });
 
   useEffect(() => {
     reset(initialValues);
   }, [initialValues, reset]);
-
-  const isDisabled = watch("useYouTubeSettings");
 
   const resetFormToDefault = useCallback(() => {
     reset(initialFormValues);
@@ -55,89 +44,12 @@ export const CustomizeForm: FC<CustomizeFormProps> = ({
   return (
     <Box component="form" onSubmit={handleSubmit(onSubmit)}>
       <Stack spacing={2}>
-        <ControlledSwitch
-          name="useYouTubeSettings"
-          control={control}
-          label={t("fields.useYouTubeSettings.label")}
-          tooltip={t("fields.useYouTubeSettings.tooltip")}
-          helperText={t("fields.useYouTubeSettings.helperText")}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
         <ControlledSettingsSelect
-          name="fontFamily"
+          name="size"
           control={control}
-          label={t("fields.fontFamily.label")}
-          tooltip={t("fields.fontFamily.tooltip")}
-          options={FONT_FAMILY_ITEMS}
-          disabled={isDisabled}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
-        <ControlledSettingsSelect
-          name="fontSize"
-          control={control}
-          label={t("fields.fontSize.label")}
-          tooltip={t("fields.fontSize.tooltip")}
-          options={FONT_SIZE_ITEMS}
-          disabled={isDisabled}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
-        <ControlledSettingsSelect
-          name="fontColor"
-          control={control}
-          label={t("fields.fontColor.label")}
-          tooltip={t("fields.fontColor.tooltip")}
-          options={FONT_COLOR_ITEMS}
-          disabled={isDisabled}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
-        <ControlledSettingsSelect
-          name="fontOpacity"
-          control={control}
-          label={t("fields.fontOpacity.label")}
-          tooltip={t("fields.fontOpacity.tooltip")}
-          options={FONT_OPACITY_ITEMS}
-          disabled={isDisabled}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
-        <ControlledSettingsSelect
-          name="backgroundColor"
-          control={control}
-          label={t("fields.backgroundColor.label")}
-          tooltip={t("fields.backgroundColor.tooltip")}
-          options={BACKGROUND_COLOR_ITEMS}
-          disabled={isDisabled}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
-        <ControlledSettingsSelect
-          name="backgroundOpacity"
-          control={control}
-          label={t("fields.backgroundOpacity.label")}
-          tooltip={t("fields.backgroundOpacity.tooltip")}
-          options={BACKGROUND_OPACITY_ITEMS}
-          disabled={isDisabled}
-          onSubmit={onSubmit}
-          setValue={setValue}
-          handleSubmit={handleSubmit}
-        />
-        <ControlledSettingsSelect
-          name="characterEdgeStyle"
-          control={control}
-          label={t("fields.characterEdgeStyle.label")}
-          tooltip={t("fields.characterEdgeStyle.tooltip")}
-          options={CHARACTER_EDGE_STYLE_ITEMS}
-          disabled={isDisabled}
+          label={t("fields.size.label")}
+          tooltip={t("fields.size.tooltip")}
+          options={TOOLTIP_SIZE_ITEMS}
           onSubmit={onSubmit}
           setValue={setValue}
           handleSubmit={handleSubmit}

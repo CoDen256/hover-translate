@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => {
           copy({
             targets: [
               { src: "./src/content/styles.css", dest: "./dist" },
+              { src: "./src/common/ui/translationsBlock/translationsBlock.css", dest: "./dist" },
             ]
           })
         ],

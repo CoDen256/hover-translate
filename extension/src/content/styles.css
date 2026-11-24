@@ -1,9 +1,7 @@
+@import "./translationsBlock.css";
+
 .custom-tooltip {
     position: absolute;
-    background-color: rgba(8, 8, 8, 0.75);
-    font-size: 24px;
-    color: #fff;
-    padding: 5px;
     z-index: 1000000000;
     pointer-events: none;
 }
@@ -11,9 +9,10 @@
 .custom-notification-tooltip {
     position: absolute;
     background-color: rgba(8, 8, 8, 0.75);
-    font-size: 24px;
+    font-size: 13px;
     color: #fff;
-    padding: 5px;
+    padding: 5px 9px;
+    border-radius: 6px;
     z-index: 1000000000;
     pointer-events: none;
 }
@@ -29,82 +28,6 @@
 
 .custom-tooltip-word-selected {
     background-color: #808080;
-}
-
-/* Matrix tooltip (providers[] x targetLanguages[]) */
-.ht-tooltip-matrix {
-    border-collapse: collapse;
-}
-
-.ht-tooltip-matrix th,
-.ht-tooltip-matrix td {
-    padding: 2px 8px;
-    text-align: left;
-    vertical-align: top;
-    font-size: inherit;
-}
-
-.ht-tooltip-matrix th {
-    font-size: 0.7em;
-    opacity: 0.65;
-    font-weight: normal;
-}
-
-.ht-tooltip-matrix-provider {
-    font-size: 0.4em;
-    opacity: 0.6;
-    white-space: nowrap;
-    letter-spacing: 0.01em;
-}
-
-.ht-tooltip-matrix-candidates {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-}
-
-.ht-tooltip-matrix-candidate-context {
-    opacity: 0.65;
-    margin-left: 4px;
-}
-
-.ht-tooltip-matrix-empty,
-.ht-tooltip-matrix-error {
-    font-size: 0.85em;
-    font-style: italic;
-    opacity: 0.7;
-}
-
-.ht-tooltip-matrix-error {
-    color: #ff8a80;
-}
-
-.ht-tooltip-matrix-fallback-tag {
-    display: inline-block;
-    margin-top: 2px;
-    font-size: 0.6em;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    opacity: 0.8;
-}
-
-.ht-tooltip-matrix-skeleton {
-    width: 2.5em;
-    height: 0.8em;
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.25);
-    animation: ht-tooltip-matrix-shimmer 1.2s ease-in-out infinite;
-}
-
-@keyframes ht-tooltip-matrix-shimmer {
-    0%, 100% { opacity: 0.25; }
-    50% { opacity: 0.55; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .ht-tooltip-matrix-skeleton {
-        animation: none;
-    }
 }
 
 /* On-page toast feedback for keyboard-shortcut / context-menu actions */

@@ -1,5 +1,4 @@
 import { SettingsMigrationsService } from "./settingsMigrationsService.ts";
-import { TooltipThemeMigrationsService } from "./tooltipThemeMigrationsService.ts";
 import { StorageService } from "../../common/services/storageService.ts";
 import { defaultSettings, defaultTooltipTheme } from "../../common/consts/defaultValues.ts";
 import type { Settings, TooltipTheme } from "../../common/types/settings.ts";
@@ -7,12 +6,10 @@ import languageCatalog from "../../common/consts/languageCatalog.json";
 
 export class SettingsService {
   static readonly SETTINGS_VERSION = 6;
-  static readonly TOOLTIP_THEME_VERSION = 1;
 
   constructor(
     private readonly storageService: StorageService = new StorageService(),
     private readonly settingsMigrationsService: SettingsMigrationsService = new SettingsMigrationsService(),
-    private readonly tooltipThemeMigrationsService: TooltipThemeMigrationsService = new TooltipThemeMigrationsService(),
   ) {
     this.setUpChromeEventListeners();
   }
@@ -73,23 +70,15 @@ export class SettingsService {
     this.storageService.set("settingsVersion", SettingsService.SETTINGS_VERSION, "sync");
   }
 
+  // A legacy stored theme (the eight-field YouTube-mirroring shape, D1) is
+  // discarded rather than migrated — there is nothing in the new one-field
+  // shape for it to migrate into. A theme already in the new shape is left
+  // untouched.
   private async migrateTooltipTheme() {
-    const currentVersion = (await this.storageService.get<number>("tooltipThemeVersion", "sync")) || 0;
-    const currentTooltipTheme = await this.storageService.get<TooltipTheme>("tooltipTheme", "sync");
-    
-    const migrated = this.tooltipThemeMigrationsService.migrate(
-      currentTooltipTheme, 
-      currentVersion, 
-      SettingsService.TOOLTIP_THEME_VERSION
-    );
-    
-    if (!migrated) {
+    const currentTooltipTheme = await this.storageService.get<TooltipTheme | Record<string, unknown>>("tooltipTheme", "sync");
+    if (!currentTooltipTheme || "useYouTubeSettings" in currentTooltipTheme || !("size" in currentTooltipTheme)) {
       await this.initializeDefaultTooltipTheme();
-      return;
     }
- 
-    this.storageService.set("tooltipTheme", migrated, "sync");
-    this.storageService.set("tooltipThemeVersion", SettingsService.TOOLTIP_THEME_VERSION, "sync");
   }
 
   private getUserLanguage(): string {
@@ -115,6 +104,5 @@ export class SettingsService {
 
   private async initializeDefaultTooltipTheme() {
     this.storageService.set("tooltipTheme", defaultTooltipTheme, "sync");
-    this.storageService.set("tooltipThemeVersion", SettingsService.TOOLTIP_THEME_VERSION, "sync");
   }
 }
