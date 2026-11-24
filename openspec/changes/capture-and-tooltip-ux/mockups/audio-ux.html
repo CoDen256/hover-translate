@@ -1,0 +1,1326 @@
+<title>Tab-audio capture — the recording pill &amp; the slice selector</title>
+<style>
+/* ── tokens ─────────────────────────────────────────────────── */
+:root{
+  --page:#e8ecef; --panel:#fbfcfd; --panel-2:#f1f4f6;
+  --ink:#16222b; --ink-2:#364956; --muted:#5c6e7a; --faint:#8b9ba5;
+  --line:#ccd7de; --line-soft:#dee5ea;
+  --accent:#0f6b8c; --accent-ink:#0a4e67; --accent-wash:#dcecf3;
+  --rec:#cf3326; --rec-wash:#fae3e0;
+  --amber:#8d6100; --amber-wash:#faeed2;
+  --good:#1d6b4f; --good-wash:#dcefe5;
+  --stage:#c4ced5;            /* the "browser page" behind in-situ frames */
+  --shadow:0 1px 2px rgba(18,38,52,.10), 0 8px 24px -12px rgba(18,38,52,.30);
+  --shadow-pill:0 2px 6px rgba(0,0,0,.28), 0 10px 28px -10px rgba(0,0,0,.45);
+  --serif:"Charter","Iowan Old Style","Palatino Linotype","Georgia",serif;
+  --sans:ui-sans-serif,system-ui,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono","Consolas",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --page:#0d1419; --panel:#151f26; --panel-2:#1b262e;
+    --ink:#e4ebf0; --ink-2:#c3d1da; --muted:#8ea3b0; --faint:#6a7e8b;
+    --line:#2a3842; --line-soft:#222f38;
+    --accent:#4fb4d8; --accent-ink:#8ed3ee; --accent-wash:#10303d;
+    --rec:#ff6354; --rec-wash:#3a1715;
+    --amber:#e3ac45; --amber-wash:#352709;
+    --good:#58c398; --good-wash:#0f2e23;
+    --stage:#05090c;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 10px 30px -14px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="light"]{
+  --page:#e8ecef; --panel:#fbfcfd; --panel-2:#f1f4f6;
+  --ink:#16222b; --ink-2:#364956; --muted:#5c6e7a; --faint:#8b9ba5;
+  --line:#ccd7de; --line-soft:#dee5ea;
+  --accent:#0f6b8c; --accent-ink:#0a4e67; --accent-wash:#dcecf3;
+  --rec:#cf3326; --rec-wash:#fae3e0;
+  --amber:#8d6100; --amber-wash:#faeed2;
+  --good:#1d6b4f; --good-wash:#dcefe5;
+  --stage:#c4ced5;
+  --shadow:0 1px 2px rgba(18,38,52,.10), 0 8px 24px -12px rgba(18,38,52,.30);
+}
+:root[data-theme="dark"]{
+  --page:#0d1419; --panel:#151f26; --panel-2:#1b262e;
+  --ink:#e4ebf0; --ink-2:#c3d1da; --muted:#8ea3b0; --faint:#6a7e8b;
+  --line:#2a3842; --line-soft:#222f38;
+  --accent:#4fb4d8; --accent-ink:#8ed3ee; --accent-wash:#10303d;
+  --rec:#ff6354; --rec-wash:#3a1715;
+  --amber:#e3ac45; --amber-wash:#352709;
+  --good:#58c398; --good-wash:#0f2e23;
+  --stage:#05090c;
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 10px 30px -14px rgba(0,0,0,.8);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:48px 24px 96px}
+
+/* ── page head ──────────────────────────────────────────────── */
+.eyebrow{font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.masthead{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:12px}
+.masthead h1{font-family:var(--serif);font-size:clamp(28px,4.2vw,42px);line-height:1.08;
+  letter-spacing:-.015em;font-weight:600;margin:14px 0 10px;text-wrap:balance;max-width:19ch}
+.masthead p{margin:0;max-width:62ch;color:var(--ink-2);font-size:16px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.tag{font:500 12px/1 var(--mono);padding:5px 9px;border:1px solid var(--line);
+  border-radius:3px;color:var(--muted);background:var(--panel)}
+
+/* ── sections ───────────────────────────────────────────────── */
+.piece{margin-top:64px}
+.piece-head{display:flex;gap:16px;align-items:baseline;border-top:2px solid var(--ink);
+  padding-top:14px;margin-bottom:6px}
+.piece-head .n{font:600 12px/1.6 var(--mono);color:var(--accent);letter-spacing:.08em;white-space:nowrap}
+.piece-head h2{font-family:var(--serif);font-size:27px;font-weight:600;letter-spacing:-.01em;margin:0}
+.brief{margin:0 0 4px;max-width:70ch;color:var(--ink-2)}
+.sub{font-family:var(--serif);font-size:19px;font-weight:600;margin:40px 0 4px;letter-spacing:-.005em}
+.note{max-width:68ch;color:var(--muted);font-size:14px;margin:4px 0 0}
+.note strong{color:var(--ink-2)}
+hr.rule{border:0;border-top:1px solid var(--line-soft);margin:36px 0 0}
+
+.callout{display:flex;gap:12px;background:var(--amber-wash);border:1px solid color-mix(in oklab,var(--amber) 35%,transparent);
+  border-radius:6px;padding:13px 15px;margin:18px 0 0;font-size:14px;color:var(--ink-2);max-width:74ch}
+.callout .k{font:600 11px/1.5 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--amber);white-space:nowrap}
+.callout.info{background:var(--accent-wash);border-color:color-mix(in oklab,var(--accent) 35%,transparent)}
+.callout.info .k{color:var(--accent-ink)}
+
+/* ── specimen scaffolding ───────────────────────────────────── */
+.spec{margin-top:22px}
+.spec-label{display:flex;gap:10px;align-items:baseline;margin-bottom:8px;flex-wrap:wrap}
+.spec-label .idx{font:600 11px/1.6 var(--mono);color:var(--accent);letter-spacing:.06em}
+.spec-label .ttl{font-weight:600;font-size:14px}
+.spec-label .dsc{font-size:13px;color:var(--muted)}
+.scroller{overflow-x:auto;padding-bottom:6px}
+.scroller::-webkit-scrollbar{height:10px}
+.scroller::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}
+
+/* ── simulated page stage (Piece 1) ─────────────────────────── */
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:8px;
+  overflow:hidden;min-height:236px}
+.stage.tall{min-height:280px}
+.fakepage{position:absolute;inset:0;background:#fdfdfc;padding:22px 26px;overflow:hidden}
+.fakepage .fp-h{height:13px;width:46%;background:#20262b;border-radius:2px;margin-bottom:14px}
+.fakepage .fp-l{height:7px;background:#c9ced3;border-radius:2px;margin-bottom:9px}
+.fakepage .fp-l.s{width:88%} .fakepage .fp-l.m{width:96%} .fakepage .fp-l.t{width:62%}
+.fakepage .fp-bar{position:absolute;top:0;left:0;right:0;height:30px;background:#eceef0;border-bottom:1px solid #dcdfe2}
+.fakepage .fp-no{position:absolute;top:9px;left:16px;font:500 11px/1 var(--mono);color:#7b858d}
+
+.videoframe{position:absolute;inset:0;background:#000;display:grid;place-items:stretch}
+.vid{position:relative;background:
+   radial-gradient(130% 95% at 24% 18%, #2a4a63 0%, #16293a 46%, #070d14 100%);
+  overflow:hidden}
+.vid::after{content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(103deg,rgba(255,255,255,.035) 0 2px,transparent 2px 7px)}
+.vid .silhouette{position:absolute;left:14%;bottom:0;width:120px;height:62%;
+  background:linear-gradient(#0b1620,#060b11);border-radius:60px 60px 0 0;filter:blur(.4px);opacity:.85}
+.vid .silhouette.b{left:auto;right:18%;width:96px;height:52%;opacity:.7}
+.subs{position:absolute;left:0;right:0;bottom:48px;text-align:center;padding:0 12%;z-index:4}
+.subs span{display:inline;background:rgba(8,8,8,.78);color:#fff;font:500 15px/1.5 var(--sans);
+  padding:3px 8px;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:2px}
+.ytbar{position:absolute;left:0;right:0;bottom:0;height:40px;z-index:5;
+  background:linear-gradient(transparent,rgba(0,0,0,.72) 60%);display:flex;align-items:flex-end;gap:12px;padding:0 12px 9px}
+.ytbar .prog{position:absolute;left:0;right:0;bottom:33px;height:3px;background:rgba(255,255,255,.28)}
+.ytbar .prog i{display:block;height:100%;width:38%;background:#ff0033}
+.ytbar .ic{width:15px;height:15px;color:#fff;opacity:.92;flex:none}
+.ytbar .tc{font:500 12px/1 var(--mono);color:#fff;opacity:.92;margin-left:2px}
+.ytbar .spacer{flex:1}
+.fschip{position:absolute;top:10px;left:12px;z-index:6;font:600 10px/1 var(--sans);letter-spacing:.1em;
+  text-transform:uppercase;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+  padding:5px 8px;border-radius:3px;backdrop-filter:blur(4px)}
+
+/* annotation arrows on stages */
+.anno{position:absolute;z-index:9;font:500 12px/1.35 var(--sans);color:var(--ink);
+  background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:6px 9px;
+  box-shadow:var(--shadow);max-width:230px}
+.anno b{font-weight:600;color:var(--accent-ink)}
+
+/* ── THE PILL ───────────────────────────────────────────────── */
+/* One element, four states: idle-never, recording, idle-after-a-take, refused.
+   Two buttons (start/stop, close) and a grip that doubles as the collapse. */
+.pill{position:absolute;z-index:8;display:inline-flex;align-items:center;gap:0;
+  font-family:var(--sans);font-size:13px;line-height:1;color:#f2f5f7;
+  background:rgba(17,20,23,.93);border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;padding:0 4px 0 6px;height:32px;
+  box-shadow:var(--shadow-pill);backdrop-filter:saturate(1.3) blur(8px);
+  user-select:none;white-space:nowrap}
+.pill.static{position:relative;top:auto;right:auto;left:auto}
+.pill .grip{width:15px;height:20px;margin-right:7px;flex:none;cursor:grab;border-radius:5px;
+  background-image:radial-gradient(circle,rgba(255,255,255,.45) 1px,transparent 1.1px);
+  background-size:4px 5px;background-position:center;background-repeat:repeat}
+.pill .grip:hover{background-color:rgba(255,255,255,.11)}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:#ff4b3a;flex:none;
+  box-shadow:0 0 0 0 rgba(255,75,58,.6);animation:beat 1.6s ease-out infinite;margin-right:8px}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgba(255,75,58,.55)}70%{box-shadow:0 0 0 7px rgba(255,75,58,0)}100%{box-shadow:0 0 0 0 rgba(255,75,58,0)}}
+.pill .time{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13px;
+  letter-spacing:.01em;margin-right:9px}
+.pill .lbl{color:rgba(255,255,255,.60);font-size:12px;margin-right:9px}
+.pill .src{color:rgba(255,255,255,.55);font-size:12px;max-width:124px;overflow:hidden;
+  text-overflow:ellipsis;margin-right:9px}
+/* the "which tab" chip — only drawn when the recording belongs to another tab */
+.pill .tabchip{display:inline-flex;align-items:center;gap:5px;margin-right:9px;font-size:12px;
+  color:rgba(255,255,255,.80);background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.14);
+  border-radius:999px;padding:3px 8px;max-width:168px;min-width:0}
+.pill .tabchip svg{width:11px;height:11px;flex:none;opacity:.75}
+.pill .tabchip s{text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the "last take" chip — the only thing that separates idle-after from idle-never */
+.pill .took{display:inline-flex;align-items:center;gap:6px;margin-right:9px;font-size:12px;
+  color:#9fe3c2;background:rgba(63,189,138,.14);border:1px solid rgba(63,189,138,.34);
+  border-radius:999px;padding:3px 9px}
+.pill .took svg{width:12px;height:12px;flex:none}
+.pill .took b{color:#fff;font-weight:600;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:11.5px}
+.pill .warn{display:inline-flex;align-items:center;gap:6px;margin-right:9px;font-size:12px;color:#ffd79a}
+.pill .warn svg{width:13px;height:13px;flex:none}
+
+/* buttons */
+.pb{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;
+  font:600 12px/1 var(--sans);cursor:pointer;flex:none;font-family:var(--sans)}
+.pb:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pb.start{background:rgba(255,75,58,.18);border-color:rgba(255,75,58,.58);color:#ffd9d4}
+.pb.start:hover{background:rgba(255,75,58,.92);border-color:rgba(255,75,58,.92);color:#fff}
+.pb.start .ring{width:11px;height:11px;border-radius:50%;background:#ff4b3a;flex:none;
+  box-shadow:0 0 0 2px rgba(255,75,58,.26)}
+.pb.stop:hover{background:rgba(255,255,255,.22)}
+.pb.stop .sq{width:8px;height:8px;background:currentColor;border-radius:1.5px}
+.pb[disabled]{opacity:.42;cursor:not-allowed}
+.pb[disabled]:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.18)}
+.pb.x{width:24px;padding:0;justify-content:center;background:none;border-color:transparent;
+  color:rgba(255,255,255,.58);margin-left:3px}
+.pb.x svg{width:12px;height:12px}
+.pb.x:hover{background:rgba(255,255,255,.14);color:#fff}
+/* armed: the close button grows a label the instant it is pointed at mid-recording */
+.pill.arming .pb.x{width:auto;padding:0 10px;gap:6px;background:rgba(255,75,58,.9);
+  border-color:rgba(255,75,58,.9);color:#fff;font-size:11.5px}
+.pill .tick{position:absolute;left:-1px;top:-1px;bottom:-1px;width:3px;border-radius:999px 0 0 999px;background:#ff4b3a}
+.pill.done{border-color:rgba(88,195,152,.38)}
+.pill.done .tick{background:#3fbd8a}
+.pill.refused{border-color:rgba(227,172,69,.52)}
+.pill.refused .tick{background:#e3ac45}
+.pill.fs{height:38px;font-size:14.5px;padding:0 5px 0 8px}
+.pill.fs .time{font-size:15px}
+.pill.fs .pb{height:28px;font-size:13px}
+.pill.fs .pb.x{width:28px}
+.pill.fs .pb.x svg{width:14px;height:14px}
+.pill.fs .dot{width:10px;height:10px}
+.pill.fs .grip{height:24px}
+
+/* the hover/focus explanation that makes × legible before it is pressed */
+.pilltip{position:absolute;top:calc(100% + 9px);right:0;z-index:9;width:250px;white-space:normal;
+  background:rgba(17,20,23,.97);border:1px solid rgba(255,255,255,.2);border-radius:7px;
+  padding:9px 11px;font:400 12px/1.45 var(--sans);color:#e3e9ee;box-shadow:var(--shadow-pill)}
+.pilltip b{color:#ffb4ab;font-weight:600}
+.pilltip .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pilltip.amber b{color:#ffd79a}
+.pilltip.plain b{color:#fff}
+.pilltip::before{content:"";position:absolute;top:-5px;right:15px;width:8px;height:8px;
+  background:rgba(17,20,23,.97);border-left:1px solid rgba(255,255,255,.2);
+  border-top:1px solid rgba(255,255,255,.2);transform:rotate(45deg)}
+
+/* collapsed nub */
+.nub{position:absolute;z-index:8;display:flex;align-items:center;height:26px;width:20px;
+  background:rgba(17,20,23,.93);border:1px solid rgba(255,255,255,.16);border-right:0;
+  border-radius:999px 0 0 999px;box-shadow:var(--shadow-pill);justify-content:center;cursor:pointer}
+.nub i{width:8px;height:8px;border-radius:50%;background:#ff4b3a;animation:beat 1.6s ease-out infinite}
+.nub.idle i{background:none;border:1.5px solid rgba(255,255,255,.5);animation:none;width:9px;height:9px}
+.nub:hover{width:26px;background:rgba(28,32,36,.96)}
+
+/* right-click context menu (host page) */
+.ctx{position:absolute;z-index:11;min-width:262px;background:var(--panel);border:1px solid var(--line);
+  border-radius:7px;padding:5px;font-size:13px;color:var(--ink);
+  box-shadow:0 2px 6px rgba(0,0,0,.2),0 18px 44px -18px rgba(0,0,0,.55)}
+.ctx .item{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:5px;cursor:default}
+.ctx .item.hl{background:var(--accent);color:#fff}
+.ctx .item.hl .k{color:#fff;opacity:.85}
+.ctx .item .ic{width:15px;height:15px;flex:none;opacity:.75}
+.ctx .item .k{margin-left:auto;font:500 11px/1 var(--mono);color:var(--faint)}
+.ctx .item.dim{color:var(--faint)}
+.ctx .sep{border:0;border-top:1px solid var(--line-soft);margin:4px 3px}
+.ctx .grp{font:600 10px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--faint);
+  padding:8px 9px 6px}
+.ctx .cursor{position:absolute;left:-11px;top:-9px;width:16px;height:16px;color:var(--ink)}
+
+/* anatomy plate */
+.plate{background:radial-gradient(130% 110% at 25% 0%,#2b3b49,#0b1218);border:1px solid var(--line);
+  border-radius:8px;padding:26px;display:flex;flex-direction:column;gap:22px;align-items:flex-start}
+.plate .cap{font:500 11px/1 var(--mono);letter-spacing:.06em;color:rgba(255,255,255,.5)}
+.plate .unit{display:flex;flex-direction:column;gap:9px}
+.variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(286px,1fr));gap:18px;margin-top:18px}
+.vcard{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden;display:flex;flex-direction:column}
+.vcard .vstage{position:relative;height:142px;background:
+   radial-gradient(120% 100% at 30% 20%,#2a4a63,#0a121a);overflow:hidden}
+.vcard .vbody{padding:12px 14px 14px;border-top:1px solid var(--line-soft)}
+.vcard h4{margin:0 0 5px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.vcard p{margin:0;font-size:13px;color:var(--muted)}
+.pick{font:600 10px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--good);
+  background:var(--good-wash);border:1px solid color-mix(in oklab,var(--good) 35%,transparent);
+  padding:4px 7px;border-radius:3px}
+
+/* ── POPUP MOCKS (Piece 2) ──────────────────────────────────── */
+.strip{display:flex;gap:20px;align-items:flex-start;min-width:min-content;padding:2px}
+.popup{width:420px;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:9px;
+  box-shadow:var(--shadow);overflow:hidden;font-size:13.5px}
+.popup.w380{width:380px}
+.popup .chrome{display:flex;gap:0;border-bottom:1px solid var(--line);background:var(--panel-2);padding:0 10px}
+.popup .chrome span{padding:9px 11px;font-size:12.5px;color:var(--muted);border-bottom:2px solid transparent}
+.popup .chrome span.on{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.popup .pbody{padding:13px 14px 15px;display:flex;flex-direction:column;gap:11px}
+.secttl{font:600 11px/1 var(--sans);letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.hairline{border:0;border-top:1px solid var(--line-soft);margin:2px 0}
+
+.rec-row{border:1px solid var(--line);border-radius:7px;background:var(--panel);overflow:hidden}
+.rec-row.open{border-color:color-mix(in oklab,var(--accent) 45%,var(--line))}
+.rec-head{display:flex;align-items:center;gap:9px;padding:9px 10px}
+.rec-head .play{width:26px;height:26px;flex:none;border-radius:50%;border:1px solid var(--line);
+  background:var(--panel-2);display:grid;place-items:center;color:var(--ink-2);cursor:pointer}
+.rec-head .ttl{flex:1;min-width:0;overflow:hidden}
+.rec-head .ttl b{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-head .ttl i{display:block;font-style:normal;font-size:12px;color:var(--muted);
+  font-family:var(--mono);font-variant-numeric:tabular-nums}
+.iconbtn{width:26px;height:26px;flex:none;border:0;background:none;color:var(--faint);cursor:pointer;
+  border-radius:5px;display:grid;place-items:center}
+.iconbtn:hover{background:var(--panel-2);color:var(--ink-2)}
+.iconbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.chev{transition:transform .18s}
+.rec-body{padding:0 10px 11px;display:flex;flex-direction:column;gap:9px}
+
+/* waveform */
+.wf{position:relative;height:66px;border-radius:5px;background:var(--panel-2);
+  border:1px solid var(--line-soft);overflow:hidden;touch-action:none}
+.wf .bars{position:absolute;inset:0;display:flex;align-items:center;gap:1px;padding:0 1px}
+.wf .bars b{flex:1;background:var(--faint);border-radius:1px;opacity:.5}
+.wf .outside{position:absolute;top:0;bottom:0;background:color-mix(in oklab,var(--panel) 68%,transparent);
+  backdrop-filter:grayscale(1);z-index:2;pointer-events:none}
+.wf .outside.hatch{background:
+  repeating-linear-gradient(45deg,color-mix(in oklab,var(--panel) 72%,transparent) 0 5px,color-mix(in oklab,var(--amber) 14%,transparent) 5px 10px)}
+.wf .sel{position:absolute;top:0;bottom:0;z-index:3;
+  background:color-mix(in oklab,var(--accent) 13%,transparent);
+  border-left:1px solid var(--accent);border-right:1px solid var(--accent);pointer-events:none}
+.wf .selbars{position:absolute;top:0;bottom:0;z-index:3;overflow:hidden;pointer-events:none}
+.wf .selbars .bars b{background:var(--accent);opacity:.95}
+.wf .handle{position:absolute;top:0;bottom:0;width:13px;z-index:5;background:var(--accent);
+  display:grid;place-items:center;cursor:ew-resize}
+.wf .handle::before{content:"";width:1px;height:18px;background:rgba(255,255,255,.75);
+  box-shadow:3px 0 0 rgba(255,255,255,.75),-3px 0 0 rgba(255,255,255,.75)}
+.wf .handle.l{border-radius:4px 0 0 4px}
+.wf .handle.r{border-radius:0 4px 4px 0}
+.wf .handle:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.wf .playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--rec);z-index:6;pointer-events:none}
+.wf .playhead::after{content:"";position:absolute;top:-1px;left:-3px;width:8px;height:8px;
+  background:var(--rec);border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.wf .axis{position:absolute;left:0;right:0;bottom:0;height:13px;z-index:4;
+  font:500 9px/13px var(--mono);color:var(--faint);pointer-events:none}
+.wf .axis u{position:absolute;text-decoration:none;transform:translateX(-50%)}
+
+.tcrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-family:var(--mono);
+  font-variant-numeric:tabular-nums;font-size:12px}
+.tcfield{display:flex;align-items:center;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--panel)}
+.tcfield label{font:600 9.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+  padding:0 7px;border-right:1px solid var(--line-soft);align-self:stretch;display:flex;align-items:center}
+.tcfield input{width:52px;border:0;background:none;color:var(--ink);font-family:var(--mono);
+  font-variant-numeric:tabular-nums;font-size:12px;padding:5px 4px;text-align:right}
+.tcfield input:focus{outline:none;background:var(--accent-wash)}
+.tcfield .nudge{display:flex;flex-direction:column;border-left:1px solid var(--line-soft)}
+.tcfield .nudge button{border:0;background:var(--panel-2);color:var(--muted);font-size:8px;line-height:1;
+  padding:2px 5px;cursor:pointer}
+.tcfield .nudge button:first-child{border-bottom:1px solid var(--line-soft)}
+.dur{margin-left:auto;font-weight:600;color:var(--accent-ink);background:var(--accent-wash);
+  padding:4px 8px;border-radius:5px;font-size:12px}
+
+.playrow{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);
+  color:var(--ink);font:500 12.5px/1 var(--sans);padding:7px 11px;border-radius:6px;cursor:pointer}
+.btn:hover{background:var(--panel-2)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn.on{background:var(--accent-wash);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-ink)}
+.btn.ghost{border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--ink)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn svg{flex:none}
+.kbd{font:500 10.5px/1 var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;
+  padding:3px 5px;color:var(--muted);background:var(--panel-2);white-space:nowrap}
+
+.trimwarn{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--ink-2);
+  background:var(--amber-wash);border:1px solid color-mix(in oklab,var(--amber) 32%,transparent);
+  border-radius:6px;padding:8px 10px;line-height:1.45}
+.trimwarn svg{color:var(--amber);flex:none;margin-top:1px}
+.trimwarn b{font-weight:600}
+
+.optform{border:1px dashed var(--line);border-radius:7px;padding:11px;display:flex;flex-direction:column;gap:9px;
+  background:color-mix(in oklab,var(--panel-2) 60%,transparent)}
+.optform.filled{border-style:solid;border-color:color-mix(in oklab,var(--accent) 40%,var(--line))}
+.optform .fhead{display:flex;align-items:baseline;gap:8px}
+.optform .fhead b{font-size:12.5px;font-weight:600}
+.optform .fhead span{font-size:11.5px;color:var(--muted)}
+.field label{display:block;font:600 9.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:4px}
+.field input[type="text"],.field textarea{width:100%;border:1px solid var(--line);border-radius:5px;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:13px;padding:7px 9px;resize:vertical}
+.field input::placeholder,.field textarea::placeholder{color:var(--faint)}
+.field input:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font:500 11.5px/1 var(--sans);padding:6px 9px;border:1px solid var(--line);border-radius:999px;
+  background:var(--panel);color:var(--muted);cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip.none{font-style:italic}
+.hint{font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+.sendbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding-top:2px}
+.progress{height:4px;border-radius:2px;background:var(--line-soft);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:62%}
+.statusline{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted)}
+.spin{width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.sent-row{display:flex;gap:9px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--line-soft)}
+.sent-row .mark{width:17px;height:17px;border-radius:50%;background:var(--good-wash);color:var(--good);
+  display:grid;place-items:center;flex:none;margin-top:2px}
+.sent-row .body{flex:1;min-width:0}
+.sent-row .body b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sent-row .body .sub2{font-size:11.5px;color:var(--muted);font-family:var(--mono);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sent-row.fresh{background:var(--good-wash);border-radius:6px;padding:8px 8px;border-bottom-color:transparent;
+  animation:land .5s ease-out}
+@keyframes land{from{transform:translateY(-6px);opacity:.3}to{transform:none;opacity:1}}
+.pips{display:flex;gap:5px;flex-wrap:wrap}
+.pip{font:500 10.5px/1 var(--sans);padding:4px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+.pip.ok{background:var(--good-wash);border-color:color-mix(in oklab,var(--good) 35%,transparent);color:var(--good)}
+
+.queue-note{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.badge-n{font:600 11px/1 var(--mono);background:var(--accent);color:#fff;padding:3px 6px;border-radius:999px}
+
+/* ── key / decisions table ──────────────────────────────────── */
+.dl{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:0;margin-top:18px;
+  border-top:1px solid var(--line)}
+.dl dt{font-weight:600;font-size:13.5px;padding:11px 14px 11px 0;border-bottom:1px solid var(--line-soft)}
+.dl dd{margin:0;padding:11px 0;border-bottom:1px solid var(--line-soft);color:var(--ink-2);font-size:13.5px}
+@media (max-width:620px){.dl{grid-template-columns:1fr}.dl dt{padding-bottom:0;border-bottom:0}.dl dd{padding-top:2px}}
+
+.themeflip{position:fixed;right:14px;bottom:14px;z-index:50;font:500 12px/1 var(--sans);
+  background:var(--panel);color:var(--ink-2);border:1px solid var(--line);border-radius:999px;
+  padding:9px 13px;cursor:pointer;box-shadow:var(--shadow)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="masthead">
+  <div class="eyebrow">hover-translate · tab audio capture · mockup</div>
+  <h1>Recording in the page, slicing in the popup</h1>
+  <p>Two halves of one gesture. The pill is summoned into the tab you are listening to and runs the
+     capture from there — start, stop, collapse, close — without covering the thing being recorded.
+     The Audio tab is where the finished take gets trimmed to the four seconds that matter and handed
+     to stabbur.</p>
+  <div class="meta">
+    <span class="tag">content script</span>
+    <span class="tag">popup 380–550px</span>
+    <span class="tag">Alt+Shift+R toggles the pill</span>
+    <span class="tag">one tab at a time</span>
+    <span class="tag">trim before upload</span>
+  </div>
+</header>
+
+<!-- ══════════════ PIECE 1 ══════════════ -->
+<section class="piece">
+  <div class="piece-head">
+    <span class="n">PIECE 1</span>
+    <h2>In-page recording pill</h2>
+  </div>
+  <p class="brief">The pill is the recording control, not a readout of one. It is hidden until you ask for
+     it — <span class="kbd">Alt</span><span class="kbd">Shift</span><span class="kbd">R</span> or the page's
+     own right-click menu — and then it starts, stops, collapses and closes the capture from inside the tab
+     you are listening to.</p>
+
+  <div class="callout info">
+    <span class="k">The shortcut</span>
+    <span><strong>Alt+Shift+R no longer starts or stops anything — it toggles this pill's visibility</strong>,
+      and the context-menu item does the same. Recording begins only when the pill's own start button is
+      pressed. One pill per tab; it survives in-tab navigation (every YouTube SPA transition would otherwise
+      destroy it) until you close it.</span>
+  </div>
+
+  <p class="note" style="margin-top:14px"><strong>The popup keeps its Start/Stop.</strong> A content script
+     cannot run on <code style="font-family:var(--mono);font-size:12.5px">chrome://</code> pages, the Web Store
+     or the PDF viewer, so the pill cannot exist there — the Audio tab's button stays the unchanged universal
+     fallback.</p>
+
+  <!-- 1 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">1</span><span class="ttl">Toggled on · idle · nothing recorded yet</span>
+      <span class="dsc">the resting state — one grey word, one red start button, one way out</span></div>
+    <div class="stage">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">nrk.no/sprak</div>
+        <div style="margin-top:34px"></div>
+        <div class="fp-h"></div>
+        <div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l m"></div>
+        <div class="fp-l t"></div><div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l t"></div>
+      </div>
+      <div class="pill" style="top:46px;right:16px">
+        <span class="grip" title="Drag to another corner · click to collapse"></span>
+        <span class="lbl">Ready</span>
+        <button class="pb start" type="button"><span class="ring"></span>Record</button>
+        <button class="pb x" type="button" aria-label="Close — hide the pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="anno" style="top:48px;left:14px;max-width:236px">No clock, no dot, no tab title — there is
+        nothing to report yet. <b>Record is the only coloured thing on the pill</b>, so the one action available
+        is the one that looks available.</div>
+    </div>
+    <p class="note">Appearing already-idle is the point: the shortcut brings up a control, it does not fire a
+      capture. Pressing <span class="kbd">Alt</span><span class="kbd">Shift</span><span class="kbd">R</span>
+      again here simply hides it, same as ×, because nothing is running.</p>
+  </div>
+
+  <!-- 2 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">2</span><span class="ttl">Recording · windowed · over an article</span>
+      <span class="dsc">top-right, inset 16px — out of the reading column, clear of the page's own fixed header</span></div>
+    <div class="stage">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">nrk.no/sprak</div>
+        <div style="margin-top:34px"></div>
+        <div class="fp-h"></div>
+        <div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l m"></div>
+        <div class="fp-l t"></div><div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l t"></div>
+      </div>
+      <div class="pill" style="top:46px;right:16px">
+        <span class="tick"></span>
+        <span class="grip"></span>
+        <span class="dot"></span>
+        <span class="time" data-tick="0">0:07</span>
+        <span class="src">Lille Norge — ep 4</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Stop, save and hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="note">Recording swaps the grey “Ready” for the live trio — <strong>dot, clock, source</strong> —
+      and turns Record into Stop in place. The pill grows to the right of the grip only; the grip, and therefore
+      the corner it is anchored to, never moves. Title truncates at 124px, so the pill never passes ~340px.</p>
+  </div>
+
+  <!-- 3 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">3</span><span class="ttl">Recording · over a playing video</span>
+      <span class="dsc">subtitles at the bottom, player bar below them — the pill is in neither band</span></div>
+    <div class="stage tall">
+      <div class="videoframe"><div class="vid">
+        <div class="silhouette"></div><div class="silhouette b"></div>
+        <div class="subs"><span>— Vi må komme i vei før det blir mørkt.</span></div>
+        <div class="ytbar">
+          <div class="prog"><i></i></div>
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18V6l9 6z"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4h4l5 4V6L7 10zm12.5 2a4 4 0 0 0-2-3.5v7a4 4 0 0 0 2-3.5z"/></svg>
+          <span class="tc">4:12 / 21:38</span>
+          <span class="spacer"></span>
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18v3H3zM3 11h18v3H3zM3 17h12v3H3z"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v2H6v5H4zM13 4h7v7h-2V6h-5zM4 13h2v5h5v2H4zM18 13h2v7h-7v-2h5z"/></svg>
+        </div>
+      </div></div>
+      <div class="pill" style="top:16px;right:16px">
+        <span class="tick"></span><span class="grip"></span><span class="dot"></span>
+        <span class="time" data-tick="0">0:41</span>
+        <span class="src">Lille Norge — ep 4</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Stop, save and hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="anno" style="bottom:72px;left:14px">Subtitle band and the player's own controls stay
+        <b>completely unobstructed</b> — the pill only ever occupies the top strip.</div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">4</span><span class="ttl">Recording · YouTube fullscreen</span>
+      <span class="dsc">re-parented into the fullscreen element; scaled up ~18% for a 2 m viewing distance</span></div>
+    <div class="stage tall" style="min-height:320px">
+      <div class="videoframe"><div class="vid">
+        <div class="silhouette" style="left:20%;height:70%"></div><div class="silhouette b" style="height:58%"></div>
+        <div class="subs" style="bottom:26px"><span>— Da kjører vi. Komme i vei, altså.</span></div>
+        <div class="fschip">fullscreen</div>
+      </div></div>
+      <div class="pill fs" style="top:20px;right:20px">
+        <span class="tick"></span><span class="grip"></span><span class="dot"></span>
+        <span class="time" data-tick="0">1:58</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Stop, save and hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="anno" style="top:20px;left:20px;max-width:252px">In fullscreen the source title is dropped —
+        there is only one thing on screen. <b>Dot, clock, stop, close.</b> Both buttons keep a 28px target because
+        this is the one place the pointer is a trackpad flick from across the room.</div>
+    </div>
+    <div class="callout info">
+      <span class="k">Re-parenting</span>
+      <span>The pill is appended to <code style="font-family:var(--mono);font-size:12.5px">document.fullscreenElement ?? document.body</code>
+        — the same trick <code style="font-family:var(--mono);font-size:12.5px">toastService</code> already uses — and moves again on every
+        <code style="font-family:var(--mono);font-size:12.5px">fullscreenchange</code>. Anything left on
+        <code style="font-family:var(--mono);font-size:12.5px">body</code> stops being painted the moment YouTube goes fullscreen, and a
+        recording control you cannot see is the failure this whole piece exists to prevent.</span>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">5</span><span class="ttl">Stopped — and still there</span>
+      <span class="dsc">idle again, but carrying the take it just made; stop never hides the pill</span></div>
+    <div class="stage">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">youtube.com/watch</div>
+        <div style="margin-top:34px"></div>
+        <div class="fp-h"></div>
+        <div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l t"></div><div class="fp-l m"></div>
+      </div>
+      <div class="pill done" style="top:46px;right:16px">
+        <span class="tick"></span>
+        <span class="grip"></span>
+        <span class="took">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          <b>12.4s</b> saved
+        </span>
+        <button class="pb start" type="button"><span class="ring"></span>Record again</button>
+        <button class="pb x" type="button" aria-label="Close — hide the pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="pill" style="top:106px;right:16px;opacity:.5">
+        <span class="grip"></span>
+        <span class="lbl">Ready</span>
+        <button class="pb start" type="button"><span class="ring"></span>Record</button>
+        <button class="pb x" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="anno" style="top:48px;left:14px;max-width:248px">Faded below: state 1 for comparison. Three
+        things differ — a <b>green edge stripe</b>, the <b>“12.4s saved” chip</b> where “Ready” was, and
+        <b>“Record again”</b> instead of “Record”. The take is named, so a second take cannot be mistaken for the first.</div>
+    </div>
+    <p class="note">Stopping from anywhere lands here: the pill polls
+      <code style="font-family:var(--mono);font-size:12.5px">getTabRecordingStatus</code> every second, so a stop from the popup or from a
+      second tab produces this same state rather than a silent disappearance. The chip is a link in spirit — it says where
+      the take went, and the Audio tab is one click away in the popup. It clears when the next recording starts.</p>
+  </div>
+
+  <!-- 6 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">6</span><span class="ttl">Collapsed to the nub</span>
+      <span class="dsc">click the grip; it parks against the edge it is anchored to</span></div>
+    <div class="variants" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <div class="vcard">
+        <div class="vstage">
+          <div class="nub" style="top:52px;right:0"><i></i></div>
+        </div>
+        <div class="vbody">
+          <h4>Collapsed while recording</h4>
+          <p>Keeps the beating red dot. The clock, the title and both buttons are gone, but the one fact that
+             must never be hidden — <em>this tab is being captured</em> — is still on screen. Click to expand.</p>
+        </div>
+      </div>
+      <div class="vcard">
+        <div class="vstage">
+          <div class="nub idle" style="top:52px;right:0"><i></i></div>
+        </div>
+        <div class="vbody">
+          <h4>Collapsed while idle</h4>
+          <p>Hollow ring, no pulse. A parked control rather than a live capture — so a glance at the corner
+             answers “am I recording?” without expanding anything.</p>
+        </div>
+      </div>
+    </div>
+    <p class="note">Collapse is <strong>not</strong> close. The nub is a 20px reminder that the pill is still
+      armed in this tab; × is the only thing that removes it, and the shortcut is the only thing that brings it back.</p>
+  </div>
+
+  <!-- 7 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">7</span><span class="ttl">A long recording — 12:04</span>
+      <span class="dsc">the clock is tabular-numeral monospace, so only the extra digit changes the width</span></div>
+    <div class="stage" style="min-height:146px">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">youtube.com/watch</div>
+        <div style="margin-top:34px"></div><div class="fp-l m"></div><div class="fp-l t"></div>
+      </div>
+      <div class="pill" style="top:46px;right:16px">
+        <span class="tick"></span><span class="grip"></span><span class="dot"></span>
+        <span class="time">12:04</span>
+        <span class="src">Lille Norge — ep 4</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Stop, save and hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="pill" style="top:94px;right:16px;opacity:.45">
+        <span class="grip"></span><span class="dot" style="animation:none"></span>
+        <span class="time">0:07</span>
+        <span class="src">Lille Norge — ep 4</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="anno" style="top:46px;left:14px;max-width:214px">The same pill at <b>0:07</b> underneath.
+        Minutes add one glyph; nothing else reflows, and the buttons do not shift under the cursor.</div>
+    </div>
+  </div>
+
+  <!-- 8 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">8</span><span class="ttl">Cross-tab · pill opened in tab B while tab A records</span>
+      <span class="dsc">one global recording, shown honestly in whichever tab you ask from</span></div>
+    <div class="stage">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">ordbokene.no — tab B</div>
+        <div style="margin-top:34px"></div>
+        <div class="fp-h" style="width:34%"></div>
+        <div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l t"></div><div class="fp-l m"></div>
+      </div>
+      <div class="pill" style="top:46px;right:16px">
+        <span class="tick"></span><span class="grip"></span><span class="dot"></span>
+        <span class="time" data-tick="0">0:41</span>
+        <span class="tabchip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h7l2 2h9v10H3z"/></svg>
+          <s>Lille Norge — ep 4</s>
+        </span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Close — hide this pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="anno" style="top:48px;left:14px;max-width:246px">The chip is framed as a tab, not as a source
+        label: <b>this capture belongs somewhere else</b>. Stop here stops that recording — there is only one.</div>
+    </div>
+    <p class="note">The pill reports global state, never a per-tab fiction. Opening it in a second tab while a
+      capture is running must not read as “ready to record” — that is how you end up with two takes and no idea
+      which tab either came from. <strong>Here ×</strong> closes this tab's pill and leaves tab A recording: the
+      stop-and-save gesture only applies to a capture this tab is actually making.</p>
+  </div>
+
+  <!-- 9 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">9</span><span class="ttl">Start refused — another tab is already recording</span>
+      <span class="dsc">Chrome captures one tab at a time; the pill says so instead of failing quietly</span></div>
+    <div class="stage" style="min-height:214px">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">ordbokene.no — tab B</div>
+        <div style="margin-top:34px"></div>
+        <div class="fp-h" style="width:34%"></div><div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l t"></div>
+      </div>
+      <div class="pill refused" style="top:46px;right:16px">
+        <span class="tick"></span>
+        <span class="grip"></span>
+        <span class="warn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+          Another tab is recording
+        </span>
+        <button class="pb start" type="button" disabled><span class="ring"></span>Record</button>
+        <button class="pb x" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <div class="pilltip amber">Chrome captures <b>one tab at a time</b>. Stop
+          <span class="mono">Lille Norge — ep 4</span> (0:41) first — this pill's Stop will do it.</div>
+      </div>
+      <div class="anno" style="top:116px;left:14px;max-width:238px">Shown on the press, not only on hover: a
+        disabled button that explains nothing is worse than an error. <b>No capture is stolen</b> — the running
+        take is never interrupted by a start you did not confirm.</div>
+    </div>
+  </div>
+
+  <!-- 10 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">10</span><span class="ttl">× pressed mid-recording — stop, save, hide</span>
+      <span class="dsc">one gesture, three consequences — so all three are spelled out before the click</span></div>
+    <div class="stage tall" style="min-height:264px">
+      <div class="videoframe"><div class="vid">
+        <div class="silhouette"></div><div class="silhouette b"></div>
+        <div class="subs"><span>— Vi må komme i vei før det blir mørkt.</span></div>
+        <div class="ytbar"><div class="prog"><i></i></div>
+          <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+          <span class="tc">4:12 / 21:38</span><span class="spacer"></span>
+        </div>
+      </div></div>
+      <div class="pill arming" style="top:16px;right:16px">
+        <span class="tick"></span><span class="grip"></span><span class="dot"></span>
+        <span class="time">0:12</span>
+        <span class="src">Lille Norge — ep 4</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Stop, save and hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          Stop &amp; save
+        </button>
+        <div class="pilltip">Ends this take. <b>12.4s is saved to the Audio tab</b> and the pill hides —
+          bring it back with <span class="mono">Alt+Shift+R</span>.</div>
+      </div>
+      <div class="anno" style="bottom:70px;left:14px;max-width:250px">Pointing at × while recording widens it
+        into a labelled <b>Stop &amp; save</b> and names the duration at risk. The destructive reading of ×
+        (“throw this away”) is never left available to guess at.</div>
+    </div>
+    <p class="note">Afterwards the tab is quiet: no pill, and the ordinary toast — <em>12.4s saved · Audio tab</em>
+      — confirms where the take went. <strong>× while idle is plain:</strong> no label, no tooltip, nothing is
+      running, so the button simply hides the pill. The expansion exists only when there is a take to lose, and
+      Stop remains the non-committal way to end one with the pill still on screen.</p>
+  </div>
+
+  <!-- 11 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">11</span><span class="ttl">The page's right-click menu</span>
+      <span class="dsc">the second way in, for anyone who will not remember a three-key chord</span></div>
+    <div class="stage tall" style="min-height:276px">
+      <div class="fakepage">
+        <div class="fp-bar"></div><div class="fp-no">youtube.com/watch</div>
+        <div style="margin-top:34px"></div>
+        <div class="fp-h"></div><div class="fp-l m"></div><div class="fp-l s"></div><div class="fp-l m"></div><div class="fp-l t"></div>
+      </div>
+      <div class="ctx" style="top:62px;left:160px">
+        <svg class="cursor" viewBox="0 0 24 24" fill="currentColor" stroke="#fff" stroke-width="1.2"><path d="M5 2l14 12-6.2.6 3.4 6.6-2.9 1.5-3.3-6.6L5 21z"/></svg>
+        <div class="grp">hover-translate</div>
+        <div class="item">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          Capture selection to stabbur
+        </div>
+        <div class="item hl">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+          Show recording pill
+          <span class="k">Alt+Shift+R</span>
+        </div>
+        <hr class="sep">
+        <div class="item dim">Open hover-translate…</div>
+      </div>
+      <div class="anno" style="top:62px;right:16px;max-width:236px">The item is a <b>toggle</b>: it reads
+        “Show recording pill” when hidden and “Hide recording pill” when shown — never “Start recording”,
+        because this menu never starts one.</div>
+    </div>
+    <p class="note">Two entries under one group heading, in the page's own context menu. The capture item is
+      unchanged. Both are visibility and selection actions; recording itself begins in exactly one place, which
+      is the pill's start button.</p>
+  </div>
+
+  <hr class="rule">
+  <h3 class="sub">Anatomy</h3>
+  <p class="note">Two buttons and a grip. The grip and the close button hold their positions between states;
+     only the middle of the pill changes, and the start/stop button changes in place.</p>
+
+  <div class="plate" style="margin-top:18px">
+    <div class="unit">
+      <span class="cap">idle · 182px</span>
+      <div class="pill static">
+        <span class="grip"></span>
+        <span class="lbl">Ready</span>
+        <button class="pb start" type="button"><span class="ring"></span>Record</button>
+        <button class="pb x" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="unit">
+      <span class="cap">recording · 322px — the grip stays put, the pill grows rightwards</span>
+      <div class="pill static">
+        <span class="tick"></span><span class="grip"></span><span class="dot"></span>
+        <span class="time">0:12</span><span class="src">Lille Norge — ep 4</span>
+        <button class="pb stop" type="button"><span class="sq"></span>Stop</button>
+        <button class="pb x" type="button" aria-label="Stop, save and hide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="unit">
+      <span class="cap">collapsed · 20px</span>
+      <div style="position:relative;height:26px;width:26px"><div class="nub" style="top:0;right:0"><i></i></div></div>
+    </div>
+  </div>
+
+  <dl class="dl">
+    <dt>Grip <span style="font-weight:400;color:var(--muted)">— collapse &amp; move</span></dt>
+    <dd>Click collapses to the nub, click the nub to come back. Drag snaps the pill between the four corners; the
+      chosen corner is remembered per origin. It is the only part of the pill that is not a button, which is why
+      it can be both.</dd>
+    <dt>Start / Stop <span style="font-weight:400;color:var(--muted)">— one button</span></dt>
+    <dd>Red ring and “Record” when idle, a square and “Stop” while running, disabled with a reason when another
+      tab holds the capture. It never leaves its slot, so the gesture is the same every time: point at the right
+      of the pill, click.</dd>
+    <dt>Close <span style="font-weight:400;color:var(--muted)">— ×</span></dt>
+    <dd>Idle: hides the pill. Recording: stops, saves the take to the Audio tab, then hides — announced as
+      “Stop &amp; save” with the duration before the press. Hidden is not off: the capture is finished, not thrown away.</dd>
+    <dt>Lifetime</dt><dd>Hidden by default. Shown by Alt+Shift+R or the context-menu toggle, per tab, surviving
+      in-tab navigation. Closed by ×, or by the toggle, or when the tab goes away.</dd>
+    <dt>Anchor</dt><dd>Top-right, 16px inset (20px fullscreen). The bottom is reserved: subtitles, player bar, and
+      most sites' cookie and chat widgets.</dd>
+    <dt>Surface</dt><dd>Near-black at 93% with a hairline light border and a blur, identical on every page and in
+      both page themes. Deliberately not themed to the host page — it must not read as page content.</dd>
+    <dt>Not shown</dt><dd>No pause, no level meter, no waveform, no trim. The pill starts, stops, collapses and
+      closes; everything else is the Audio tab's job.</dd>
+  </dl>
+</section>
+
+<!-- ══════════════ PIECE 2 ══════════════ -->
+<section class="piece">
+  <div class="piece-head">
+    <span class="n">PIECE 2</span>
+    <h2>Audio tab — slice selector &amp; optional note</h2>
+  </div>
+  <p class="brief">A finished recording is played, trimmed to the phrase worth keeping, and optionally
+     titled — all inside a 380–550px column, which is what forces the waveform to carry handles,
+     timecode fields and a playhead in 66px of height.</p>
+
+  <div class="callout">
+    <span class="k">Irreversible</span>
+    <span>The slice is trimmed <em>before</em> upload: the bytes outside the selection are never sent and the local
+      recording is removed on success. The warning sits next to the send button, not at the top of the panel, because
+      that is where the decision is actually made.</span>
+  </div>
+
+  <p class="note" style="margin-top:14px">Specimens are at true popup width — <strong>420px</strong>, with the
+     narrow-end <strong>380px</strong> case shown last. Scroll the strips sideways.</p>
+
+  <!-- states 1-2 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">1 · 2</span><span class="ttl">Collapsed row, then expanded with the full extent selected</span>
+      <span class="dsc">expanding always starts at 0.0 → 12.4 — the default is "send all of it"</span></div>
+    <div class="scroller"><div class="strip">
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl">Local recordings — not sent yet</div>
+          <div class="rec-row">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>12.4s · 19:42</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Expand"><svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+          </div>
+          <div class="secttl" style="margin-top:4px">Sent</div>
+          <div class="sent-row">
+            <span class="mark"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span class="body"><b>sjøsprøyt</b><span class="sub2">3.8s · captured · 2 h ago</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl">Local recordings — not sent yet</div>
+          <div class="rec-row open">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>12.4s · 19:42</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Collapse"><svg class="chev" style="transform:rotate(180deg)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+            <div class="rec-body">
+              <div class="wf" data-in="0" data-out="100" data-axis="0.0|3.1|6.2|9.3|12.4"></div>
+              <div class="tcrow">
+                <span class="tcfield"><label>in</label><input value="0.0" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="tcfield"><label>out</label><input value="12.4" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="dur">12.4s · whole</span>
+              </div>
+              <div class="playrow">
+                <button class="btn"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg>Play full</button>
+                <button class="btn" disabled>Play slice</button>
+                <button class="btn ghost">Loop</button>
+              </div>
+              <div class="sendbar">
+                <button class="btn primary">Send 12.4s to stabbur</button>
+                <button class="btn">Assign to note…</button>
+              </div>
+              <div class="hint">Nothing trimmed — the whole recording goes.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div></div>
+    <p class="note">Collapsed, the row is one line and 44px tall, so three recordings still fit without
+      scrolling. Expanding is the only thing that costs height.</p>
+  </div>
+
+  <!-- state 3 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">3</span><span class="ttl">A slice selected — 3.1s → 7.4s</span>
+      <span class="dsc">handles 13px wide with a 24px hit area; the discarded remainder is hatched, not merely dimmed</span></div>
+    <div class="scroller"><div class="strip">
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl">Local recordings — not sent yet</div>
+          <div class="rec-row open">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>12.4s · 19:42</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Collapse"><svg class="chev" style="transform:rotate(180deg)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+            <div class="rec-body">
+              <div class="wf" data-in="25" data-out="59.7" data-hatch="1" data-axis="0.0|3.1|6.2|9.3|12.4"></div>
+              <div class="tcrow">
+                <span class="tcfield"><label>in</label><input value="3.1" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="tcfield"><label>out</label><input value="7.4" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="dur">4.3s slice</span>
+              </div>
+              <div class="playrow">
+                <button class="btn">Play full</button>
+                <button class="btn on"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg>Play slice</button>
+                <button class="btn ghost">Loop</button>
+                <button class="btn ghost" title="Reset to the whole recording">Reset</button>
+              </div>
+              <div class="trimwarn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><b>8.1s will be discarded.</b> Only the slice is uploaded — the rest of this recording
+                  is not kept anywhere once you send.</span>
+              </div>
+              <div class="sendbar">
+                <button class="btn primary">Send 4.3s to stabbur</button>
+                <button class="btn">Assign to note…</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div></div>
+    <p class="note"><strong>Why timecode fields as well as handles:</strong> at 400px a waveform pixel is
+      about 31ms, and a fingertip-sized drag is ±100ms. The ▲▼ nudges step 0.1s, so the drag gets you close
+      and the fields land it. Arrow keys on a focused handle do the same thing.</p>
+  </div>
+
+  <!-- state 4 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">4</span><span class="ttl">Playing the slice, looping</span>
+      <span class="dsc">the playhead only ever travels inside the selection</span></div>
+    <div class="scroller"><div class="strip">
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl">Local recordings — not sent yet</div>
+          <div class="rec-row open">
+            <div class="rec-head">
+              <button class="play" aria-label="Pause"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>playing slice · 5.8 / 7.4s</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Collapse"><svg class="chev" style="transform:rotate(180deg)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+            <div class="rec-body">
+              <div class="wf" data-in="25" data-out="59.7" data-hatch="1" data-head="46.8" data-axis="0.0|3.1|6.2|9.3|12.4"></div>
+              <div class="tcrow">
+                <span class="tcfield"><label>in</label><input value="3.1" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="tcfield"><label>out</label><input value="7.4" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="dur">4.3s slice</span>
+              </div>
+              <div class="playrow">
+                <button class="btn">Play full</button>
+                <button class="btn on"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>Pause slice</button>
+                <button class="btn on">Loop <span style="font-family:var(--mono);font-size:11px">×3</span></button>
+              </div>
+              <div class="hint"><span class="kbd">Space</span> plays the slice · <span class="kbd">L</span> toggles loop</div>
+              <div class="trimwarn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><b>8.1s will be discarded.</b> Only the slice is uploaded.</span>
+              </div>
+              <div class="sendbar">
+                <button class="btn primary">Send 4.3s to stabbur</button>
+                <button class="btn">Assign to note…</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div></div>
+  </div>
+
+  <!-- states 5-6 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">5 · 6</span><span class="ttl">The optional note form — blank, then filled</span>
+      <span class="dsc">dashed border while empty; it solidifies once there is something in it</span></div>
+    <div class="scroller"><div class="strip">
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="rec-row open">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>12.4s · 19:42</i></span>
+              <button class="iconbtn" aria-label="Collapse"><svg class="chev" style="transform:rotate(180deg)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+            <div class="rec-body">
+              <div class="wf" data-in="25" data-out="59.7" data-hatch="1" data-axis="0.0|3.1|6.2|9.3|12.4"></div>
+              <div class="tcrow">
+                <span class="tcfield"><label>in</label><input value="3.1" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="tcfield"><label>out</label><input value="7.4" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="dur">4.3s slice</span>
+              </div>
+              <div class="optform">
+                <div class="fhead"><b>Note details</b><span>all optional</span></div>
+                <div class="field"><label>text</label><input type="text" placeholder="leave blank → titled “(audio capture)”"></div>
+                <div class="field"><label>type</label>
+                  <div class="chips">
+                    <span class="chip none on">none</span><span class="chip">word</span><span class="chip">expression</span>
+                    <span class="chip">listening</span><span class="chip">pronunciation</span><span class="chip">grammar</span>
+                  </div>
+                </div>
+                <div class="field"><label>context</label><textarea rows="2" placeholder="where it came from, what was happening"></textarea></div>
+                <div class="hint">Blank is fine — the audio is the point. Fill this in only if you already know what you heard.</div>
+              </div>
+              <div class="trimwarn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><b>8.1s will be discarded.</b> Only the slice is uploaded.</span>
+              </div>
+              <div class="sendbar">
+                <button class="btn primary">Send 4.3s as “(audio capture)”</button>
+                <button class="btn ghost">Cancel</button>
+              </div>
+              <div class="hint"><span class="kbd">Ctrl</span><span class="kbd">Enter</span> send · <span class="kbd">Esc</span> cancel</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="rec-row open">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>12.4s · 19:42</i></span>
+              <button class="iconbtn" aria-label="Collapse"><svg class="chev" style="transform:rotate(180deg)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+            <div class="rec-body">
+              <div class="wf" data-in="25" data-out="59.7" data-hatch="1" data-axis="0.0|3.1|6.2|9.3|12.4"></div>
+              <div class="tcrow">
+                <span class="tcfield"><label>in</label><input value="3.1" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="tcfield"><label>out</label><input value="7.4" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="dur">4.3s slice</span>
+              </div>
+              <div class="optform filled">
+                <div class="fhead"><b>Note details</b><span>all optional</span></div>
+                <div class="field"><label>text</label><input type="text" value="komme i vei"></div>
+                <div class="field"><label>type</label>
+                  <div class="chips">
+                    <span class="chip none">none</span><span class="chip">word</span><span class="chip on">expression</span>
+                    <span class="chip">listening</span><span class="chip">pronunciation</span><span class="chip">grammar</span>
+                  </div>
+                </div>
+                <div class="field"><label>context</label><textarea rows="2">Lille Norge ep 4 — said twice, once about leaving before dark</textarea></div>
+              </div>
+              <div class="trimwarn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><b>8.1s will be discarded.</b> Only the slice is uploaded.</span>
+              </div>
+              <div class="sendbar">
+                <button class="btn primary">Send 4.3s as “komme i vei”</button>
+                <button class="btn ghost">Cancel</button>
+              </div>
+              <div class="hint"><span class="kbd">Ctrl</span><span class="kbd">Enter</span> send from any field</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div></div>
+    <p class="note">The send button carries the <em>whole</em> decision in its label — duration plus resulting
+      note title — so the optional form never has to be re-read before committing. “none” is a real, selectable
+      <code style="font-family:var(--mono);font-size:12.5px">type</code> chip rather than an empty state, because declining a type should feel
+      as deliberate as picking one.</p>
+  </div>
+
+  <!-- state 7 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">7</span><span class="ttl">Sending, then landed in Sent</span>
+      <span class="dsc">upload → create capture → remove local; the row leaves one list and arrives in the other</span></div>
+    <div class="scroller"><div class="strip">
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl">Local recordings — not sent yet</div>
+          <div class="rec-row open" style="opacity:.92">
+            <div class="rec-head">
+              <span class="play" style="border-style:dashed"><span class="spin"></span></span>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>4.3s slice · “komme i vei”</i></span>
+            </div>
+            <div class="rec-body">
+              <div class="progress"><i></i></div>
+              <div class="statusline"><span class="spin"></span>Trimming and uploading 4.3s… <span style="margin-left:auto;font-family:var(--mono)">62%</span></div>
+              <div class="playrow"><button class="btn ghost">Cancel send</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="popup">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl">Local recordings — not sent yet</div>
+          <div style="font-size:12.5px;color:var(--muted)">Nothing waiting.</div>
+          <hr class="hairline">
+          <div class="secttl">Sent</div>
+          <div class="sent-row fresh">
+            <span class="mark"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span class="body">
+              <b>komme i vei</b>
+              <span class="sub2">4.3s of 12.4s · 19:44</span>
+              <span class="pips" style="margin-top:5px"><span class="pip ok">sent</span><span class="pip">captured</span><span class="pip">expression</span></span>
+              <span class="sub2" style="margin-top:5px;color:var(--faint)">sha256 1f4c8ab2…9d07 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg></span>
+            </span>
+          </div>
+          <div class="sent-row">
+            <span class="mark"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span class="body"><b>sjøsprøyt</b><span class="sub2">3.8s · captured · 2 h ago</span></span>
+          </div>
+        </div>
+      </div>
+
+    </div></div>
+    <p class="note">The sent row keeps <strong>4.3s of 12.4s</strong>. It is the only remaining trace that
+      anything was trimmed, and the operator should be able to see it later without opening stabbur.</p>
+  </div>
+
+  <!-- state 8 -->
+  <div class="spec">
+    <div class="spec-label"><span class="idx">8</span><span class="ttl">Three recordings queued · 380px</span>
+      <span class="dsc">the narrow end of the popup range, one row expanded</span></div>
+    <div class="scroller"><div class="strip">
+
+      <div class="popup w380">
+        <div class="chrome"><span>Translate</span><span>Capture</span><span class="on">Audio</span><span>Settings</span></div>
+        <div class="pbody">
+          <div class="secttl" style="display:flex;align-items:center;gap:7px">Local recordings — not sent yet <span class="badge-n">3</span></div>
+          <div class="rec-row">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>31.0s · 19:51</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Expand"><svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+          </div>
+          <div class="rec-row open">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Lille Norge — ep 4</b><i>12.4s · 19:42</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Collapse"><svg class="chev" style="transform:rotate(180deg)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+            <div class="rec-body">
+              <div class="wf" data-in="25" data-out="59.7" data-hatch="1" data-axis="0.0|6.2|12.4"></div>
+              <div class="tcrow">
+                <span class="tcfield"><label>in</label><input value="3.1" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="tcfield"><label>out</label><input value="7.4" size="4"><span class="nudge"><button>▲</button><button>▼</button></span></span>
+                <span class="dur">4.3s</span>
+              </div>
+              <div class="playrow">
+                <button class="btn">Full</button><button class="btn on">Slice</button><button class="btn ghost">Loop</button>
+              </div>
+              <div class="sendbar">
+                <button class="btn primary">Send 4.3s</button>
+                <button class="btn">Assign…</button>
+                <button class="btn ghost">Note details</button>
+              </div>
+            </div>
+          </div>
+          <div class="rec-row">
+            <div class="rec-head">
+              <button class="play" aria-label="Play"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l16 9-16 9z"/></svg></button>
+              <span class="ttl"><b>Språkteigen — P2</b><i>8.6s · 18:07</i></span>
+              <button class="iconbtn" aria-label="Discard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg></button>
+              <button class="iconbtn" aria-label="Expand"><svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 10 5 5 5-5"/></svg></button>
+            </div>
+          </div>
+          <div class="queue-note">Only one row expands at a time — expanding another collapses this one and stops playback.</div>
+        </div>
+      </div>
+
+    </div></div>
+    <p class="note">At 380px the play buttons lose their labels (“Full” / “Slice”), the “8.1s will be
+      discarded” warning folds into the <code style="font-family:var(--mono);font-size:12.5px">Send 4.3s</code> button's own
+      helper line, and the note form collapses behind a “Note details” button. Nothing is removed, only deferred.</p>
+  </div>
+
+  <dl class="dl">
+    <dt>Default selection</dt><dd>The full extent. Sending without touching the waveform behaves exactly as it does today.</dd>
+    <dt>Slice preview</dt><dd>Play slice and Play full are separate controls, never a mode switch — the full recording stays playable while a slice is selected. Loop applies to the slice only.</dd>
+    <dt>Trim visibility</dt><dd>Hatched remainder on the waveform, a duration pill reading “4.3s slice”, an amber line stating the seconds lost, and the send button naming the duration being sent. Four places, one fact.</dd>
+    <dt>Note form</dt><dd>Inline below the slice, never a modal. Labelled “all optional”; the text field's own placeholder states the blank outcome. Blank send is a primary-button path, not a secondary escape.</dd>
+    <dt>Keyboard</dt><dd>Ctrl/Cmd+Enter sends from any field. Esc closes the form, then (pressed again) collapses the row. Space plays the slice when focus is outside a text field.</dd>
+    <dt>Assign to note…</dt><dd>Unchanged, and it sends the same trimmed slice — the slice selector sits above both destinations, not inside one of them.</dd>
+  </dl>
+</section>
+
+</div>
+
+<button class="themeflip" id="flip" type="button">Flip theme</button>
+
+<script>
+(function(){
+  /* one fixed envelope so every waveform specimen shows the same recording */
+  var SEED=[11,17,9,22,41,58,46,31,20,14,26,62,78,85,71,54,60,74,88,95,82,66,49,57,70,63,44,29,37,52,61,48,33,21,27,40,55,67,59,42,30,19,25,34,46,38,24,15,12,18,23,31,27,16,10,13,20,28,35,26,18,12,9,14,21,17,11,8,10,7];
+  var wfs=document.querySelectorAll('.wf');
+  wfs.forEach(function(wf){
+    var inPct=parseFloat(wf.dataset.in||0), outPct=parseFloat(wf.dataset.out||100);
+    var bars=function(){ return SEED.map(function(v){
+      return '<b style="height:'+Math.max(3,v*0.52)+'%"></b>'; }).join(''); };
+
+    var html='<div class="bars">'+bars()+'</div>';
+    if(inPct>0.5){
+      html+='<div class="outside'+(wf.dataset.hatch?' hatch':'')+'" style="left:0;width:'+inPct+'%"></div>';
+    }
+    if(outPct<99.5){
+      html+='<div class="outside'+(wf.dataset.hatch?' hatch':'')+'" style="left:'+outPct+'%;right:0"></div>';
+    }
+    /* coloured bars inside the selection: same bar strip, clipped */
+    html+='<div class="selbars" style="left:'+inPct+'%;width:'+(outPct-inPct)+'%">'
+       +  '<div class="bars" style="position:absolute;top:0;bottom:0;left:'+(-inPct/(outPct-inPct)*100)+'%;'
+       +  'width:'+(100/(outPct-inPct)*100)+'%">'+bars()+'</div></div>';
+    html+='<div class="sel" style="left:'+inPct+'%;width:'+(outPct-inPct)+'%"></div>';
+    html+='<div class="handle l" tabindex="0" role="slider" aria-label="Slice start" style="left:calc('+inPct+'% - 1px)"></div>';
+    html+='<div class="handle r" tabindex="0" role="slider" aria-label="Slice end" style="left:calc('+outPct+'% - 12px)"></div>';
+    if(wf.dataset.head){ html+='<div class="playhead" style="left:'+wf.dataset.head+'%"></div>'; }
+    if(wf.dataset.axis){
+      var ticks=wf.dataset.axis.split('|');
+      var ax='<div class="axis">';
+      ticks.forEach(function(t,i){
+        var p=i/(ticks.length-1)*100;
+        var off=i===0?'4%':(i===ticks.length-1?'96%':p+'%');
+        ax+='<u style="left:'+off+'">'+t+'</u>';
+      });
+      html+=ax+'</div>';
+    }
+    wf.innerHTML=html;
+  });
+
+  /* live clocks on the pills, so the mockup actually counts */
+  var t0=Date.now();
+  var ticking=document.querySelectorAll('.pill .time[data-tick]');
+  function fmt(s){ return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'); }
+  var bases=[];
+  ticking.forEach(function(el){
+    var p=el.textContent.trim().split(':');
+    bases.push(parseInt(p[0],10)*60+parseInt(p[1],10));
+  });
+  setInterval(function(){
+    var d=Math.floor((Date.now()-t0)/1000);
+    ticking.forEach(function(el,i){ el.textContent=fmt(bases[i]+d); });
+  },1000);
+
+  /* theme flip, honouring the root override contract */
+  var root=document.documentElement, flip=document.getElementById('flip');
+  flip.addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme');
+    if(!cur){ cur=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'; }
+    root.setAttribute('data-theme',cur==='dark'?'light':'dark');
+  });
+})();
+</script>

@@ -1,0 +1,1221 @@
+<title>Hover-translate — the band-and-chip tooltip</title>
+
+<style>
+  /* ───────────────────────── page tokens ─────────────────────────
+     Neutrals are biased a few degrees toward the accent's cyan-slate so the
+     page reads as one temperature rather than generic grey. */
+  :root {
+    --bg:        #e9ebee;
+    --bg-grad:   #dfe3e8;
+    --surface:   #ffffff;
+    --surface-2: #f2f5f7;
+    --line:      #d3d9df;
+    --line-soft: #e3e8ec;
+    --text:      #161b21;
+    --text-2:    #515e6b;
+    --text-3:    #7c8893;
+    --accent:    #1c6d8f;
+    --accent-2:  #0f4d68;
+    --accent-wash:#dcecf3;
+    --on-accent: #ffffff;
+    --ok:        #3c8a6b;
+    --warn:      #9a6a0d;
+    --bad:       #ab382f;
+
+    --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --serif: ui-serif, "Iowan Old Style", Charter, "Liberation Serif", Georgia, serif;
+
+    --col: 68ch;
+    --pad: clamp(18px, 4vw, 56px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:        #0f1216;
+      --bg-grad:   #13171d;
+      --surface:   #171b21;
+      --surface-2: #1c222a;
+      --line:      #2a313a;
+      --line-soft: #222831;
+      --text:      #e6eaf0;
+      --text-2:    #9eaab7;
+      --text-3:    #6d7a87;
+      --accent:    #6ec3e4;
+      --accent-2:  #a6dcf2;
+      --accent-wash:#14303d;
+      --on-accent: #0f1216;
+      --ok:        #5cc79b;
+      --warn:      #ddab4b;
+      --bad:       #f08a80;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:        #0f1216;
+    --bg-grad:   #13171d;
+    --surface:   #171b21;
+    --surface-2: #1c222a;
+    --line:      #2a313a;
+    --line-soft: #222831;
+    --text:      #e6eaf0;
+    --text-2:    #9eaab7;
+    --text-3:    #6d7a87;
+    --accent:    #6ec3e4;
+    --accent-2:  #a6dcf2;
+    --accent-wash:#14303d;
+    --on-accent: #0f1216;
+    --ok:        #5cc79b;
+    --warn:      #ddab4b;
+    --bad:       #f08a80;
+  }
+  :root[data-theme="light"] {
+    --bg:        #e9ebee;
+    --bg-grad:   #dfe3e8;
+    --surface:   #ffffff;
+    --surface-2: #f2f5f7;
+    --line:      #d3d9df;
+    --line-soft: #e3e8ec;
+    --text:      #161b21;
+    --text-2:    #515e6b;
+    --text-3:    #7c8893;
+    --accent:    #1c6d8f;
+    --accent-2:  #0f4d68;
+    --accent-wash:#dcecf3;
+    --on-accent: #ffffff;
+    --ok:        #3c8a6b;
+    --warn:      #9a6a0d;
+    --bad:       #ab382f;
+  }
+
+  .page {
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg-grad) 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 0 0 96px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page *, .page *::before, .page *::after { box-sizing: border-box; }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad); }
+  .col  { max-width: var(--col); }
+
+  h1, h2, h3 { font-family: var(--sans); font-weight: 650; letter-spacing: -0.021em; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.08; }
+  h2 { font-size: clamp(21px, 2.4vw, 27px); line-height: 1.18; }
+  h3 { font-size: 16px; line-height: 1.3; }
+  p  { margin: 0; }
+
+  .label {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+    letter-spacing: 0.13em; text-transform: uppercase; color: var(--text-3);
+  }
+  .lede {
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(17px, 2vw, 21px); line-height: 1.5; color: var(--text-2);
+  }
+  code, .mono { font-family: var(--mono); font-size: 0.88em; }
+  .page code {
+    background: var(--surface-2); border: 1px solid var(--line-soft);
+    border-radius: 4px; padding: 0.08em 0.34em;
+  }
+
+  /* ───────────────────────── masthead ───────────────────────── */
+  .masthead { padding: clamp(40px, 7vw, 86px) 0 0; }
+  .masthead .rule {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 22px;
+  }
+  .masthead .rule::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .masthead h1 { margin-bottom: 20px; }
+  .masthead .lede { max-width: 60ch; }
+  .meta-row {
+    display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 26px;
+  }
+  .tag {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em;
+    padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--text-2);
+  }
+  .tag.on { border-color: var(--accent); color: var(--accent); background: var(--accent-wash); }
+
+  .verdict {
+    margin-top: 30px; display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: 10px 14px; padding: 14px 16px;
+    border: 1px solid var(--accent); border-radius: 10px;
+    background: var(--accent-wash);
+  }
+  .verdict .label { color: var(--accent-2); }
+  .verdict q {
+    font-family: var(--serif); font-size: 16.5px; line-height: 1.45;
+    color: var(--text); quotes: "“" "”"; flex: 1 1 32ch;
+  }
+
+  .brief {
+    margin-top: 34px; display: grid; gap: 1px;
+    background: var(--line-soft); border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+  .brief > div { background: var(--surface); padding: 16px 18px; }
+  .brief h3 { margin-bottom: 6px; }
+  .brief p { font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+
+  /* ───────────────────────── scale console ───────────────────────── */
+  .console {
+    margin-top: 44px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--surface); overflow: hidden;
+  }
+  .console-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line-soft);
+    background: var(--surface-2);
+  }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .seg button {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em;
+    padding: 7px 14px; border: 0; background: transparent; color: var(--text-2);
+    cursor: pointer; border-right: 1px solid var(--line-soft);
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  .readout {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; margin-left: auto;
+    font-family: var(--mono); font-size: 11.5px; color: var(--text-2);
+  }
+  .readout b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+  .readout .drift { color: var(--bad); }
+  .readout .hold  { color: var(--ok); }
+
+  .console-body {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1px; background: var(--line-soft);
+  }
+  .console-cell { background: var(--surface); padding: 18px; }
+  .console-cell > .label { display: block; margin-bottom: 4px; }
+  .console-cell > p { font-size: 13px; color: var(--text-2); margin-bottom: 14px; line-height: 1.45; }
+
+  /* ───────────────────────── sections ───────────────────────── */
+  .sec { margin-top: clamp(52px, 7.5vw, 96px); }
+  .sec-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px;
+    padding-bottom: 14px; border-bottom: 2px solid var(--text);
+  }
+  .sec-key {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--accent); font-weight: 600;
+  }
+  .sec-head .why { font-size: 14.5px; color: var(--text-2); max-width: 60ch; flex-basis: 100%; }
+  .notes {
+    margin-top: 20px; display: grid; gap: 10px 28px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    font-size: 13.5px; color: var(--text-2);
+  }
+  .notes dt { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+  .notes dd { margin: 2px 0 0; line-height: 1.45; }
+
+  .hero-stage { margin-top: 26px; }
+  .gallery-head {
+    display: flex; align-items: baseline; gap: 12px; margin: 34px 0 12px; flex-wrap: wrap;
+  }
+  .gallery-head .label { white-space: nowrap; }
+  .gallery-head .hint { font-size: 12.5px; color: var(--text-3); }
+  .scroller {
+    overflow-x: auto; overflow-y: hidden; padding-bottom: 14px;
+    scrollbar-width: thin;
+  }
+  .scroller-track { display: flex; gap: 18px; width: max-content; }
+
+  .shot { width: 600px; flex: 0 0 auto; margin: 0; }
+  .shot.narrow { width: 420px; }
+  .shot > figcaption {
+    display: flex; align-items: baseline; gap: 8px; margin-top: 10px;
+    font-size: 12.5px; color: var(--text-2); line-height: 1.4;
+  }
+  .shot-n {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em;
+    color: var(--text-3); border: 1px solid var(--line); border-radius: 4px;
+    padding: 1px 5px; flex: 0 0 auto;
+  }
+  .shot-n.alt { border-color: var(--accent); color: var(--accent); }
+
+  /* ───────────────────────── simulated video stage ───────────────────────── */
+  .stage {
+    --cap-scale: 1;
+    position: relative; width: 100%; aspect-ratio: 16 / 9;
+    border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--line);
+    background: #0a0d12;
+    isolation: isolate;
+  }
+  .stage.hero { aspect-ratio: 21 / 9; }
+  .stage.tall { aspect-ratio: 4 / 3; }
+  .stage::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(70% 90% at 22% 18%, rgba(118,160,205,0.30), transparent 62%),
+      radial-gradient(50% 60% at 82% 34%, rgba(224,142,86,0.22), transparent 66%),
+      linear-gradient(176deg, #1b2735 0%, #16202c 42%, #0b1016 100%);
+  }
+  .stage::after { /* horizon + road, keeps the frame reading as a real shot */
+    content: ""; position: absolute; inset: auto 0 0 0; height: 46%;
+    background:
+      linear-gradient(0deg, rgba(4,6,9,0.92), rgba(4,6,9,0.1)),
+      linear-gradient(94deg, rgba(255,214,150,0.14) 0 8%, transparent 8.6% 100%);
+  }
+  .stage.bright { background: #dfe9f2; }
+  .stage.bright::before {
+    background:
+      radial-gradient(60% 80% at 68% 14%, rgba(255,255,255,0.98), transparent 70%),
+      linear-gradient(172deg, #cfe2f2 0%, #e9f1f7 46%, #f6f8f9 74%, #cfd8dd 100%);
+  }
+  .stage.bright::after {
+    inset: auto 0 0 0; height: 48%;
+    background: linear-gradient(0deg, rgba(74,88,101,0.72) 0%, rgba(160,178,192,0.38) 42%, rgba(246,249,251,0.04) 100%);
+  }
+  .stage .grain {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    opacity: 0.26; mix-blend-mode: overlay;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px);
+  }
+
+  .caption {
+    position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%);
+    z-index: 2; max-width: 86%; text-align: center;
+    font-family: var(--sans); font-weight: 500;
+    font-size: calc(19px * var(--cap-scale));
+    line-height: 1.25; color: #fff;
+    text-shadow: 0 2px 3px rgba(0,0,0,0.85), 0 0 1px rgba(0,0,0,0.9);
+    white-space: nowrap;
+  }
+  .stage.bright .caption { text-shadow: 0 1px 2px rgba(0,0,0,0.98), 0 0 7px rgba(0,0,0,0.75), 0 0 2px rgba(0,0,0,0.9); }
+  .caption .hov {
+    background: rgba(255,255,255,0.22);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.4) inset;
+    border-radius: 3px; padding: 0 0.12em;
+  }
+  .cap-meter {
+    position: absolute; right: 10px; top: 10px; z-index: 4;
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.72); background: rgba(8,10,14,0.55);
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 5px; padding: 2px 7px;
+    backdrop-filter: blur(4px);
+  }
+  .stage.bright .cap-meter { color: rgba(255,255,255,0.9); background: rgba(8,10,14,0.68); }
+
+  .anchor {
+    position: absolute; z-index: 5; left: 6%;
+    bottom: calc(7% + 12px + 25px * var(--cap-scale));
+    display: flex; flex-direction: column; align-items: flex-start;
+  }
+  .stage.hero .anchor { left: 10%; }
+  .shot .anchor { left: 5%; }
+
+  /* a plain dark swatch — used for the provenance specimens, where a full
+     video frame would imply the direction is still on the table */
+  .swatch {
+    position: relative; border-radius: 8px; padding: 18px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(80% 110% at 24% 10%, rgba(118,160,205,0.22), transparent 64%),
+      linear-gradient(176deg, #1b2735 0%, #11181f 100%);
+    display: flex; justify-content: flex-start;
+  }
+
+  /* ═════════════ TOOLTIP: fixed px scale, dark glass, page-independent ═════════════
+     Every value below is absolute. No em chains off an inherited size, no inherited
+     family or colour. The surface is the same over any frame, bright or dark. */
+  .tt {
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px; line-height: 1.34; font-weight: 400;
+    color: #eef2f6; text-align: left; text-shadow: none;
+    font-variant: normal; letter-spacing: normal;
+    max-width: var(--tt-max, 440px);
+    pointer-events: none; overflow-wrap: break-word;
+    border-radius: 11px;
+    background:
+      linear-gradient(180deg, rgba(23,27,34,0.90) 0%, rgba(13,16,21,0.93) 100%);
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,0.55),
+      inset 0 0 0 1px rgba(255,255,255,0.085),
+      0 14px 34px rgba(0,0,0,0.52),
+      0 2px 6px rgba(0,0,0,0.4);
+  }
+  .tt-src {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.11em;
+    text-transform: uppercase; color: rgba(255,255,255,0.40);
+  }
+  .tt-src b { font-weight: 500; color: rgba(255,255,255,0.78); letter-spacing: 0.05em; text-transform: none; font-size: 11px; }
+  .tt-lang {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase; color: #8fd2ee;
+  }
+  .tt-prov {
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    letter-spacing: 0.075em; color: rgba(255,255,255,0.44);
+    white-space: nowrap;
+  }
+  .tt-cand { font-size: 13px; color: #f3f6f9; font-weight: 500; }
+  .tt-cand.sub { color: rgba(255,255,255,0.60); font-weight: 400; }
+  .tt-gloss {
+    display: block; font-size: 11px; line-height: 1.3;
+    color: rgba(255,255,255,0.42); font-weight: 400; margin-top: 1px;
+  }
+  .tt-gloss .pos { color: #8fd2ee; opacity: 0.8; }
+  .tt-note { font-size: 11.5px; color: rgba(255,255,255,0.38); font-style: italic; }
+  .tt-err  { font-size: 11.5px; color: #ffb3a9; }
+  .tt-err::before {
+    content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 6px;
+    border-radius: 50%; background: #ff7a6b; vertical-align: 1.5px;
+  }
+  .tt-warn { font-size: 11.5px; color: rgba(255,255,255,0.46); }
+  .tt-warn::before {
+    content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 6px;
+    border-radius: 50%; background: rgba(255,255,255,0.3);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.35); vertical-align: 1.5px;
+  }
+  .tt-fb {
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: #e8c07a;
+    border: 1px solid rgba(232,192,122,0.4); background: rgba(232,192,122,0.11);
+    border-radius: 4px; padding: 1px 5px; white-space: nowrap;
+  }
+  .sk {
+    display: block; height: 9px; border-radius: 3px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.23) 48%, rgba(255,255,255,0.09) 100%);
+    background-size: 220% 100%;
+    animation: tt-sheen 1.5s ease-in-out infinite;
+  }
+  .sk.w1 { width: 58px; } .sk.w2 { width: 40px; } .sk.w3 { width: 72px; } .sk.w4 { width: 50px; }
+  @keyframes tt-sheen { 0% { background-position: 120% 0; } 100% { background-position: -40% 0; } }
+  @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+  /* ═════════════ THE DESIGN — band structure, chip candidates ═════════════
+     Bands stack downward, one per target language. Inside a band, a fixed mono
+     gutter names the provider and a vertical stack of chips carries the
+     candidates. Nothing flows sideways; the clamp is never the constraint. */
+  .tt-h { padding: 0; overflow: hidden; }
+  .tt-h .chead {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; padding: 8px 12px 7px;
+    border-bottom: 1px solid rgba(255,255,255,0.11);
+    background: rgba(255,255,255,0.035);
+  }
+  .tt-h .band { display: flex; gap: 10px; padding: 9px 12px 10px; align-items: flex-start; }
+  .tt-h .band + .band { border-top: 1px solid rgba(255,255,255,0.085); }
+  .tt-h .bl { flex: 0 0 auto; width: 30px; padding-top: 4px; }
+  .tt-h .bl .tt-lang {
+    display: inline-block; padding: 2px 5px; border-radius: 4px;
+    background: rgba(143,210,238,0.13);
+    box-shadow: inset 0 0 0 1px rgba(143,210,238,0.22);
+  }
+  .tt-h .rows { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+  .tt-h .prow {
+    display: grid; grid-template-columns: var(--gut, 52px) minmax(0, 1fr);
+    gap: 10px; align-items: start;
+  }
+  .tt-h .prow > .tt-prov { padding-top: 5px; }
+  .tt-h .stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+  .tt-h .chip {
+    display: block; max-width: 100%; padding: 3px 9px; border-radius: 6px;
+    background: rgba(255,255,255,0.06);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.075);
+  }
+  .tt-h .chip.sub {
+    background: rgba(255,255,255,0.028);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05);
+  }
+  .tt-h .chip.state {
+    background: rgba(255,255,255,0.022);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.045);
+  }
+  .tt-h .chip.err {
+    background: rgba(255,122,107,0.10);
+    box-shadow: inset 0 0 0 1px rgba(255,122,107,0.24);
+  }
+  .tt-h .chip .sk { margin: 4px 0 3px; }
+
+  /* ───────── the block transplanted onto a light document surface ───────── */
+  .paper {
+    margin-top: 22px; border-radius: 10px; padding: clamp(16px, 3vw, 30px);
+    background: linear-gradient(180deg, #f8fafb 0%, #eef2f5 100%);
+    border: 1px solid #d6dde3;
+  }
+  .paper-doc {
+    font-family: var(--serif); font-size: 15.5px; line-height: 1.62; color: #2b333c;
+    max-width: 58ch;
+  }
+  .paper-doc .hit {
+    background: #fde9a9; box-shadow: 0 0 0 1px #e9cf7b inset;
+    border-radius: 3px; padding: 0 0.1em;
+  }
+  .note-pop {
+    margin-top: 16px; max-width: 540px;
+    background: #ffffff; border: 1px solid #dbe1e7; border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(16,24,32,0.15), 0 1px 2px rgba(16,24,32,0.1);
+    padding: 13px; display: grid; gap: 11px;
+  }
+  .note-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: #7b8894;
+    padding-bottom: 9px; border-bottom: 1px solid #e8ecf0;
+  }
+  .note-head b { font-family: var(--sans); font-size: 14px; letter-spacing: 0; text-transform: none; color: #1b222a; font-weight: 600; }
+  .note-field {
+    font-family: var(--sans); font-size: 13px; line-height: 1.5; color: #3a444e;
+    background: #f4f7f9; border: 1px solid #e3e8ed; border-radius: 7px; padding: 8px 10px;
+  }
+
+  /* ───────── the current build, for the size-drift comparison only ───────── */
+  .tt-old {
+    position: relative;
+    background-color: rgba(8,8,8,0.75);
+    color: #fff;
+    font-size: calc(24px * var(--cap-scale));
+    padding: 5px;
+    pointer-events: none;
+    max-width: 440px;
+    font-family: var(--sans);
+  }
+  .tt-old table { border-collapse: collapse; }
+  .tt-old th, .tt-old td { padding: 2px 8px; text-align: left; vertical-align: top; font-size: inherit; }
+  .tt-old th { font-size: 0.7em; opacity: 0.65; font-weight: normal; }
+  .tt-old .op { font-size: 0.4em; opacity: 0.6; white-space: nowrap; }
+  .tt-old small { opacity: 0.65; margin-left: 4px; }
+
+  /* ───────── provenance strip ───────── */
+  .lineage { display: grid; gap: 18px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .lineage figure { margin: 0; display: grid; gap: 10px; }
+  .lineage .lin-head { display: flex; align-items: baseline; gap: 9px; }
+  .lineage .lin-key {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--text-3);
+    border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px;
+  }
+  .lineage h3 { font-size: 15px; }
+  .lineage figcaption { font-size: 13px; line-height: 1.5; color: var(--text-2); }
+  .lineage .took { color: var(--ok); font-weight: 600; }
+  .lineage .left { color: var(--bad); font-weight: 600; }
+  .lineage .scroller-track { width: max-content; }
+
+  .footnote {
+    margin-top: clamp(56px, 8vw, 96px); padding-top: 22px;
+    border-top: 1px solid var(--line); font-size: 13.5px; color: var(--text-2);
+  }
+  .footnote ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+  .footnote strong { color: var(--text); font-weight: 600; }
+</style>
+
+<div class="page">
+  <div class="wrap">
+
+    <header class="masthead">
+      <div class="rule"><span class="label">hover-translate · content script · tooltip surface · decided</span></div>
+      <h1>One band per language, one chip per candidate, growing&nbsp;downward.</h1>
+      <p class="lede">The tooltip's job is comparison — two providers, two target languages, four
+      independent requests landing at four different moments. It has to stay legible over a
+      night road and a snowfield, and it must stop borrowing the player's caption size.</p>
+
+      <div class="verdict">
+        <span class="label">Operator, verbatim</span>
+        <q>Direction C (Band), but i like the cells used in the direction B, like each translation
+        is its own chip, but they should be oriented vertically as in direction C</q>
+      </div>
+
+      <div class="meta-row">
+        <span class="tag on">13px fixed scale</span>
+        <span class="tag">dark glass surface</span>
+        <span class="tag">pointer-events: none</span>
+        <span class="tag">max-width 400&ndash;520px clamp</span>
+        <span class="tag">no inherited family or colour</span>
+      </div>
+
+      <div class="brief">
+        <div>
+          <h3>The headline fix</h3>
+          <p>Today <code>styleTooltip()</code> copies the caption's computed <code>font-size</code>,
+          then the matrix hangs <code>em</code> fractions off it — the provider label bottoms out at
+          <code>0.4em</code>. At 200% captions the tooltip is a wall; at 50% the provider name is
+          unreadable. Every size below is absolute px.</p>
+        </div>
+        <div>
+          <h3>What must not collapse</h3>
+          <p>Four cells, four arrival times. A resolved cell, a pending cell and a failed cell all
+          coexist, and the failure is reported <em>in place</em> — never as a banner that replaces
+          the comparison that the feature exists to show.</p>
+        </div>
+        <div>
+          <h3>Page theme vs. tooltip theme</h3>
+          <p>This page follows your light or dark preference. The tooltip deliberately does not:
+          it lives over video, where the only reliable ground is its own. It is dark glass in
+          both themes, by design — which is also why it survives the transplant onto a white note.</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- ───────────── caption-scale console: today vs. the decided design ───────────── -->
+    <section class="console" aria-labelledby="console-h">
+      <div class="console-bar">
+        <span class="label" id="console-h">Player caption size</span>
+        <div class="seg" role="group" aria-label="Simulated caption size">
+          <button type="button" data-scale="0.5">50%</button>
+          <button type="button" data-scale="1" aria-pressed="true">100%</button>
+          <button type="button" data-scale="2">200%</button>
+        </div>
+        <div class="readout">
+          <span>caption <b id="m-cap">—</b></span>
+          <span>today's tooltip <b id="m-old" class="drift">—</b></span>
+          <span>band + chips <b id="m-new" class="hold">—</b></span>
+        </div>
+      </div>
+      <div class="console-body">
+        <div class="console-cell">
+          <span class="label">Shipping today</span>
+          <p>Inherits the caption's size, so it tracks the control. The provider label is
+          <code>0.4em</code> of whatever that lands on.</p>
+          <div class="stage" data-scaled>
+            <div class="grain"></div>
+            <div class="cap-meter" data-meter>100%</div>
+            <div class="anchor">
+              <div class="tt-old" data-measure-old>
+                <table>
+                  <thead><tr><th></th><th>en</th><th>de</th></tr></thead>
+                  <tbody>
+                    <tr><td class="op">dict.cc</td><td>get going</td><td>losfahren</td></tr>
+                    <tr><td class="op">google</td><td>get moving</td><td>aufbrechen</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="caption">Vi må <span class="hov">komme</span> i vei nå.</div>
+          </div>
+        </div>
+        <div class="console-cell">
+          <span class="label">The design</span>
+          <p>Identical at 50%, 100% and 200%. Only the caption behind it moves.</p>
+          <div class="stage" data-scaled>
+            <div class="grain"></div>
+            <div class="cap-meter" data-meter>100%</div>
+            <div class="anchor" data-tt="console"></div>
+            <div class="caption">Vi må <span class="hov">komme</span> i vei nå.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── the design ───────────── -->
+    <section class="sec" id="design">
+      <div class="sec-head">
+        <span class="sec-key">The design</span>
+        <h2>Band&nbsp;&amp;&nbsp;chip</h2>
+        <p class="why">C's structure: one card-band per target language, bands stacked vertically, a
+        fixed mono provider gutter inside every band. B's unit: each candidate is its own chip. The
+        chips stack <em>down</em> their provider's row rather than flowing across it, so the tooltip
+        grows downward and the 400–520px clamp is never the binding constraint.</p>
+      </div>
+
+      <dl class="notes">
+        <dt>Provider label</dt>
+        <dd>A fixed mono gutter inside each band — aligned, quiet, identical in every band. 10px,
+        0.075em tracking, 44% white: de-emphasised by colour, never by shrinking.</dd>
+
+        <dt>The chip</dt>
+        <dd>One candidate, one chip, stacked vertically in its gutter's row. Each chip owns its own
+        fill, so a candidate can never be read as belonging to the row above it.</dd>
+
+        <dt>The provider dot is gone</dt>
+        <dd>B needed a filled/ringed dot because its chips pooled under a language with no gutter to
+        name their source. Here the gutter names the provider on every single row, so the dot
+        encoded nothing the eye did not already have — it was dropped.</dd>
+
+        <dt>Candidate rank</dt>
+        <dd>C set its lead candidate at 14px; that is off the fixed 13px scale, and the chip fill
+        now carries rank instead — lead chip at 6% white, alternates at 2.8%. One scale, no
+        exceptions.</dd>
+
+        <dt>Sense gloss</dt>
+        <dd>Inside its own chip, on its own 11px line under the term. The bracketed part of speech
+        is tinted and split off with a middot.</dd>
+
+        <dt>Growth axis</dt>
+        <dd>Downward only. A third target language adds a band; a fourth candidate adds a chip.
+        Neither widens the surface.</dd>
+      </dl>
+
+      <div class="hero-stage">
+        <div class="stage hero" data-scaled>
+          <div class="grain"></div>
+          <div class="cap-meter" data-meter>100%</div>
+          <div class="anchor" data-tt="hero"></div>
+          <div class="caption">Vi må <span class="hov">komme</span> i vei nå.</div>
+        </div>
+      </div>
+
+      <div class="gallery-head">
+        <span class="label">Six states</span>
+        <span class="hint">every frame 600px wide, every tooltip the same absolute scale — scroll sideways</span>
+      </div>
+      <div class="scroller">
+        <div class="scroller-track" id="states"></div>
+      </div>
+    </section>
+
+    <!-- ───────────── band-layout stress ───────────── -->
+    <section class="sec" id="stress">
+      <div class="sec-head">
+        <span class="sec-key">Band stress</span>
+        <h2>Both ends of the stack</h2>
+        <p class="why">The band only earns its structure if it holds at both extremes: a third
+        target language must extend the stack without widening it, and the 1×1 case — one provider,
+        one language — must not look like a broken table or an over-chromed card.</p>
+      </div>
+      <div class="scroller">
+        <div class="scroller-track" id="stress-track"></div>
+      </div>
+    </section>
+
+    <!-- ───────────── the light-surface transplant ───────────── -->
+    <section class="sec" id="transplant">
+      <div class="sec-head">
+        <span class="sec-key">Reuse</span>
+        <h2>The same block inside the inline note popup</h2>
+        <p class="why">This band-and-chip block is reused verbatim inside the extension's new inline
+        note popup, which sits on light document surfaces rather than video — so it has to survive
+        the transplant unchanged, carrying its own dark ground onto white paper.</p>
+      </div>
+
+      <div class="paper">
+        <p class="paper-doc">Hun så på klokka og reiste seg fra bordet.
+        «Vi må <span class="hit">komme</span> i vei nå», sa hun, og tok jakka fra stolryggen.</p>
+
+        <div class="note-pop" aria-label="Inline note popup, simulated">
+          <div class="note-head">
+            <b>komme</b>
+            <span>note · stabbur</span>
+          </div>
+          <div class="note-field">Verbet dukker opp i uttrykket «komme i vei» — merk at hjelpeverbet
+          står foran.</div>
+          <div data-tt="paper"></div>
+        </div>
+      </div>
+      <p class="notes" style="display:block; margin-top:14px; max-width:62ch;">Nothing in the block
+      changes: same 13px absolute scale, same dark glass, same <code>pointer-events: none</code>. On
+      a white note the self-contained ground reads as a deliberate inset panel rather than a
+      mismatch — which is the whole argument for not theming it to its host.</p>
+    </section>
+
+    <!-- ───────────── provenance ───────────── -->
+    <section class="sec" id="lineage">
+      <div class="sec-head">
+        <span class="sec-key">Where this came from</span>
+        <h2>Three directions, one survivor each way</h2>
+        <p class="why">The three proposals that preceded the decision, one specimen apiece. They are
+        here as a record of what the hybrid inherited and what it refused — not as live options.</p>
+      </div>
+      <div class="scroller">
+        <div class="lineage scroller-track" id="lineage" style="width:max-content;"></div>
+      </div>
+    </section>
+
+    <section class="footnote">
+      <span class="label">Reading the mockup</span>
+      <ul>
+        <li><strong>Every tooltip on this page is the same absolute scale</strong> — 13px body,
+        10px mono labels, 11px gloss — regardless of the frame it sits on or the caption-size
+        control above.</li>
+        <li><strong>The frames are simulated</strong>: CSS gradients standing in for a dusk road
+        shot and an overexposed snow shot, with a real subtitle line and the hovered token
+        highlighted the way <code>custom-tooltip-word-selected</code> does it.</li>
+        <li><strong>Nothing here is interactive inside the tooltip.</strong> No hover targets, no
+        scroll, no buttons — the surface stays <code>pointer-events: none</code>, so every state is
+        legible at a glance or it has failed.</li>
+      </ul>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ───────── data: Norwegian → en/de (+uk), the real shapes ───────── */
+  var SRC = "komme";
+  var LANGS = ["en", "de"];
+  var PROVIDERS = ["dict.cc", "google"];
+
+  function ok(list) { return { s: "ok", c: list }; }
+  var PENDING = { s: "pending" };
+
+  var SETS = {
+    resolved: {
+      langs: LANGS, providers: PROVIDERS, src: SRC,
+      cells: {
+        "dict.cc|en": ok([{ t: "get going" }, { t: "set off", g: "[verb] å komme i vei" }]),
+        "dict.cc|de": ok([{ t: "losfahren" }, { t: "aufbrechen" }]),
+        "google|en":  ok([{ t: "get moving" }]),
+        "google|de":  ok([{ t: "aufbrechen" }])
+      }
+    },
+    pending: {
+      langs: LANGS, providers: PROVIDERS, src: SRC,
+      cells: {
+        "dict.cc|en": PENDING, "dict.cc|de": PENDING,
+        "google|en": PENDING, "google|de": PENDING
+      }
+    },
+    mixed: {
+      langs: LANGS, providers: PROVIDERS, src: SRC,
+      cells: {
+        "dict.cc|en": ok([{ t: "get going" }, { t: "set off", g: "[verb] å komme i vei" }]),
+        "dict.cc|de": PENDING,
+        "google|en":  { s: "error", m: "no response in 4s" },
+        "google|de":  ok([{ t: "aufbrechen" }])
+      }
+    },
+    gaps: {
+      langs: LANGS, providers: PROVIDERS, src: SRC,
+      cells: {
+        "dict.cc|en": ok([{ t: "get going" }, { t: "set off", g: "[verb] å komme i vei" }]),
+        "dict.cc|de": { s: "unconfigured" },
+        "google|en":  ok([{ t: "get moving" }]),
+        "google|de":  { s: "empty" }
+      }
+    },
+    fallback: {
+      langs: LANGS, providers: ["google (fallback)"], src: SRC, fallback: true, gut: "112px",
+      cells: {
+        "google (fallback)|en": ok([{ t: "get moving" }]),
+        "google (fallback)|de": ok([{ t: "aufbrechen" }])
+      }
+    },
+    phrase: {
+      langs: LANGS, providers: PROVIDERS, src: "må komme i vei nå",
+      wide: true,
+      cells: {
+        "dict.cc|en": ok([
+          { t: "have to get going now" },
+          { t: "must get a move on now", g: "[verb] å komme i vei — to set out on a journey" }
+        ]),
+        "dict.cc|de": ok([
+          { t: "müssen jetzt losfahren" },
+          { t: "uns jetzt auf den Weg machen müssen" }
+        ]),
+        "google|en":  ok([{ t: "we have to get moving now" }]),
+        "google|de":  ok([{ t: "wir müssen jetzt aufbrechen" }])
+      }
+    },
+    three: {
+      langs: ["en", "de", "uk"], providers: PROVIDERS, src: SRC,
+      cells: {
+        "dict.cc|en": ok([{ t: "get going" }, { t: "set off", g: "[verb] å komme i vei" }]),
+        "dict.cc|de": ok([{ t: "losfahren" }, { t: "aufbrechen" }]),
+        "dict.cc|uk": ok([{ t: "вирушати" }, { t: "рушати" }]),
+        "google|en":  ok([{ t: "get moving" }]),
+        "google|de":  ok([{ t: "aufbrechen" }]),
+        "google|uk":  ok([{ t: "рухатися" }])
+      }
+    },
+    solo: {
+      langs: ["en"], providers: ["dict.cc"], src: SRC,
+      cells: {
+        "dict.cc|en": ok([{ t: "get going", g: "[verb] å komme i vei" }])
+      }
+    }
+  };
+
+  /* ───────── tiny DOM helper ───────── */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function sk(w) { return el("span", "sk " + w); }
+
+  /* gloss: "[verb] å komme i vei" → tagged part-of-speech + the sense itself */
+  function gloss(text) {
+    var g = el("span", "tt-gloss");
+    var m = /^\[([^\]]+)\]\s*(.*)$/.exec(text);
+    if (m) {
+      g.appendChild(el("span", "pos", m[1]));
+      g.appendChild(document.createTextNode(" · " + m[2]));
+    } else {
+      g.textContent = text;
+    }
+    return g;
+  }
+
+  function candidateLines(cell, container, leadClass) {
+    cell.c.forEach(function (cand, i) {
+      var row = el("div", "tt-cand" + (i ? " sub" : (leadClass ? " " + leadClass : "")));
+      row.appendChild(document.createTextNode(cand.t));
+      if (cand.g) row.appendChild(gloss(cand.g));
+      container.appendChild(row);
+    });
+  }
+
+  function statusNode(cell, widths) {
+    if (cell.s === "pending") {
+      var w = el("span");
+      w.appendChild(sk(widths || "w1"));
+      return w;
+    }
+    if (cell.s === "error")        return el("div", "tt-err", cell.m);
+    if (cell.s === "unconfigured") return el("div", "tt-warn", "not configured");
+    if (cell.s === "empty")        return el("div", "tt-note", "no match");
+    return null;
+  }
+
+  /* ═════════ THE DESIGN — band structure, chip candidates, no provider dot ═════════ */
+  function buildH(d) {
+    var tt = el("div", "tt tt-h");
+    tt.style.setProperty("--tt-max", d.wide ? "520px" : "400px");
+    tt.style.setProperty("--gut", d.gut || "52px");
+
+    var ch = el("div", "chead");
+    var src = el("div", "tt-src");
+    src.appendChild(document.createTextNode("no "));
+    src.appendChild(el("b", null, d.src));
+    ch.appendChild(src);
+    if (d.fallback) ch.appendChild(el("span", "tt-fb", "smia unreachable"));
+    tt.appendChild(ch);
+
+    d.langs.forEach(function (l) {
+      var band = el("div", "band");
+
+      var bl = el("div", "bl");
+      bl.appendChild(el("span", "tt-lang", l));
+      band.appendChild(bl);
+
+      var rows = el("div", "rows");
+      d.providers.forEach(function (p, pi) {
+        var row = el("div", "prow");
+        row.appendChild(el("span", "tt-prov", p));
+
+        var stack = el("div", "stack");
+        var cell = d.cells[p + "|" + l];
+
+        if (cell.s === "ok") {
+          cell.c.forEach(function (cand, ci) {
+            var chip = el("div", "chip" + (ci ? " sub" : ""));
+            chip.appendChild(el("span", "tt-cand" + (ci ? " sub" : ""), cand.t));
+            if (cand.g) chip.appendChild(gloss(cand.g));
+            stack.appendChild(chip);
+          });
+        } else if (cell.s === "pending") {
+          var chipP = el("div", "chip state");
+          chipP.appendChild(sk(pi ? "w4" : "w3"));
+          stack.appendChild(chipP);
+        } else if (cell.s === "error") {
+          var chipE = el("div", "chip err");
+          chipE.appendChild(el("span", "tt-err", cell.m));
+          stack.appendChild(chipE);
+        } else if (cell.s === "unconfigured") {
+          var chipU = el("div", "chip state");
+          chipU.appendChild(el("span", "tt-warn", "not configured"));
+          stack.appendChild(chipU);
+        } else {
+          var chipN = el("div", "chip state");
+          chipN.appendChild(el("span", "tt-note", "no match"));
+          stack.appendChild(chipN);
+        }
+
+        row.appendChild(stack);
+        rows.appendChild(row);
+      });
+
+      band.appendChild(rows);
+      tt.appendChild(band);
+    });
+
+    return tt;
+  }
+
+  /* ───────── superseded direction A — Ledger (specimen only) ───────── */
+  function buildA(d) {
+    var tt = el("div", "tt tt-a");
+    tt.style.setProperty("--tt-max", "400px");
+
+    var head = el("div", "tt-head");
+    var src = el("div", "tt-src");
+    src.appendChild(document.createTextNode("no "));
+    src.appendChild(el("b", null, d.src));
+    head.appendChild(src);
+    tt.appendChild(head);
+
+    var grid = el("div", "grid");
+    grid.style.gridTemplateColumns = "auto repeat(" + d.langs.length + ", minmax(0, 1fr))";
+
+    grid.appendChild(el("div", "gh"));
+    d.langs.forEach(function (l) {
+      var h = el("div", "gh c");
+      h.appendChild(el("span", "tt-lang", l));
+      grid.appendChild(h);
+    });
+
+    d.providers.forEach(function (p, pi) {
+      if (pi) grid.appendChild(el("div", "rowline"));
+      var rail = el("div", "rail");
+      rail.appendChild(el("span", "tt-prov", p));
+      grid.appendChild(rail);
+
+      d.langs.forEach(function (l, li) {
+        var cellEl = el("div", "cell");
+        var cell = d.cells[p + "|" + l];
+        var st = statusNode(cell, li ? "w2" : "w3");
+        if (st) { cellEl.appendChild(st); }
+        else {
+          var stack = el("div", "stack");
+          candidateLines(cell, stack);
+          cellEl.appendChild(stack);
+        }
+        grid.appendChild(cellEl);
+      });
+    });
+
+    tt.appendChild(grid);
+    return tt;
+  }
+
+  /* ───────── superseded direction B — Pool (specimen only) ───────── */
+  function buildB(d) {
+    var tt = el("div", "tt tt-b");
+    tt.style.setProperty("--tt-max", "400px");
+
+    var head = el("div", "tt-head");
+    var src = el("div", "tt-src");
+    src.appendChild(document.createTextNode("no "));
+    src.appendChild(el("b", null, d.src));
+    head.appendChild(src);
+    tt.appendChild(head);
+
+    var cols = el("div", "cols");
+    d.langs.forEach(function (l) {
+      var col = el("div", "lcol");
+      var lh = el("div", "lhead");
+      lh.appendChild(el("span", "tt-lang", l));
+      col.appendChild(lh);
+
+      var chips = el("div", "chips");
+      d.providers.forEach(function (p, pi) {
+        var cell = d.cells[p + "|" + l];
+        cell.c.forEach(function (cand, ci) {
+          var chip = el("div", "chip" + (ci ? " sub" : ""));
+          chip.appendChild(el("span", "dot p" + pi));
+          var body = el("div");
+          body.appendChild(el("span", "tt-cand" + (ci ? " sub" : ""), cand.t));
+          if (cand.g) body.appendChild(gloss(cand.g));
+          chip.appendChild(body);
+          chips.appendChild(chip);
+        });
+      });
+
+      col.appendChild(chips);
+      cols.appendChild(col);
+    });
+    tt.appendChild(cols);
+
+    var legend = el("div", "legend");
+    d.providers.forEach(function (p, pi) {
+      var s = el("span");
+      s.appendChild(el("i", "dot p" + pi));
+      s.appendChild(el("span", "tt-prov", p));
+      legend.appendChild(s);
+    });
+    tt.appendChild(legend);
+    return tt;
+  }
+
+  /* ───────── superseded direction C — Band, horizontal values (specimen only) ───────── */
+  function buildC(d) {
+    var tt = el("div", "tt tt-c");
+    tt.style.setProperty("--tt-max", "400px");
+
+    var ch = el("div", "chead");
+    var src = el("div", "tt-src");
+    src.appendChild(document.createTextNode("no "));
+    src.appendChild(el("b", null, d.src));
+    ch.appendChild(src);
+    tt.appendChild(ch);
+
+    d.langs.forEach(function (l) {
+      var band = el("div", "band");
+      var bl = el("div", "bl");
+      bl.appendChild(el("span", "tt-lang", l));
+      band.appendChild(bl);
+
+      var lines = el("div", "lines");
+      d.providers.forEach(function (p, pi) {
+        var line = el("div", "line");
+        line.appendChild(el("span", "tt-prov", p));
+        var cell = d.cells[p + "|" + l];
+        var vals = el("div", "vals");
+        cell.c.forEach(function (cand, ci) {
+          var holder = el("div");
+          holder.appendChild(el("span", ci ? "tt-cand sub" : "tt-cand lead", cand.t));
+          if (cand.g) holder.appendChild(gloss(cand.g));
+          vals.appendChild(holder);
+        });
+        line.appendChild(vals);
+        lines.appendChild(line);
+      });
+      band.appendChild(lines);
+      tt.appendChild(band);
+    });
+    return tt;
+  }
+
+  /* ───────── stage assembly ───────── */
+  function stage(opts) {
+    var s = el("div", "stage" +
+      (opts.hero ? " hero" : "") +
+      (opts.tall ? " tall" : "") +
+      (opts.bright ? " bright" : ""));
+    s.setAttribute("data-scaled", "");
+
+    s.appendChild(el("div", "grain"));
+    var meter = el("div", "cap-meter", "100%");
+    meter.setAttribute("data-meter", "");
+    s.appendChild(meter);
+
+    var anchor = el("div", "anchor");
+    anchor.appendChild(opts.tooltip);
+    s.appendChild(anchor);
+
+    var cap = el("div", "caption");
+    if (opts.phrase) {
+      cap.appendChild(document.createTextNode("Vi "));
+      cap.appendChild(el("span", "hov", "må komme i vei nå"));
+      cap.appendChild(document.createTextNode("."));
+    } else {
+      cap.appendChild(document.createTextNode("Vi må "));
+      cap.appendChild(el("span", "hov", "komme"));
+      cap.appendChild(document.createTextNode(" i vei nå."));
+    }
+    s.appendChild(cap);
+    return s;
+  }
+
+  function shot(st) {
+    var setId = st.set || st.id;
+    var fig = el("figure", "shot" + (st.narrow ? " narrow" : ""));
+    fig.appendChild(stage({
+      tooltip: buildH(SETS[setId]),
+      bright: st.id === "bright",
+      phrase: setId === "phrase",
+      tall: !!st.tall
+    }));
+    var cap = el("figcaption");
+    cap.appendChild(el("span", "shot-n" + (st.alt ? " alt" : ""), st.n));
+    cap.appendChild(el("span", null, st.t));
+    fig.appendChild(cap);
+    return fig;
+  }
+
+  var STATES = [
+    { id: "pending",  n: "1", t: "Every cell still in flight — a shimmer chip holds each row's footprint, so the band does not jump as answers land." },
+    { id: "mixed",    n: "2", t: "Mixed arrival: dict.cc/en resolved, dict.cc/de pending, google/en failed into a tinted chip in place. The comparison is never replaced by the failure." },
+    { id: "gaps",     n: "3", t: "Two different kinds of nothing: dict.cc/de is not configured (operator action), google/de found no match (a real answer)." },
+    { id: "fallback", n: "4", t: "smia unreachable. Both provider rows are hidden and one google (fallback) row replaces them — the gutter widens to 112px, the bands stay put." },
+    { id: "phrase",   n: "5", t: "A four-word phrase hovered: “må komme i vei nå”. The clamp widens to 520px and chips wrap inside themselves instead of the tooltip overflowing the frame." },
+    { id: "bright",   n: "6", alt: true, set: "resolved", t: "The same resolved state over an overexposed snow frame. The glass carries its own dark ground plus a 1px black ring, so contrast never depends on the shot." }
+  ];
+
+  var STRESS = [
+    { id: "three", n: "en · de · uk", tall: true, t: "Three target languages. A band is appended, the stack grows downward, and the surface width does not move — the property the Band direction was chosen for." },
+    { id: "solo",  n: "1 × 1", narrow: true, t: "One provider, one language. The header, one band, one gutter, one chip: it reads as a small labelled card, not as a table missing its rows." }
+  ];
+
+  /* ───────── mount ───────── */
+  var statesHost = document.getElementById("states");
+  STATES.forEach(function (st) { statesHost.appendChild(shot(st)); });
+
+  var stressHost = document.getElementById("stress-track");
+  STRESS.forEach(function (st) { stressHost.appendChild(shot(st)); });
+
+  document.querySelector('[data-tt="console"]').appendChild(buildH(SETS.resolved));
+  document.querySelector('[data-tt="hero"]').appendChild(buildH(SETS.resolved));
+  document.querySelector('[data-tt="paper"]').appendChild(buildH(SETS.resolved));
+
+  var LINEAGE = [
+    {
+      key: "A", name: "Ledger", build: buildA,
+      verdict: "left",
+      head: "Rejected",
+      t: "A true provider × language table with hairline rules. Densest per pixel, but it grows sideways with every language and its cells have no individual boundary — two candidates in one cell read as one wrapped phrase."
+    },
+    {
+      key: "B", name: "Pool", build: buildB,
+      verdict: "took",
+      head: "Taken",
+      t: "The chip itself. Every candidate gets its own fill and its own edge. Dropped: the language-major columns, and the provider dot — the band's gutter already names the source on every row."
+    },
+    {
+      key: "C", name: "Band", build: buildC,
+      verdict: "took",
+      head: "Taken",
+      t: "The whole structure — one band per language, the fixed mono gutter, downward growth. Dropped: the comma-separated horizontal value run, and the 14px lead candidate that broke the fixed scale."
+    }
+  ];
+
+  var lineageHost = document.getElementById("lineage");
+  LINEAGE.forEach(function (v) {
+    var fig = el("figure");
+    var h = el("div", "lin-head");
+    h.appendChild(el("span", "lin-key", "Direction " + v.key));
+    h.appendChild(el("h3", null, v.name));
+    fig.appendChild(h);
+
+    var sw = el("div", "swatch");
+    sw.appendChild(v.build(SETS.resolved));
+    fig.appendChild(sw);
+
+    var cap = el("figcaption");
+    cap.appendChild(el("span", v.verdict, v.head + " — "));
+    cap.appendChild(document.createTextNode(v.t));
+    fig.appendChild(cap);
+
+    lineageHost.appendChild(fig);
+  });
+
+  /* ───────── caption-scale control + live measurement ───────── */
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".seg button"));
+  var mCap = document.getElementById("m-cap");
+  var mOld = document.getElementById("m-old");
+  var mNew = document.getElementById("m-new");
+
+  function px(node) {
+    if (!node) return "—";
+    return Math.round(parseFloat(getComputedStyle(node).fontSize) * 10) / 10 + "px";
+  }
+
+  function apply(scale) {
+    document.querySelectorAll("[data-scaled]").forEach(function (s) {
+      s.style.setProperty("--cap-scale", scale);
+    });
+    document.querySelectorAll("[data-meter]").forEach(function (m) {
+      m.textContent = Math.round(scale * 100) + "%";
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", String(parseFloat(b.dataset.scale) === scale));
+    });
+    requestAnimationFrame(function () {
+      mCap.textContent = px(document.querySelector(".caption"));
+      mOld.textContent = px(document.querySelector("[data-measure-old] tbody td + td"));
+      mNew.textContent = px(document.querySelector('[data-tt="console"] .tt-h .tt-cand'));
+    });
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { apply(parseFloat(b.dataset.scale)); });
+  });
+  apply(1);
+})();
+</script>

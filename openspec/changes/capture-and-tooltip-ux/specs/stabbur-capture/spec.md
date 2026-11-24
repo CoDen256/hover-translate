@@ -1,0 +1,400 @@
+<!-- Three scenarios are WITHDRAWN by the MODIFIED requirements below, by
+omission. Recorded here so the removal cannot be read as an oversight:
+
+1. "Any obtained translations travel with the capture", from *Selected page
+   text is captured with its provenance* — reversed by operator decision
+   (design D4). It was additionally never implemented: `captureService` has
+   never sent a `translations` field, so this aligns the spec with the code
+   as well as with the decision. No stored data changes.
+2. "Carrying a translation into the note", from *A note can be authored in the
+   extension with no page involved* — same decision, applied to the
+   hand-authoring surface, which does send translations today. This one is a
+   real behaviour change.
+3. "Capturing requires a selection", from *Hand-authored and captured notes
+   are separate gestures* — reversed by *Capture can be invoked with nothing
+   selected*. The separation that requirement protects survives as a
+   distinction between the two surfaces, not as a precondition on the gesture.
+-->
+
+## MODIFIED Requirements
+
+### Requirement: A note can be authored in the extension with no page involved
+The system SHALL provide a surface for typing a word or phrase directly,
+optionally giving it a context sentence, optionally translating it for
+reference, and saving it to the content service as a draft note whose origin
+asserts it was hand-authored.
+
+#### Scenario: Creating a quick note
+- **WHEN** the operator opens the extension with nothing selected, types a
+  word, and saves
+- **THEN** a draft note is created in the content service with a
+  hand-authored origin and no page provenance
+
+#### Scenario: The required note fields are supplied
+- **WHEN** a quick note is created without the operator choosing a note type
+  or source language
+- **THEN** defaults are supplied so the note is valid, and the operator can
+  override either
+
+#### Scenario: Giving the note a context sentence
+- **WHEN** the operator fills the context field and saves
+- **THEN** the created note carries that text as its first example
+
+#### Scenario: Leaving the context empty
+- **WHEN** the operator saves with the context field empty
+- **THEN** the note is created with no examples, and the empty field is not
+  sent as an empty example
+
+### Requirement: Hand-authored and captured notes are separate gestures
+The system SHALL keep authoring a note and capturing from a page as distinct
+surfaces, and SHALL NOT offer page provenance as an option on the
+hand-authoring surface.
+
+#### Scenario: Authoring while a page is open
+- **WHEN** the operator uses the hand-authoring surface while viewing a page
+- **THEN** no page URL, title, or timecode is attached, and the note is
+  recorded as hand-authored
+
+#### Scenario: The two surfaces share one design
+- **WHEN** the operator compares the hand-authoring surface and the in-page
+  capture surface
+- **THEN** they present the same fields, the same keyboard behaviour and the
+  same visual design, differing only in that the capture surface carries a
+  source and the authoring surface does not
+
+### Requirement: Selected page text is captured with its provenance
+The system SHALL capture text selected anywhere on a page together with the
+page URL, the page title, and the surrounding context, and SHALL send it to
+the content service as a capture rather than as a hand-authored note.
+
+#### Scenario: Capturing a selection on an arbitrary page
+- **WHEN** the operator selects text on a page, invokes capture, and confirms
+  the capture surface
+- **THEN** a capture is sent carrying the selected text, the surrounding
+  context, the page URL, and the page title
+
+#### Scenario: The operator corrects the captured source
+- **WHEN** the operator edits the URL or title on the capture surface before
+  confirming
+- **THEN** the capture carries the edited values
+
+#### Scenario: The operator clears the source
+- **WHEN** the operator clears the source on the capture surface before
+  confirming
+- **THEN** the capture is still sent, carrying no page provenance
+
+### Requirement: The page's audio can be recorded and captured
+The system SHALL be able to record the audio playing in the current tab for
+an operator-controlled duration and store it with the content service as
+content-addressed bytes, referenced by a capture or an existing note.
+
+#### Scenario: Starting and stopping a recording
+- **WHEN** the operator starts a recording and later stops it
+- **THEN** the recording covers exactly the time between those two actions
+
+#### Scenario: Reviewing before sending
+- **WHEN** a recording has been stopped
+- **THEN** the operator can play it back locally before choosing to send it
+  anywhere
+
+#### Scenario: A recording becomes a capture
+- **WHEN** the operator sends a reviewed recording
+- **THEN** its bytes are stored with the content service and a capture
+  referencing them is created
+
+#### Scenario: A recording is assigned directly to a note
+- **WHEN** the operator assigns a reviewed recording to an existing note
+  instead of sending it as a capture
+- **THEN** its bytes are stored with the content service and that note is
+  updated to reference them, with no capture created
+
+#### Scenario: A recording can be discarded
+- **WHEN** the operator discards a reviewed recording instead of sending or
+  assigning it
+- **THEN** it is removed locally and nothing is sent to the content service
+
+#### Scenario: Only one tab is recorded at a time
+- **WHEN** a recording is already running and the operator starts another
+- **THEN** the second start is refused with an explanation naming the tab
+  already being recorded, and the running recording is neither interrupted
+  nor replaced
+
+## ADDED Requirements
+
+### Requirement: Captured text is reviewed before it is sent
+The system SHALL, on the capture gesture, present the captured text, its
+context and its source for review and editing, and SHALL NOT send anything to
+the content service until the operator confirms.
+
+#### Scenario: Invoking capture on a selection
+- **WHEN** the operator selects text and invokes capture
+- **THEN** a surface opens prefilled with the selected text, the surrounding
+  context and the page's source, and nothing has yet been sent
+
+#### Scenario: Dismissing without confirming
+- **WHEN** the operator dismisses the capture surface without confirming
+- **THEN** nothing is sent and nothing is queued
+
+#### Scenario: Correcting a selection boundary
+- **WHEN** the operator edits the prefilled text before confirming
+- **THEN** the capture carries the edited text, not the original selection
+
+### Requirement: The capture surface appears at the operator's cursor, in the page
+The system SHALL present the capture surface within the page at the position
+the operator invoked it, rather than in the extension's own popup window.
+
+#### Scenario: Invoking capture mid-page
+- **WHEN** the operator invokes capture
+- **THEN** the surface appears adjacent to the invocation point, positioned so
+  it does not obscure the selected text
+
+#### Scenario: Invoking capture near the viewport edge
+- **WHEN** the invocation point is close enough to the bottom or side of the
+  viewport that the surface would be clipped
+- **THEN** the surface is repositioned to remain fully visible
+
+#### Scenario: The host page's styling
+- **WHEN** the capture surface is shown on a page with aggressive styling
+- **THEN** its own appearance is unaffected by the page's styles, and it reads
+  as the extension's surface rather than as page content
+
+### Requirement: Capture can be invoked with nothing selected
+The system SHALL open the capture surface whether or not text is selected,
+prefilling the text and context from the selection when one exists and
+leaving them empty when none does, and SHALL prefill the source from the
+current page in both cases.
+
+#### Scenario: Invoking capture with nothing selected
+- **WHEN** the operator invokes capture having selected nothing
+- **THEN** the capture surface opens with empty text and context and the
+  current page prefilled as its source
+
+#### Scenario: Confirming a capture authored with no selection
+- **WHEN** the operator types text into a capture surface opened with no
+  selection and confirms
+- **THEN** a capture is created carrying that text and the page as its source
+
+### Requirement: Translations are obtained for reference and are never stored on the note
+The system SHALL request translations automatically when a note-authoring or
+capture surface opens with text, SHALL display them as soon as they arrive,
+and SHALL NOT include them in the note or capture it sends.
+
+#### Scenario: Opening the capture surface on a selection
+- **WHEN** the capture surface opens prefilled with selected text
+- **THEN** translations are requested without the operator asking, and are
+  displayed as they resolve
+
+#### Scenario: Confirming after translations have resolved
+- **WHEN** the operator confirms a capture whose translations have all
+  resolved
+- **THEN** the capture is sent carrying no translations
+
+#### Scenario: Saving a hand-authored note after translating
+- **WHEN** the operator saves a hand-authored note whose translations have
+  resolved
+- **THEN** the note is created carrying no translations
+
+#### Scenario: A surface opened with no text
+- **WHEN** a capture surface opens with no text to translate
+- **THEN** no translation request is issued and the translations area states
+  that it is waiting for text, rather than showing a pending indicator
+
+### Requirement: Sending and dismissing are reachable from the keyboard
+The system SHALL submit a note-authoring or capture surface on Ctrl+Enter and
+on Cmd+Enter from any of its fields, SHALL treat Enter alone as text entry,
+and SHALL dismiss the surface on Escape without sending.
+
+#### Scenario: Submitting from the text field
+- **WHEN** the operator presses Ctrl+Enter with the cursor in the text field
+- **THEN** the surface submits
+
+#### Scenario: Submitting from a multi-line field
+- **WHEN** the operator presses Ctrl+Enter with the cursor in the context
+  field
+- **THEN** the surface submits
+
+#### Scenario: Enter inserts a line break
+- **WHEN** the operator presses Enter alone in any field
+- **THEN** a line break is inserted and nothing is submitted
+
+#### Scenario: Submitting with no text
+- **WHEN** the operator presses Ctrl+Enter with the text field empty on a
+  surface that requires text
+- **THEN** nothing is sent and the surface indicates what is missing
+
+#### Scenario: Dismissing
+- **WHEN** the operator presses Escape
+- **THEN** the surface closes and nothing is sent
+
+### Requirement: A shortcut opens the note-authoring surface directly
+The system SHALL provide a keyboard shortcut that opens the extension's
+hand-authoring surface ready for entry, without the operator navigating to
+it.
+
+#### Scenario: Pressing the shortcut
+- **WHEN** the operator presses the note-authoring shortcut
+- **THEN** the extension's popup opens on the hand-authoring surface with the
+  text field focused
+
+### Requirement: The recording control is an in-page surface the operator summons
+The system SHALL provide an in-page recording control that is hidden by
+default, is shown and hidden by a keyboard shortcut and by a context-menu
+item, and from which a recording can be both started and stopped.
+
+#### Scenario: Summoning the control
+- **WHEN** the operator presses the recording-control shortcut on a page where
+  it is not shown
+- **THEN** the control appears in the page
+
+#### Scenario: Summoning it from the context menu
+- **WHEN** the operator chooses the recording-control item from the page's
+  context menu
+- **THEN** the control appears, exactly as the shortcut would have shown it
+
+#### Scenario: Starting from the control
+- **WHEN** the operator activates the control's start action
+- **THEN** recording of that tab's audio begins
+
+#### Scenario: Stopping from the control
+- **WHEN** the operator activates the control's stop action while recording
+- **THEN** the recording stops and is saved for review, and the control
+  remains on screen ready to start again
+
+#### Scenario: The shortcut no longer records
+- **WHEN** the operator presses the recording-control shortcut while a
+  recording is running
+- **THEN** the control's visibility changes and the recording is unaffected
+
+### Requirement: A running recording is visible while it runs
+The system SHALL, while a recording is running and the control is shown,
+display that it is recording and how long it has been recording, and SHALL
+keep that visible when the page enters fullscreen.
+
+#### Scenario: Recording on an ordinary page
+- **WHEN** a recording is running and the control is shown
+- **THEN** the control shows a recording state and an elapsed time that
+  advances
+
+#### Scenario: Entering fullscreen
+- **WHEN** the page enters fullscreen while a recording is running
+- **THEN** the control remains visible within the fullscreen view
+
+#### Scenario: Not obscuring the content being recorded
+- **WHEN** the control is shown over a playing video with subtitles
+- **THEN** it covers neither the subtitles nor the player's own controls
+
+#### Scenario: Collapsed while recording
+- **WHEN** the operator collapses the control while a recording is running
+- **THEN** it reduces to a compact form that still indicates that recording is
+  in progress
+
+### Requirement: The recording control reports the true recording state, not a per-tab one
+The system SHALL show, in whichever tab the control is summoned, the state of
+whatever recording is actually running, including one started in another tab.
+
+#### Scenario: Summoning the control in a second tab
+- **WHEN** one tab is being recorded and the operator summons the control in a
+  different tab
+- **THEN** the control reports that a recording is running and names the tab
+  being recorded, rather than appearing idle
+
+#### Scenario: Stopping another tab's recording
+- **WHEN** the operator activates stop on a control summoned in a tab other
+  than the one being recorded
+- **THEN** the running recording stops and is saved
+
+#### Scenario: Navigating within a tab
+- **WHEN** the operator navigates or the page replaces its content while the
+  control is shown
+- **THEN** the control is still shown afterwards
+
+### Requirement: Dismissing the recording control ends a recording rather than hiding it
+The system SHALL, when the operator dismisses the control while a recording is
+running, stop that recording, save it for review, and then hide the control —
+so that no recording continues with its control hidden.
+
+#### Scenario: Dismissing mid-recording
+- **WHEN** the operator dismisses the control while recording
+- **THEN** the recording stops, is saved for review, and the control is hidden
+
+#### Scenario: Dismissing while idle
+- **WHEN** the operator dismisses the control while no recording is running
+- **THEN** the control is hidden and nothing is saved
+
+#### Scenario: Dismissing from a tab that is not the one being recorded
+- **WHEN** the operator dismisses a control summoned in one tab while a
+  different tab is the one being recorded
+- **THEN** that recording stops and is saved for review, exactly as dismissing
+  it in the recorded tab would have done
+
+#### Scenario: Recording is never hidden
+- **WHEN** a recording is running
+- **THEN** no sequence of showing and hiding the control, in any tab, leaves
+  it running with nothing on screen indicating it
+
+### Requirement: Recording remains possible where the in-page control cannot exist
+The system SHALL keep a recording control in the extension's own popup, so
+that recording can be started and stopped on pages into which the in-page
+control cannot be injected.
+
+#### Scenario: A page with no content script
+- **WHEN** the operator is on a page where the extension cannot inject the
+  in-page control
+- **THEN** the extension's popup still offers start and stop
+
+#### Scenario: Started from the popup, shown in the page
+- **WHEN** a recording is started from the popup and the operator then summons
+  the in-page control on a page that permits it
+- **THEN** the control reports that recording
+
+### Requirement: Part of a recording can be selected and sent on its own
+The system SHALL allow the operator to select a time range within a reviewed
+recording, to play that range on its own, and to send only that range, and
+SHALL state before sending that the audio outside the range will not be kept.
+
+#### Scenario: Selecting a range
+- **WHEN** the operator adjusts the selection within a recording
+- **THEN** the selection's start, end and duration are shown
+
+#### Scenario: Previewing the selection
+- **WHEN** the operator plays the selection
+- **THEN** only the selected range is played, and the whole recording remains
+  playable separately
+
+#### Scenario: Sending a selection
+- **WHEN** the operator sends a recording with a range selected
+- **THEN** only that range's audio is stored with the content service, and the
+  stored selection range covers its full extent
+
+#### Scenario: The default selection
+- **WHEN** a recording is opened for review and no selection has been made
+- **THEN** the whole recording is selected
+
+#### Scenario: The consequence is stated before sending
+- **WHEN** a selection narrower than the whole recording is about to be sent
+- **THEN** the surface states that the rest will not be kept, at the point
+  where the send is initiated
+
+#### Scenario: The local recording survives until the send succeeds
+- **WHEN** a send of a selection fails
+- **THEN** the complete local recording is still present and can be sliced
+  again
+
+### Requirement: A recording can optionally be given its note's content before sending
+The system SHALL offer, when sending a recording, the same text, type and
+context fields the note surfaces offer, SHALL treat all of them as optional,
+and SHALL send successfully when they are left empty.
+
+#### Scenario: Sending with the fields filled
+- **WHEN** the operator fills the text before sending a recording
+- **THEN** the created note carries that text
+
+#### Scenario: Sending with the fields empty
+- **WHEN** the operator sends a recording without filling any field
+- **THEN** the send succeeds and the created note carries a placeholder text,
+  exactly as it did before these fields were offered
+
+#### Scenario: The optional fields are visibly optional
+- **WHEN** the send surface is shown
+- **THEN** it is evident that sending without filling the fields is a
+  supported outcome rather than an error to be corrected
