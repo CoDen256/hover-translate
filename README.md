@@ -26,12 +26,14 @@ Load it unpacked via `npm run stage:chrome` → `chrome://extensions` →
 
 - Instant Hover Translation: Hover your mouse over a word in the subtitles, and see its translation right away.
 - Phrase and Sentence Translation: Select multiple words while holding Shift to translate an entire phrase.
-- Multiple target languages and translation providers, rendered side-by-side as a matrix.
+- Multiple target languages and translation providers, rendered side-by-side as band-and-chip translations.
 - Works with YouTube, Netflix, and Cineby subtitles, auto-generated or not.
 - Auto-Pause Video: Videos are automatically paused when you hover over subtitles, so you can focus on the translation.
-- Save Words and Phrases: Like a word or expression? Save it to your dictionary list, or capture it straight into stabbur with provenance (page, timecode).
+- Save Words and Phrases: Like a word or expression? Save it to your dictionary list, or capture it straight into stabbur with provenance (page, timecode). `Alt+Shift+C` (or the context menu) opens an in-page review surface — nothing is sent until you confirm.
+- Record tab audio: `Alt+Shift+R` (or the context menu) shows a recording pill in the page; it starts, stops, and survives fullscreen on its own. Trim before sending to stabbur with the slice selector in the Audio tab.
+- Quick Note: `Alt+N` opens the popup straight on a hand-authored note.
 - Export Dictionary: Export your saved translations from the dictionary in JSON and CSV format.
-- Customizable Appearance: The translation tooltip adjusts to match your subtitle settings, or you can customize it to your preference.
+- The translation tooltip is a fixed size on its own absolute scale — it no longer tracks your subtitle settings. Customize offers one size control.
 
 # Upstream
 
