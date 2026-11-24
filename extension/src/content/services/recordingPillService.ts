@@ -33,11 +33,16 @@ export class RecordingPillService {
   private collapsed = false;
   private hasRecorded = sessionStorage.getItem(HAS_RECORDED_KEY) === "1";
   private fullscreenHandler = () => this.reparent();
+  private pagehideHandler = () => this.dispose();
   private pendingAction = false;
 
   constructor() {
     chrome.runtime.onMessage.addListener(this.handleMessage);
     document.addEventListener("fullscreenchange", this.fullscreenHandler);
+    // Real (cross-origin) navigation destroys this content-script instance
+    // without running content.ts's disposeActiveGraph() first — pagehide is
+    // the one reliable hook to still report the pill gone (see dispose()).
+    window.addEventListener("pagehide", this.pagehideHandler);
 
     if (sessionStorage.getItem(VISIBLE_KEY) === "1") {
       this.show();
@@ -47,6 +52,16 @@ export class RecordingPillService {
   public dispose(): void {
     chrome.runtime.onMessage.removeListener(this.handleMessage);
     document.removeEventListener("fullscreenchange", this.fullscreenHandler);
+    window.removeEventListener("pagehide", this.pagehideHandler);
+    // A tab whose pill was visible must not leave a stale "visible" entry
+    // in the background's registry when its content-script instance goes
+    // away (a settings-driven reinit here, or real navigation via
+    // pagehideHandler below) — a stale entry would make another tab's
+    // isAnyOtherTabPillVisible() wrongly return true and skip the A15
+    // stop+save safety net.
+    if (this.host) {
+      sendMessage({ action: "reportPillVisibility", visible: false }).catch(() => undefined);
+    }
     this.stopPolling();
     this.host?.remove();
     this.host = null;
@@ -145,7 +160,11 @@ export class RecordingPillService {
     // stop and save instead of just hiding in that one case.
     const status = await sendMessage<Status>({ action: "getTabRecordingStatus" }).catch(() => null);
     if (status?.recording && status.isCallerTab) {
-      const { anyOther } = await sendMessage<{ anyOther: boolean }>({ action: "isAnyOtherTabPillVisible" }).catch(() => ({ anyOther: true }));
+      // An unreachable background (e.g. service-worker restart in flight)
+      // must fail conservatively toward "no other tab visible" — toward
+      // stopping and saving — never toward silently skipping the safety
+      // net (A15).
+      const { anyOther } = await sendMessage<{ anyOther: boolean }>({ action: "isAnyOtherTabPillVisible" }).catch(() => ({ anyOther: false }));
       if (!anyOther) {
         await sendMessage({ action: "requestPillStop" }).catch(() => undefined);
         this.hasRecorded = true;

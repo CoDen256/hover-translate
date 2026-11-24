@@ -48,7 +48,7 @@
       },
       "description": "Show/hide the recording control for this tab"
     },
-    "_execute_action": {
+    "open-quick-note": {
       "suggested_key": {
         "default": "Alt+N"
       },

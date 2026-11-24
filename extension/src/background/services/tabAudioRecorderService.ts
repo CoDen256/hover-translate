@@ -118,7 +118,19 @@ export class TabAudioRecorderService {
   private async startRecording(
     tabOverride?: chrome.tabs.Tab,
   ): Promise<{ success: boolean; recording: boolean; error?: string; blockedByTabTitle?: string }> {
+    const tab = tabOverride ?? await this.getActiveTab();
+    if (!tab?.id) {
+      return { success: false, recording: false, error: "no active tab" };
+    }
+
     // A12: refuse rather than interrupt — only one tab can be captured.
+    // Claimed here, synchronously (no `await` between this check and the
+    // assignment below), to close the race between two near-simultaneous
+    // requestPillStart calls — the slow part (ensureOffscreenDocument,
+    // getMediaStreamIdAsync, the offscreen round-trip) all happens AFTER
+    // the claim, so a second caller arriving during that window sees
+    // recordingTabId already set and is refused rather than silently
+    // discarding the first recording in offscreen's stopAndDiscard().
     if (this.recordingTabId !== null) {
       let blockedByTabTitle = "another tab";
       try {
@@ -126,11 +138,8 @@ export class TabAudioRecorderService {
       } catch { /* recorded tab gone — getStatus() will notice and clear it next poll */ }
       return { success: false, recording: true, error: "a recording is already running", blockedByTabTitle };
     }
-
-    const tab = tabOverride ?? await this.getActiveTab();
-    if (!tab?.id) {
-      return { success: false, recording: false, error: "no active tab" };
-    }
+    this.recordingTabId = tab.id;
+    this.recordingStartedAt = Date.now();
 
     try {
       await this.ensureOffscreenDocument();
@@ -138,15 +147,17 @@ export class TabAudioRecorderService {
       const result = await chrome.runtime.sendMessage({ target: "offscreen", action: "startTabRecording", streamId }) as { success: boolean; error?: string };
 
       if (!result?.success) {
+        this.recordingTabId = null;
+        this.recordingStartedAt = null;
         this.notificationService.show("Recording failed to start", result?.error ?? "unknown error", true);
         return { success: false, recording: false, error: result?.error ?? "unknown error" };
       }
 
-      this.recordingTabId = tab.id;
-      this.recordingStartedAt = Date.now();
       this.notificationService.show("Recording started", tab.title ?? "");
       return { success: true, recording: true };
     } catch (error) {
+      this.recordingTabId = null;
+      this.recordingStartedAt = null;
       const message = error instanceof Error ? error.message : "failed to start recording";
       this.notificationService.show("Recording failed to start", message, true);
       return { success: false, recording: false, error: message };
