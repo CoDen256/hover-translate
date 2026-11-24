@@ -5,6 +5,7 @@ import { CaptureCommandService } from "./services/captureCommandService.ts";
 import { CaptureContextMenuService } from "./services/captureContextMenuService.ts";
 import { CaptureOutboxBackgroundService } from "./services/captureOutboxBackgroundService.ts";
 import { TabAudioRecorderService } from "./services/tabAudioRecorderService.ts";
+import { QuickNoteCommandService } from "./services/quickNoteCommandService.ts";
 
 const main = () => {
   try {
@@ -15,6 +16,7 @@ const main = () => {
     new CaptureContextMenuService();
     new CaptureOutboxBackgroundService();
     new TabAudioRecorderService();
+    new QuickNoteCommandService();
   } catch (error) {
     console.error(error);
   }

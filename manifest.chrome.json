@@ -7,13 +7,29 @@
   "description": "__MSG_description__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvqK2CGDB0eRIXs5zwZUYOp5szkdbPgxpMdBGyWhlcOh0TDAeACmKFGSloPxJXDOBc8mGNB7e8CCLltbKphaYhqn7wqr9m5r2Q0FHxsWT/cLyOQ5UlroGVYD+GGVFTKLephZeqonXxjdGYeKW6XQ+5AFuIQsC7lYoQyMKuxf32Z3vpDeQ8SxyCq2yNgAc11KQkNKx6FLDZT5baK61IhKxL2hFbyqpuDDOSYnJyP5/TsBCZSHQBej2LaTrlL+GJlE9yHTSwUVAdJeKrBGhaRGsAi1k9fBKZ5y8ZxkQP3TJhRmhxvYuM/rhHW328pXfcEUAUSnAn0Lqk+sQfI+BTN/vrwIDAQAB",
   "minimum_chrome_version": "88",
-  "permissions": ["storage", "tabs", "scripting", "activeTab", "offscreen", "tabCapture", "contextMenus"],
-  "host_permissions": ["<all_urls>"],
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "activeTab",
+    "offscreen",
+    "tabCapture",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["extension/dist/content.bundle.js"],
-      "css": ["extension/dist/styles.css"]
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "extension/dist/content.bundle.js"
+      ],
+      "css": [
+        "extension/dist/styles.css"
+      ]
     }
   ],
   "background": {
@@ -31,12 +47,22 @@
         "default": "Alt+Shift+R"
       },
       "description": "Start/stop recording this tab's audio"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+N"
+      },
+      "description": "Open the popup on Quick Note"
     }
   },
   "web_accessible_resources": [
     {
-      "resources": ["*.*"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "*.*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "action": {

@@ -1,0 +1,204 @@
+/* The note surface's shared visual language (capture-and-tooltip-ux, design
+   D3/N11): the Quick Note page and the inline capture popup present the same
+   fields in the same visual language — a light "paper" card with its own
+   token set, independent of the host page/extension-popup theme. */
+
+.ns {
+  --ns-bg: #ffffff;
+  --ns-bg-sub: #f4f7f7;
+  --ns-ink: #10191b;
+  --ns-ink-2: #46585b;
+  --ns-muted: #6c7f82;
+  --ns-line: #dae3e3;
+  --ns-line-2: #eaf0f0;
+  --ns-brand: #136a7c;
+  --ns-brand-2: #0d4f5d;
+  --ns-wash: #e3f0f3;
+  --ns-field: #ffffff;
+  --ns-crit: #a9332b;
+
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  color: var(--ns-ink);
+}
+@media (prefers-color-scheme: dark) {
+  .ns {
+    --ns-bg: #151e21;
+    --ns-bg-sub: #1b2629;
+    --ns-ink: #e8f0f1;
+    --ns-ink-2: #c0d0d2;
+    --ns-muted: #8ca0a3;
+    --ns-line: #2b3c40;
+    --ns-line-2: #212f32;
+    --ns-brand: #58c3d9;
+    --ns-brand-2: #8fdcea;
+    --ns-wash: #102a30;
+    --ns-field: #0f1719;
+    --ns-crit: #f08a80;
+  }
+}
+
+.ns-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  background: var(--ns-wash);
+  border: 1px solid var(--ns-line);
+  border-radius: 7px 7px 0 0;
+}
+.ns-bar__name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ns-brand-2);
+}
+.ns-bar__rule { flex: 1; height: 1px; background: color-mix(in srgb, var(--ns-brand) 28%, transparent); }
+.ns-bar__lang {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ns-muted);
+  border: 1px solid var(--ns-line);
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: var(--ns-bg);
+}
+
+.ns-body {
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--ns-bg);
+  border: 1px solid var(--ns-line);
+  border-top: none;
+  border-radius: 0 0 7px 7px;
+}
+
+.ns-label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ns-muted);
+  display: block;
+  margin-bottom: 5px;
+}
+
+.ns-input,
+.ns-textarea {
+  display: block;
+  width: 100%;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ns-ink);
+  background: var(--ns-field);
+  border: 1px solid var(--ns-line);
+  border-radius: 4px;
+  padding: 7px 9px;
+  resize: none;
+  font-family: inherit;
+}
+.ns-textarea { min-height: 46px; }
+.ns-textarea--text { min-height: 34px; font-weight: 500; }
+.ns-textarea--context { color: var(--ns-ink-2); font-size: 12.5px; min-height: 40px; }
+.ns-input:focus,
+.ns-textarea:focus {
+  outline: none;
+  border-color: var(--ns-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ns-brand) 18%, transparent);
+}
+.ns-field--error .ns-input,
+.ns-field--error .ns-textarea {
+  border-color: var(--ns-crit);
+}
+.ns-errmsg { margin-top: 5px; font-size: 11.5px; color: var(--ns-crit); }
+
+.ns-readonly {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ns-ink-2);
+  background: var(--ns-bg-sub);
+  border: 1px dashed var(--ns-line);
+  border-radius: 4px;
+  padding: 7px 9px;
+}
+
+.ns-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ns-chip {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ns-ink-2);
+  border: 1px solid var(--ns-line);
+  background: var(--ns-bg-sub);
+  padding: 5px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+}
+.ns-chip:hover { border-color: var(--ns-brand); color: var(--ns-ink); }
+.ns-chip[aria-pressed="true"] {
+  background: var(--ns-brand);
+  border-color: var(--ns-brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.ns-actions { display: flex; gap: 8px; align-items: center; }
+.ns-btn {
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-bg-sub);
+  color: var(--ns-ink);
+}
+.ns-btn:disabled { cursor: default; opacity: 0.55; }
+.ns-btn--primary {
+  background: var(--ns-brand);
+  border-color: var(--ns-brand);
+  color: #fff;
+}
+.ns-btn--primary:disabled { background: var(--ns-muted); border-color: var(--ns-muted); }
+
+.ns-hint { font-size: 11.5px; color: var(--ns-muted); font-style: italic; }
+
+.ns-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+  color: var(--ns-muted);
+  padding-top: 4px;
+  border-top: 1px solid var(--ns-line-2);
+}
+.ns-keys kbd {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 10px;
+  border: 1px solid var(--ns-line);
+  border-radius: 3px;
+  padding: 1px 4px;
+  background: var(--ns-bg-sub);
+}
+
+/* the translations block panel, pulled onto this light surface verbatim —
+   see common/ui/translationsBlock/translationsBlock.css (D3). */
+.ns-ref { border-top: 1px solid var(--ns-line-2); margin: 2px -11px 0; padding: 9px 11px 10px; background: var(--ns-bg-sub); }
+.ns-ref__head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+.ns-ref__title {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ns-muted);
+}
+.ns-ref .tt { --tt-max: 100%; }

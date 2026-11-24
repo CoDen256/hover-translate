@@ -53,7 +53,10 @@ export interface CreateNoteParams {
   source_lang: string;
   text: string;
   translations?: NoteTranslation[];
-  context_text?: string;
+  // One hand-authored sentence of context, sent as the note's first (and
+  // only) example — /api/notes has no context_text field of its own
+  // (design D-capture-and-tooltip-ux task 3.2).
+  examples?: string[];
 }
 
 export interface CreateCaptureParams {
