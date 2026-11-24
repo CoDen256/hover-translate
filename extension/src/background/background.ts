@@ -6,9 +6,21 @@ import { CaptureContextMenuService } from "./services/captureContextMenuService.
 import { CaptureOutboxBackgroundService } from "./services/captureOutboxBackgroundService.ts";
 import { TabAudioRecorderService } from "./services/tabAudioRecorderService.ts";
 import { QuickNoteCommandService } from "./services/quickNoteCommandService.ts";
+import { RecordingPillCommandService } from "./services/recordingPillCommandService.ts";
+import { PillVisibilityRegistryService } from "./services/pillVisibilityRegistryService.ts";
 
-const main = () => {
+function removeAllContextMenus(): Promise<void> {
+  return new Promise((resolve) => chrome.contextMenus.removeAll(() => resolve()));
+}
+
+const main = async () => {
   try {
+    // The service worker can restart and re-run this multiple times per
+    // session — resetting the whole menu tree once, up front, before any
+    // service creates its own item avoids both a duplicate-id error and a
+    // race between services that each called removeAll() themselves.
+    await removeAllContextMenus();
+
     const debugDataService = new DebugDataService();
     new MessageService(debugDataService);
     new SettingsService();
@@ -17,6 +29,8 @@ const main = () => {
     new CaptureOutboxBackgroundService();
     new TabAudioRecorderService();
     new QuickNoteCommandService();
+    new RecordingPillCommandService();
+    new PillVisibilityRegistryService();
   } catch (error) {
     console.error(error);
   }

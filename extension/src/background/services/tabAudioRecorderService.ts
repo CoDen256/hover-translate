@@ -22,16 +22,20 @@ function getMediaStreamIdAsync(options: chrome.tabCapture.GetMediaStreamOptions)
 }
 
 // Owns the offscreen-document lifecycle and the record start/stop action
-// (task 13, redesigned). A service worker cannot reliably hold a
-// MediaRecorder across its own suspend/wake cycle, so the actual
-// recording — and its persistence into IndexedDB once finished — lives
-// entirely in the offscreen document (offscreen.ts). This class only
+// (task 13, redesigned; D6 of capture-and-tooltip-ux repurposes the
+// shortcut and adds the pill as a second caller). A service worker cannot
+// reliably hold a MediaRecorder across its own suspend/wake cycle, so the
+// actual recording — and its persistence into IndexedDB once finished —
+// lives entirely in the offscreen document (offscreen.ts). This class only
 // drives tabCapture plumbing and relays start/stop; it never touches the
 // recorded bytes themselves, which never cross chrome.runtime.sendMessage.
 //
-// Reachable two ways, both ending up here: the Alt+Shift+R keyboard
-// command and the popup's Start/Stop button — the popup is the primary
-// surface, the shortcut is a convenience calling the same code.
+// Three callers, one source of truth here: the popup's Start/Stop button
+// (unchanged, `toggleTabRecording` — task 5.12/A16), the content-script
+// pill (`requestPillStart`/`requestPillStop`), and the `toggle-tab-
+// recording` command, which now only toggles the pill's visibility
+// (quickNoteCommandService's sibling — see captureCommandService for the
+// pattern) rather than calling into this class at all.
 export class TabAudioRecorderService {
   private recordingTabId: number | null = null;
   private recordingStartedAt: number | null = null;
@@ -39,19 +43,12 @@ export class TabAudioRecorderService {
   constructor(
     private readonly notificationService: NotificationService = new NotificationService(),
   ) {
-    chrome.commands.onCommand.addListener(this.handleCommand);
     chrome.runtime.onMessage.addListener(this.handleMessage);
   }
 
-  private handleCommand = (command: string): void => {
-    if (command === "toggle-tab-recording") {
-      this.toggleRecording().catch((error) => console.error("[HoverTranslate] toggle recording failed:", error));
-    }
-  };
-
   private handleMessage = (
     message: { action?: string },
-    _sender: chrome.runtime.MessageSender,
+    sender: chrome.runtime.MessageSender,
     sendResponse: (response?: unknown) => void,
   ): boolean | undefined => {
     if (message?.action === "toggleTabRecording") {
@@ -59,7 +56,15 @@ export class TabAudioRecorderService {
       return true;
     }
     if (message?.action === "getTabRecordingStatus") {
-      this.getStatus().then(sendResponse);
+      this.getStatus(sender.tab?.id).then(sendResponse);
+      return true;
+    }
+    if (message?.action === "requestPillStart") {
+      this.startRecording(sender.tab).then(sendResponse);
+      return true;
+    }
+    if (message?.action === "requestPillStop") {
+      this.stopRecording().then(sendResponse);
       return true;
     }
     return undefined;
@@ -81,11 +86,18 @@ export class TabAudioRecorderService {
     return tab;
   }
 
-  public async getStatus(): Promise<{ recording: boolean; tabTitle?: string; elapsedMs?: number }> {
+  public async getStatus(
+    callerTabId?: number,
+  ): Promise<{ recording: boolean; tabTitle?: string; elapsedMs?: number; isCallerTab?: boolean }> {
     if (this.recordingTabId === null) return { recording: false };
     try {
       const tab = await chrome.tabs.get(this.recordingTabId);
-      return { recording: true, tabTitle: tab.title, elapsedMs: this.recordingStartedAt ? Date.now() - this.recordingStartedAt : 0 };
+      return {
+        recording: true,
+        tabTitle: tab.title,
+        elapsedMs: this.recordingStartedAt ? Date.now() - this.recordingStartedAt : 0,
+        isCallerTab: callerTabId !== undefined && callerTabId === this.recordingTabId,
+      };
     } catch {
       // The recorded tab was closed — the offscreen recorder doesn't know
       // that on its own, so reflect it here instead of claiming to still
@@ -103,8 +115,19 @@ export class TabAudioRecorderService {
     return this.startRecording();
   }
 
-  private async startRecording(): Promise<{ success: boolean; recording: boolean; error?: string }> {
-    const tab = await this.getActiveTab();
+  private async startRecording(
+    tabOverride?: chrome.tabs.Tab,
+  ): Promise<{ success: boolean; recording: boolean; error?: string; blockedByTabTitle?: string }> {
+    // A12: refuse rather than interrupt — only one tab can be captured.
+    if (this.recordingTabId !== null) {
+      let blockedByTabTitle = "another tab";
+      try {
+        blockedByTabTitle = (await chrome.tabs.get(this.recordingTabId)).title ?? blockedByTabTitle;
+      } catch { /* recorded tab gone — getStatus() will notice and clear it next poll */ }
+      return { success: false, recording: true, error: "a recording is already running", blockedByTabTitle };
+    }
+
+    const tab = tabOverride ?? await this.getActiveTab();
     if (!tab?.id) {
       return { success: false, recording: false, error: "no active tab" };
     }
@@ -131,6 +154,10 @@ export class TabAudioRecorderService {
   }
 
   private async stopRecording(): Promise<{ success: boolean; recording: boolean; error?: string }> {
+    if (this.recordingTabId === null) {
+      return { success: true, recording: false };
+    }
+
     const recordedTabId = this.recordingTabId;
     this.recordingTabId = null;
     this.recordingStartedAt = null;

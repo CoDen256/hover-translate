@@ -8,15 +8,13 @@ const MENU_ID = "hover-translate-capture-selection";
 
 export class CaptureContextMenuService {
   constructor() {
-    // The service worker can restart and re-run this constructor multiple
-    // times per session; removeAll() first avoids a duplicate-id error on
-    // every restart after the first.
-    chrome.contextMenus.removeAll(() => {
-      chrome.contextMenus.create({
-        id: MENU_ID,
-        title: "Capture selection to stabbur…",
-        contexts: ["selection", "page"],
-      });
+    // Context menus are reset once, centrally, in background.ts before any
+    // service constructs (a per-service removeAll() here would race
+    // recordingPillCommandService's own item on the shared menu tree).
+    chrome.contextMenus.create({
+      id: MENU_ID,
+      title: "Capture selection to stabbur…",
+      contexts: ["selection", "page"],
     });
     chrome.contextMenus.onClicked.addListener(this.handleClick);
   }

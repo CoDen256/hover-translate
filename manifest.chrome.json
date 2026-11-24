@@ -46,7 +46,7 @@
       "suggested_key": {
         "default": "Alt+Shift+R"
       },
-      "description": "Start/stop recording this tab's audio"
+      "description": "Show/hide the recording control for this tab"
     },
     "_execute_action": {
       "suggested_key": {
