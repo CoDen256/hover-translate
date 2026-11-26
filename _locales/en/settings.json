@@ -36,16 +36,6 @@
         "seconds": "{{n}} seconds"
       }
     },
-    "leftClickAction": {
-      "label": "Left click action",
-      "tooltip": "Action to perform when left-clicking on words in subtitles",
-      "options": {
-        "saveToDictionary": "Save to dictionary",
-        "copyOriginal": "Copy original text to clipboard",
-        "copyTranslation": "Copy translated text to clipboard",
-        "nothing": "Nothing"
-      }
-    },
     "alwaysMultipleSelection": {
       "label": "Always enable multiple selection",
       "tooltip": "Enable multiple word selection without holding Shift",

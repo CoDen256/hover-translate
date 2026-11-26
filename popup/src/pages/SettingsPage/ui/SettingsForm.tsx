@@ -14,7 +14,7 @@ import Alert from "@mui/material/Alert";
 import Divider from "@mui/material/Divider";
 import Typography from "@mui/material/Typography";
 
-import { LeftClickAction, SettingsFormValues } from "../model/types/schema.ts";
+import { SettingsFormValues } from "../model/types/schema.ts";
 import { SettingsFormSkeleton } from "./skeletons/SettingsFormSkeleton.tsx";
 import { SettingsSelect } from "@/shared/ui/SettingsSelect/SettingsSelect.tsx";
 import { initialFormValues } from "../model/consts/initialValues.ts";
@@ -56,13 +56,6 @@ export const SettingsForm: FC<SettingsFormProps> = ({
   useEffect(() => {
     reset(initialValues);
   }, [initialValues, reset]);
-
-  const leftClickActionOptions: MenuItemType<LeftClickAction>[]  = [
-    { value: "save-to-dictionary", label: t("fields.leftClickAction.options.saveToDictionary") },
-    { value: "copy-original", label: t("fields.leftClickAction.options.copyOriginal") },
-    { value: "copy-translation", label: t("fields.leftClickAction.options.copyTranslation") },
-    { value: "nothing", label: t("fields.leftClickAction.options.nothing") },
-  ];
 
   const watchProviders = watch("providers") ?? [];
   const watchTargetLanguages = watch("targetLanguages") ?? [];
@@ -250,23 +243,6 @@ export const SettingsForm: FC<SettingsFormProps> = ({
                 {t("fields.alwaysMultipleSelection.helperText")}
               </FormHelperText>
             </FormControl>
-          )}
-        />
-        <Controller
-          name="leftClickAction"
-          control={control}
-          render={({ field }) => (
-            <SettingsSelect
-              id="leftClickAction"
-              label={t("fields.leftClickAction.label")}
-              tooltip={t("fields.leftClickAction.tooltip")}
-              value={field.value}
-              onChange={(value) => {
-                setValue("leftClickAction", value as LeftClickAction, { shouldDirty: true });
-                handleSubmit(onSubmit)();
-              }}
-              options={leftClickActionOptions}
-            />
           )}
         />
         <Controller

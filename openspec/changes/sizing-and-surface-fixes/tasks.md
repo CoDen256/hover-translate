@@ -66,27 +66,27 @@ constraint everything else inherits.
 
 ## 5. The capture surface's close button
 
-- [ ] 5.1 Add the visible dismiss control per
+- [x] 5.1 Add the visible dismiss control per
       `capture-and-tooltip-ux/mockups/inline-popup.html:894` (styled
       `:245-251`), keeping Esc working.
 
 ## 6. Click to capture
 
-- [ ] 6.1 Delete the `leftClickAction` setting, its type, its default, its
+- [x] 6.1 Delete the `leftClickAction` setting, its type, its default, its
       migration, its Settings UI and its locale strings.
-- [ ] 6.2 Delete both copies of the action switch —
+- [x] 6.2 Delete both copies of the action switch —
       `tooltipService.ts:352-368` and the inlined duplicate in
       `subtitleCore.ts:48-66`.
-- [ ] 6.3 Wire a plain click on a hovered word to the capture surface. The
+- [x] 6.3 Wire a plain click on a hovered word to the capture surface. The
       surface API already takes `{text, context, source, anchorRect,
       cueTimecodeLabel}`; what is missing is a path from `TooltipService` to
       the `InlineCaptureSurfaceService` instance, which is private to
       `CaptureService` — add a message action or a graph-level reference.
-- [ ] 6.4 Synthesize the clicked word's source with the same video provenance
+- [x] 6.4 Synthesize the clicked word's source with the same video provenance
       a subtitle selection carries, including the cue timecode.
-- [ ] 6.5 Keep `Shift+click` saving to the local dictionary, preserving the
+- [x] 6.5 Keep `Shift+click` saving to the local dictionary, preserving the
       existing dedupe and storage shape.
-- [ ] 6.6 Verify both the direct and the delegated hover handlers reach the new
+- [x] 6.6 Verify both the direct and the delegated hover handlers reach the new
       click path, and that clicking an unresolved word neither opens an empty
       surface nor saves anything.
 

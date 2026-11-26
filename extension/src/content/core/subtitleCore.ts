@@ -45,23 +45,11 @@ export class SubtitleCore {
       }
     });
 
-    wordSpan.addEventListener("pointerup", () => {
+    wordSpan.addEventListener("pointerup", (e: PointerEvent) => {
       if (!isDrag) {
-        switch (state.settings.leftClickAction) {
-        case "save-to-dictionary":
-          this.tooltipService.saveTranslationToDictionary();
-          break;
-        case "copy-original":
-          this.tooltipService.saveOriginalTextToClipboard();
-          break;
-        case "copy-translation":
-          this.tooltipService.saveTranslationToClipboard();
-          break;
-        case "nothing":
-          break;
-        default:
-          break;
-        }
+        // D5: one click path, owned by TooltipService — the inlined copy of
+        // the old action switch that used to live here is gone.
+        this.tooltipService.handleWordClick(e.shiftKey);
       }
     });
 

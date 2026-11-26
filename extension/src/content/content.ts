@@ -78,7 +78,10 @@ const main = async () => {
       const googleFallback = TranslatorFactory.create("google");
 
       const translationCore = new TranslationCore(providers, googleFallback);
-      const tooltipService = new TooltipService(translationCore, adapter);
+      // D5: the tooltip's click path opens CaptureService's surface. A
+      // graph-level reference, not a message — captureService is already
+      // constructed above in this same graph.
+      const tooltipService = new TooltipService(translationCore, adapter, captureService);
       const subtitleCore = new SubtitleCore(tooltipService, adapter);
       const mutationObserverService = new MutationObserverService(subtitleCore, videoController, tooltipService, adapter);
 

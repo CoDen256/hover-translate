@@ -23,6 +23,19 @@ interface AbortableElement extends HTMLElement {
   abortController?: AbortController;
 }
 
+/**
+ * The slice of `CaptureService` the tooltip needs. Declared structurally so
+ * `TooltipService` does not import the capture graph and the two modules
+ * stay free of a cycle.
+ */
+export interface ICaptureSurfaceOpener {
+  openCaptureForText(request: {
+    text: string;
+    anchorElement: HTMLElement | null;
+    anchorRect: { left: number; right: number; top: number; bottom: number } | null;
+  }): void;
+}
+
 interface FallbackCollapseState {
   collapsed: boolean;
   fallback: TranslationsBlockFallbackHandle | null;
@@ -36,6 +49,12 @@ export class TooltipService {
   constructor(
     private readonly translationCore: TranslationCore,
     private readonly siteAdapter: ISiteAdapter,
+    // D5: the click-to-capture path. A graph-level reference rather than a
+    // message round-trip — both services already live in the same content
+    // graph (content.ts), and the surface must open on the click's own task
+    // so the prefill and the anchor rect are read while the word is still
+    // under the cursor.
+    private readonly captureService: ICaptureSurfaceOpener | null = null,
     private readonly storageService: StorageService = new StorageService(),
   )
   {
@@ -351,22 +370,54 @@ export class TooltipService {
     this.selectedWordsNodes.clear();
   };
 
-  public handleWordClick(): void {
-    switch (state.settings.leftClickAction) {
-    case "save-to-dictionary":
-      this.saveTranslationToDictionary();
-      break;
-    case "copy-original":
-      this.saveOriginalTextToClipboard();
-      break;
-    case "copy-translation":
-      this.saveTranslationToClipboard();
-      break;
-    case "nothing":
-      break;
-    default:
-      break;
+  /**
+   * D5: a plain click opens the capture surface prefilled with the hovered
+   * word(s); `Shift+click` saves to the local dictionary, which is what a
+   * plain click used to do. No setting chooses between them.
+   */
+  public handleWordClick(shiftKey = false): void {
+    if (shiftKey) {
+      // Pre-existing behaviour, deliberately preserved: this returns
+      // silently when no translation has resolved yet (K7).
+      void this.saveTranslationToDictionary();
+      return;
     }
+    this.openCaptureForHoveredWords();
+  }
+
+  /** The hovered/selected words, in document order, as one string. */
+  private hoveredText(): string {
+    const sortedWordNodes = Array.from(this.selectedWordsNodes).sort((a, b) => {
+      const aIndex = parseInt(a.getAttribute(DATA_ATTRIBUTES.INDEX) ?? "0", 10);
+      const bIndex = parseInt(b.getAttribute(DATA_ATTRIBUTES.INDEX) ?? "0", 10);
+      return aIndex - bIndex;
+    });
+    return sortedWordNodes
+      .map((wordNode) => wordNode.textContent?.trim() || "")
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+  }
+
+  private openCaptureForHoveredWords(): void {
+    if (!this.captureService) return;
+
+    const text = this.hoveredText();
+    // K7: with nothing hovered there is no word to prefill, so the surface
+    // is not opened at all rather than opened empty. The capture path does
+    // NOT wait on a resolved translation — the surface sends none.
+    if (!text) return;
+
+    const anchorNode = this.firstSelectedWordNode;
+    const rect = anchorNode?.getBoundingClientRect();
+    const anchorRect = rect
+      ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
+      : null;
+
+    // K3: the provenance comes from CaptureService's own buildSource(), so a
+    // clicked word carries exactly what a selection of that word carries —
+    // video id, cue timecode, url and title — with no second implementation.
+    this.captureService.openCaptureForText({ text, anchorElement: anchorNode, anchorRect });
   }
 
   public onWordEnter(target: HTMLElement): void {
@@ -432,25 +483,5 @@ export class TooltipService {
 
     await this.storageService.set("savedTranslations", filteredTranslations, "local");
     this.showNotificationTooltip(chrome.i18n.getMessage("translationSaved"));
-  };
-
-  public saveOriginalTextToClipboard = async () => {
-    const currentData = this.translationCore.currentTranslationData;
-    if (!currentData) return;
-
-    const textToCopy = currentData.originalText;
-    if (!textToCopy) return;
-    await navigator.clipboard.writeText(textToCopy);
-    this.showNotificationTooltip(chrome.i18n.getMessage("originalTextCopied"));
-  };
-
-  public saveTranslationToClipboard = async () => {
-    const currentData = this.translationCore.currentTranslationData;
-    if (!currentData) return;
-
-    const textToCopy = currentData.translatedText;
-    if (!textToCopy) return;
-    await navigator.clipboard.writeText(textToCopy);
-    this.showNotificationTooltip(chrome.i18n.getMessage("translatedTextCopied"));
   };
 }

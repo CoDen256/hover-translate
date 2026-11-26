@@ -39,12 +39,15 @@ export class CaptureService {
     }
   };
 
-  private getContextText(range: Range): string {
-    const container = range.commonAncestorContainer;
-    const element = container instanceof Element ? container : container.parentElement;
+  private contextFromElement(element: Element | null): string {
     const blockAncestor = element?.closest("p, div, section, article, li, blockquote") ?? element;
     const text = (blockAncestor?.textContent ?? "").trim();
     return text.length > CONTEXT_MAX_CHARS ? `${text.slice(0, CONTEXT_MAX_CHARS)}…` : text;
+  }
+
+  private getContextText(range: Range): string {
+    const container = range.commonAncestorContainer;
+    return this.contextFromElement(container instanceof Element ? container : container.parentElement);
   }
 
   private buildSource(): CaptureSource {
@@ -84,6 +87,30 @@ export class CaptureService {
       anchorRect = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
     }
 
+    this.openSurface(selectedText, contextText, anchorRect);
+  }
+
+  /**
+   * D5: the click-to-capture entry point. A clicked word reaches the SAME
+   * surface, prefilled the same way and with the same provenance, as
+   * selecting that word and invoking capture — `buildSource()` and the cue
+   * label below are shared, never reimplemented (K3).
+   */
+  public openCaptureForText(request: {
+    text: string;
+    anchorElement: HTMLElement | null;
+    anchorRect: CapturePrefill["anchorRect"];
+  }): void {
+    const text = request.text.trim();
+    if (!text) return;
+    this.openSurface(text, this.contextFromElement(request.anchorElement), request.anchorRect);
+  }
+
+  private openSurface(
+    selectedText: string,
+    contextText: string,
+    anchorRect: CapturePrefill["anchorRect"],
+  ): void {
     const source = this.buildSource();
     const cueTimecodeLabel = source.cueStartMs != null ? formatCueTimecode(source.cueStartMs) : null;
 

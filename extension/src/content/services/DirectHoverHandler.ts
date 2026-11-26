@@ -27,9 +27,9 @@ export class DirectHoverHandler implements IHoverHandler {
       }
     });
 
-    span.addEventListener("pointerup", () => {
+    span.addEventListener("pointerup", (e: PointerEvent) => {
       if (!isDrag) {
-        this.services.tooltipService.handleWordClick();
+        this.services.tooltipService.handleWordClick(e.shiftKey);
       }
     });
   }

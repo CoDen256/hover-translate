@@ -8,7 +8,6 @@ export const defaultSettings: Settings = {
   maxCandidatesPerCell: 0,
   autoPause: true,
   replaySeconds: 3,
-  leftClickAction: "save-to-dictionary",
   alwaysMultipleSelection: false,
   showNotifications: true,
 };

@@ -1,4 +1,4 @@
-import { LeftClickAction, Settings } from "../../common/types/settings.ts";
+import { Settings } from "../../common/types/settings.ts";
 
 type SettingsMigration = (oldSettings: Settings) => Settings;
 
@@ -14,17 +14,12 @@ export class SettingsMigrationsService {
       showNotifications: true,
     }),
     4: (oldSettings) => {
-      let leftClickAction: LeftClickAction = "copy-original";
-      // NOTE: useDictionary - outdated, replaced by leftClickAction
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-expect-error
-      if (oldSettings.useDictionary) {
-        leftClickAction = "save-to-dictionary";
-      }
-
+      // NOTE: useDictionary is dropped here. It once became `leftClickAction`,
+      // which no longer exists either (sizing-and-surface-fixes D5): a plain
+      // click captures and Shift+click saves to the dictionary, with no
+      // setting in between, so there is nothing left to migrate it onto.
       return {
         ...oldSettings,
-        leftClickAction,
         useDictionary: undefined,
       };
     },

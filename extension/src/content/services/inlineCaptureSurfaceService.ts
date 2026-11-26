@@ -80,6 +80,17 @@ export class InlineCaptureSurfaceService {
     const bar = document.createElement("div");
     bar.className = "ns-bar";
     bar.innerHTML = `<span class="ns-bar__name">hover-translate · capture</span><span class="ns-bar__rule"></span>`;
+    // D6: the visible dismiss control the approved mockup specified
+    // (inline-popup.html:894). Dismissing sends nothing and queues nothing —
+    // it is exactly what Escape does.
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "ns-bar__x";
+    closeBtn.textContent = "esc";
+    closeBtn.title = "Dismiss (Esc)";
+    closeBtn.setAttribute("aria-label", "Dismiss capture");
+    closeBtn.addEventListener("click", () => this.dismiss());
+    bar.appendChild(closeBtn);
     popover.appendChild(bar);
 
     const body = document.createElement("div");

@@ -1,5 +1,3 @@
-export type LeftClickAction = "nothing" | "copy-original" | "copy-translation" | "save-to-dictionary";
-
 export interface Settings {
   // smia's /translations requires `from` and has no `auto` — a concrete
   // code, never "auto" (D-smia-translation).
@@ -14,7 +12,6 @@ export interface Settings {
   maxCandidatesPerCell: number;
   autoPause: boolean;
   replaySeconds: number;
-  leftClickAction: LeftClickAction;
   alwaysMultipleSelection: boolean;
   showNotifications: boolean;
 }

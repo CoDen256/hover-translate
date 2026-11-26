@@ -65,7 +65,7 @@ export class DelegatedHoverHandler implements IHoverHandler {
 
   private handleClick = (event: MouseEvent): void => {
     if (this.wordSpanAt(event.clientX, event.clientY)) {
-      this.services.tooltipService.handleWordClick();
+      this.services.tooltipService.handleWordClick(event.shiftKey);
     }
   };
 

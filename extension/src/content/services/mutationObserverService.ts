@@ -234,7 +234,7 @@ export class MutationObserverService {
       (el) => el instanceof HTMLElement && el.classList.contains(TOOLTIP_WORD_CLASS)
     );
     if (wordSpan) {
-      this.tooltipService.handleWordClick();
+      this.tooltipService.handleWordClick(event.shiftKey);
     }
   };
 
