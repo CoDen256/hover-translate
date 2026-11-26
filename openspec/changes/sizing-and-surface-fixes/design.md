@@ -5,11 +5,31 @@ under D161. Six items, none dropped. Every item is about a surface that
 `capture-and-tooltip-ux` built or touched; that change is archived, so this one
 is free to modify its output.
 
-One mockup was produced, for the only genuinely new UI — the Customize page's
-four sliders with live previews. The other five items are either "build what
-the already-approved mockup shows" (close button, Audio page) or a deletion
-(header row, `leftClickAction`), so they are specified against the existing
-`mockups/` of `capture-and-tooltip-ux` rather than re-mocked.
+One mockup was produced and clicked through, for the only genuinely new UI —
+`mockups/sizing-controls.html`, the Customize page's four sliders with live
+previews. The other five items are either "build what the already-approved
+mockup shows" (close button, Audio page) or a deletion (header row,
+`leftClickAction`), so they are specified against the existing `mockups/` of
+`capture-and-tooltip-ux` rather than re-mocked.
+
+Three things the mockup settled that the spec deltas assume:
+
+- **The previews are uniformly scaled down** with `transform: scale()` inside
+  a well, with the factor printed beneath them (`900px · 40%`), rather than
+  shown in a scroll well. A scroll well would hide exactly the right-hand
+  chips that the width slider exists to reveal; scaling preserves the ratio
+  between type size and width, which is the only thing the four sliders tune.
+- **T2 is answered**: the `smia unreachable` tag moves out of the deleted
+  header into a new status strip *below* the last band, present only in the
+  fallback state. The builder may still choose otherwise, but this is the
+  mocked and reviewed answer.
+- **The scale is `var(--tt-scale, 1)` / `var(--ns-scale, 1)` with px bases
+  inside `calc()`**, so every rendered size stays an absolute px — which is
+  what keeps `tooltip-surface`'s "no size is relative to an inherited one"
+  requirement satisfied while still making one value drive the whole surface.
+  The nested block in a note surface takes `--ns-scale`, and that single
+  inheritance is what makes the setting reach Quick Note and the capture
+  popup at all.
 
 ## Decisions
 

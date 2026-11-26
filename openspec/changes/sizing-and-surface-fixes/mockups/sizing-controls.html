@@ -1,0 +1,1538 @@
+<meta charset="utf-8">
+<title>Customize — four sizing sliders</title>
+
+<style>
+/* ───────────────────────── page chrome tokens ─────────────────────────
+   The document voice is deliberately separate from the product voice: the
+   spec speaks in a serif, every specimen below speaks in the exact font
+   stacks the extension ships (system-ui / ui-monospace), so a specimen
+   renders here the way it renders in the popup. No webfonts, by design. */
+:root {
+  --pg:    #f6f8f8;
+  --surf:  #ffffff;
+  --surf2: #eef2f2;
+  --ink:   #111b1d;
+  --ink2:  #3b4c4f;
+  --mut:   #637478;
+  --line:  #dce4e4;
+  --line2: #ebf0f0;
+  --acc:   #136a7c;
+  --acc2:  #0d4f5d;
+  --amber: #8a6516;
+  --amberbg: #fbf4e4;
+  --amberln: #e4cf9d;
+  --well:  #0c1013;
+
+  /* note-surface tokens — these follow the page theme (light set) */
+  --ns-bg: #ffffff;
+  --ns-bg-sub: #f4f7f7;
+  --ns-ink: #10191b;
+  --ns-ink-2: #46585b;
+  --ns-muted: #6c7f82;
+  --ns-line: #dae3e3;
+  --ns-line-2: #eaf0f0;
+  --ns-brand: #136a7c;
+  --ns-brand-2: #0d4f5d;
+  --ns-wash: #e3f0f3;
+  --ns-field: #ffffff;
+  --ns-crit: #a9332b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pg:    #0d1416;
+    --surf:  #131c1f;
+    --surf2: #182226;
+    --ink:   #e9f1f2;
+    --ink2:  #c2d1d3;
+    --mut:   #8ba0a3;
+    --line:  #26353a;
+    --line2: #1c272a;
+    --acc:   #58c3d9;
+    --acc2:  #8fdcea;
+    --amber: #e8c07a;
+    --amberbg: #262013;
+    --amberln: #4a3c1e;
+    --well:  #07090b;
+
+    --ns-bg: #151e21;
+    --ns-bg-sub: #1b2629;
+    --ns-ink: #e8f0f1;
+    --ns-ink-2: #c0d0d2;
+    --ns-muted: #8ca0a3;
+    --ns-line: #2b3c40;
+    --ns-line-2: #212f32;
+    --ns-brand: #58c3d9;
+    --ns-brand-2: #8fdcea;
+    --ns-wash: #102a30;
+    --ns-field: #0f1719;
+    --ns-crit: #f08a80;
+  }
+}
+:root[data-theme="dark"] {
+  --pg:    #0d1416;
+  --surf:  #131c1f;
+  --surf2: #182226;
+  --ink:   #e9f1f2;
+  --ink2:  #c2d1d3;
+  --mut:   #8ba0a3;
+  --line:  #26353a;
+  --line2: #1c272a;
+  --acc:   #58c3d9;
+  --acc2:  #8fdcea;
+  --amber: #e8c07a;
+  --amberbg: #262013;
+  --amberln: #4a3c1e;
+  --well:  #07090b;
+
+  --ns-bg: #151e21;
+  --ns-bg-sub: #1b2629;
+  --ns-ink: #e8f0f1;
+  --ns-ink-2: #c0d0d2;
+  --ns-muted: #8ca0a3;
+  --ns-line: #2b3c40;
+  --ns-line-2: #212f32;
+  --ns-brand: #58c3d9;
+  --ns-brand-2: #8fdcea;
+  --ns-wash: #102a30;
+  --ns-field: #0f1719;
+  --ns-crit: #f08a80;
+}
+:root[data-theme="light"] {
+  --pg:    #f6f8f8;
+  --surf:  #ffffff;
+  --surf2: #eef2f2;
+  --ink:   #111b1d;
+  --ink2:  #3b4c4f;
+  --mut:   #637478;
+  --line:  #dce4e4;
+  --line2: #ebf0f0;
+  --acc:   #136a7c;
+  --acc2:  #0d4f5d;
+  --amber: #8a6516;
+  --amberbg: #fbf4e4;
+  --amberln: #e4cf9d;
+  --well:  #0c1013;
+
+  --ns-bg: #ffffff;
+  --ns-bg-sub: #f4f7f7;
+  --ns-ink: #10191b;
+  --ns-ink-2: #46585b;
+  --ns-muted: #6c7f82;
+  --ns-line: #dae3e3;
+  --ns-line-2: #eaf0f0;
+  --ns-brand: #136a7c;
+  --ns-brand-2: #0d4f5d;
+  --ns-wash: #e3f0f3;
+  --ns-field: #ffffff;
+  --ns-crit: #a9332b;
+}
+
+/* ───────────────────────── document layout ───────────────────────── */
+.doc {
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  background: var(--pg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
+  min-height: 100vh;
+  padding: 0 20px 96px;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+.doc :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 3px; }
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.masthead { padding: 56px 0 26px; border-bottom: 1px solid var(--line); }
+.masthead h1 {
+  font-family: var(--serif);
+  font-size: clamp(34px, 5.2vw, 52px);
+  line-height: 1.04;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  margin: 14px 0 0;
+  text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--acc2); }
+.stand {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--ink2);
+  max-width: 60ch;
+  margin: 16px 0 0;
+}
+.themehint {
+  margin-top: 20px;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+section { padding: 44px 0 0; }
+.shead { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--line2); padding-bottom: 10px; }
+.shead h2 {
+  font-family: var(--serif);
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.shead .rule { flex: 1; height: 1px; background: var(--line); }
+.lede { max-width: 66ch; color: var(--ink2); margin: 16px 0 0; }
+.lede code, .inline-code {
+  font-family: var(--mono);
+  font-size: 0.87em;
+  background: var(--surf2);
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  padding: 1px 4px;
+  color: var(--ink);
+}
+</style>
+
+<style>
+/* ── the change table ── */
+.changed { margin-top: 22px; border-top: 1px solid var(--line); }
+.changed .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line2);
+}
+.changed .was, .changed .now { font-size: 14px; }
+.changed .was { color: var(--mut); }
+.changed .was b, .changed .now b { font-weight: 600; }
+.changed .now { color: var(--ink); }
+.changed .arrow { font-family: var(--mono); color: var(--acc); text-align: center; padding-top: 1px; }
+.changed .k {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  background: var(--surf2);
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+@media (max-width: 620px) {
+  .changed .row { grid-template-columns: 1fr; gap: 6px; }
+  .changed .arrow { text-align: left; }
+}
+
+/* ── the bench: popup on the left, annotations on the right ── */
+.bench {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+  margin-top: 26px;
+}
+@media (max-width: 900px) { .bench { grid-template-columns: 1fr; gap: 26px; } }
+
+.popupframe { display: flex; flex-direction: column; gap: 9px; }
+.popupframe__cap {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mut);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.popupframe__cap .dim { color: var(--acc); letter-spacing: 0.06em; }
+.popupscroll { overflow-x: auto; padding-bottom: 4px; }
+
+/* the extension popup chrome */
+.popup {
+  width: var(--popup-w, 440px);
+  flex: none;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(10, 30, 34, 0.07), 0 18px 40px -22px rgba(10, 30, 34, 0.35);
+  overflow: hidden;
+  font-family: var(--sans);
+}
+.popup__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line2);
+  background: var(--surf2);
+}
+.popup__title { font-size: 13px; font-weight: 650; letter-spacing: -0.005em; }
+.popup__tabs { margin-left: auto; display: flex; gap: 10px; }
+.popup__tab { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mut); }
+.popup__tab.on { color: var(--acc); border-bottom: 1.5px solid var(--acc); padding-bottom: 1px; }
+.popup__body { padding: 13px 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ── a slider group ── */
+.grp { border: 1px solid var(--line); border-radius: 8px; background: var(--surf); overflow: hidden; }
+.grp__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surf2);
+  border-bottom: 1px solid var(--line2);
+}
+.grp__name {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--acc2);
+}
+.grp__why { font-size: 11.5px; color: var(--mut); margin-left: auto; font-style: italic; }
+.grp__ctrls { padding: 11px 10px 12px; display: flex; flex-direction: column; gap: 12px; }
+
+.ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.ctl__label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.ctl__val {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--surf2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 7px;
+  min-width: 58px;
+  text-align: right;
+}
+.ctl__val.is-default { color: var(--mut); }
+.ctl__val u { text-decoration: none; font-weight: 500; font-size: 10px; color: var(--mut); margin-left: 1px; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--acc) 0 var(--fill, 0%), var(--line) var(--fill, 0%) 100%);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: var(--surf);
+  border: 2px solid var(--acc);
+  box-shadow: 0 1px 3px rgba(10, 30, 34, 0.3);
+}
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--acc); }
+input[type="range"]::-moz-range-thumb {
+  width: 13px; height: 13px; border-radius: 50%;
+  background: var(--surf); border: 2px solid var(--acc);
+}
+.ticks {
+  grid-column: 1;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--mut);
+  margin-top: -2px;
+}
+
+/* ── reset affordance ── */
+.resetrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line2);
+}
+.resetbtn {
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surf2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.resetbtn:hover { border-color: var(--acc); color: var(--acc2); }
+.resetbtn[disabled] { opacity: 0.5; cursor: default; }
+.resetnote { font-family: var(--mono); font-size: 10px; letter-spacing: 0.05em; color: var(--mut); }
+.reaches {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink2);
+  background: var(--surf2);
+  border: 1px solid var(--line2);
+  border-left: 2px solid var(--acc);
+  border-radius: 0 5px 5px 0;
+  padding: 7px 9px;
+}
+
+/* ── the fit well: how a 900px surface is previewed inside a 440px popup ── */
+.well {
+  position: relative;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,0.045), transparent 60%),
+    var(--well);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  padding: 12px;
+}
+.well--paper {
+  background: repeating-linear-gradient(135deg, var(--surf2) 0 7px, var(--pg) 7px 14px);
+}
+.well__stage { position: relative; }
+.well__scaled {
+  position: absolute;
+  top: 0; left: 0;
+  width: var(--stage-w, 400px);
+  transform: scale(var(--fit, 1));
+  transform-origin: top left;
+}
+.well__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.well__meta b { color: var(--acc); font-weight: 600; letter-spacing: 0.04em; }
+.well__meta .sep { flex: 1; height: 1px; background: var(--line); }
+.previewhead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.previewhead__t {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.previewhead .sep { flex: 1; height: 1px; background: var(--line2); }
+</style>
+
+<style>
+/* ─────────── translationsBlock.css, re-expressed against --tt-scale ───────────
+   Every size is still an absolute px value in every state (T3) — the scale is
+   a unitless multiplier inside calc(), not an em/rem chain, so nothing
+   inherits from the host page. The three .tt-size-sm/-md/-lg blocks are gone;
+   13px baseline is now scale 1. */
+.tt {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: calc(13px * var(--tt-scale, 1));
+  line-height: 1.34;
+  font-weight: 400;
+  color: #eef2f6;
+  text-align: left;
+  text-shadow: none;
+  letter-spacing: normal;
+  width: var(--tt-max, 400px);
+  max-width: var(--tt-max, 400px);
+  overflow-wrap: break-word;
+  border-radius: calc(11px * var(--tt-scale, 1));
+  background: linear-gradient(180deg, rgba(23, 27, 34, 0.90) 0%, rgba(13, 16, 21, 0.93) 100%);
+  /* shipped rule also carries backdrop-filter: blur(16px) saturate(135%);
+     unchanged by this change, omitted here only because nine stacked glass
+     layers in one document is a compositing cost the mockup need not pay. */
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.085),
+    0 14px 34px rgba(0, 0, 0, 0.52),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+}
+.tt * { box-sizing: border-box; }
+.tt-lang {
+  font-family: var(--mono-tt, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-size: calc(10px * var(--tt-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8fd2ee;
+}
+.tt-prov {
+  font-family: var(--mono-tt, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-size: calc(10px * var(--tt-scale, 1));
+  font-weight: 500;
+  letter-spacing: 0.075em;
+  color: rgba(255, 255, 255, 0.44);
+  white-space: nowrap;
+}
+.tt-cand { font-size: calc(13px * var(--tt-scale, 1)); color: #f3f6f9; font-weight: 500; }
+.tt-cand.sub { color: rgba(255, 255, 255, 0.60); font-weight: 400; }
+.tt-gloss {
+  display: block;
+  font-size: calc(11px * var(--tt-scale, 1));
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.42);
+  margin-top: 1px;
+}
+.tt-gloss .pos { color: #8fd2ee; opacity: 0.8; }
+.tt-note { font-size: calc(11.5px * var(--tt-scale, 1)); color: rgba(255, 255, 255, 0.38); font-style: italic; }
+.tt-err { font-size: calc(11.5px * var(--tt-scale, 1)); color: #ffb3a9; }
+.tt-warn { font-size: calc(11.5px * var(--tt-scale, 1)); color: rgba(255, 255, 255, 0.46); }
+.tt-fb {
+  font-family: var(--mono-tt, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-size: calc(9.5px * var(--tt-scale, 1));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e8c07a;
+  border: 1px solid rgba(232, 192, 122, 0.4);
+  background: rgba(232, 192, 122, 0.11);
+  border-radius: 4px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+/* band structure — the .tt-chead / .tt-src header row is removed, so the
+   first band is the tooltip's top edge and needs the rounded corner. */
+.tt-h { padding: 0; overflow: hidden; }
+.tt-h .tt-band {
+  display: flex;
+  gap: calc(10px * var(--tt-scale, 1));
+  padding: calc(9px * var(--tt-scale, 1)) calc(12px * var(--tt-scale, 1)) calc(10px * var(--tt-scale, 1));
+  align-items: flex-start;
+}
+.tt-h .tt-band + .tt-band { border-top: 1px solid rgba(255, 255, 255, 0.085); }
+.tt-h .tt-bl { flex: 0 0 auto; width: calc(30px * var(--tt-scale, 1)); padding-top: calc(4px * var(--tt-scale, 1)); }
+.tt-h .tt-bl .tt-lang {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(143, 210, 238, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(143, 210, 238, 0.22);
+}
+.tt-h .tt-rows { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(7px * var(--tt-scale, 1)); }
+.tt-h .tt-prow {
+  display: grid;
+  grid-template-columns: calc(52px * var(--tt-scale, 1)) minmax(0, 1fr);
+  gap: calc(10px * var(--tt-scale, 1));
+  align-items: start;
+}
+.tt-h .tt-prow > .tt-prov { padding-top: calc(5px * var(--tt-scale, 1)); }
+.tt-h .tt-stack { display: flex; flex-direction: column; gap: calc(4px * var(--tt-scale, 1)); align-items: flex-start; min-width: 0; }
+.tt-h .tt-chip {
+  display: block;
+  max-width: 100%;
+  padding: calc(3px * var(--tt-scale, 1)) calc(9px * var(--tt-scale, 1));
+  border-radius: calc(6px * var(--tt-scale, 1));
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.075);
+}
+.tt-h .tt-chip.sub { background: rgba(255, 255, 255, 0.028); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.tt-h .tt-chip.state { background: rgba(255, 255, 255, 0.022); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.045); }
+.tt-h .tt-chip.err { background: rgba(255, 122, 107, 0.10); box-shadow: inset 0 0 0 1px rgba(255, 122, 107, 0.24); }
+
+/* NEW — the status strip the removed header row's fallback tag moved into.
+   It only exists when there is a state to report, so the normal tooltip
+   still starts and ends on a language band. */
+.tt-h .tt-foot {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--tt-scale, 1));
+  padding: calc(6px * var(--tt-scale, 1)) calc(12px * var(--tt-scale, 1)) calc(7px * var(--tt-scale, 1));
+  border-top: 1px solid rgba(232, 192, 122, 0.22);
+  background: rgba(232, 192, 122, 0.055);
+}
+.tt-h .tt-foot .tt-note { flex: 1; min-width: 0; }
+
+/* ── the simulated video frame the tooltip is previewed over ── */
+.videoframe {
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 120% at 78% 12%, #3d5a63 0%, rgba(61,90,99,0) 58%),
+    radial-gradient(70% 90% at 12% 88%, #2a3a52 0%, rgba(42,58,82,0) 62%),
+    linear-gradient(168deg, #1b2a30 0%, #11181f 52%, #0b1014 100%);
+  padding: 16px 16px 14px;
+  min-height: 100%;
+}
+.videoframe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+.vf__hud {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 12px;
+}
+.vf__hud .dot { width: 5px; height: 5px; border-radius: 50%; background: #ff6b5b; }
+.vf__hud .bar { flex: 1; height: 2px; border-radius: 2px; background: rgba(255,255,255,0.14); position: relative; }
+.vf__hud .bar i { position: absolute; inset: 0 62% 0 0; background: rgba(255,255,255,0.5); border-radius: 2px; }
+.vf__sub {
+  font-family: var(--sans);
+  font-size: 15px;
+  color: #f2f5f7;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+  margin-bottom: 9px;
+}
+.vf__sub mark {
+  background: rgba(143, 210, 238, 0.18);
+  color: #e9f7fd;
+  border-bottom: 1.5px dotted rgba(143, 210, 238, 0.8);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.vf__cursor {
+  display: inline-block;
+  width: 0; height: 0;
+  border-left: 7px solid #fff;
+  border-bottom: 10px solid transparent;
+  border-right: 4px solid transparent;
+  transform: rotate(-12deg) translate(-2px, 2px);
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+}
+</style>
+
+<style>
+/* ─────────── noteSurface.css, re-expressed against --ns-scale ───────────
+   Same rule: unitless multiplier inside calc(), so every value stays
+   absolute px. Width comes from --ns-w. The nested translations block takes
+   the NOTE-SURFACE scale, not the tooltip's — that is the fix for the
+   setting never reaching these surfaces. */
+.ns {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: calc(13px * var(--ns-scale, 1));
+  color: var(--ns-ink);
+  box-sizing: border-box;
+}
+.ns *, .ns *::before, .ns *::after { box-sizing: border-box; }
+.ns-popover {
+  width: var(--ns-w, 400px);
+  border-radius: calc(7px * var(--ns-scale, 1));
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(10, 30, 34, 0.10), 0 10px 28px -8px rgba(10, 30, 34, 0.30);
+}
+.ns-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--ns-scale, 1));
+  padding: calc(8px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
+  background: var(--ns-wash);
+  border: 1px solid var(--ns-line);
+  border-radius: calc(7px * var(--ns-scale, 1)) calc(7px * var(--ns-scale, 1)) 0 0;
+}
+.ns-bar__name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(10.5px * var(--ns-scale, 1));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ns-brand-2);
+}
+.ns-bar__rule { flex: 1; height: 1px; background: color-mix(in srgb, var(--ns-brand) 28%, transparent); }
+.ns-bar__lang {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(10px * var(--ns-scale, 1));
+  letter-spacing: 0.08em;
+  color: var(--ns-muted);
+  border: 1px solid var(--ns-line);
+  border-radius: 999px;
+  padding: calc(3px * var(--ns-scale, 1)) calc(7px * var(--ns-scale, 1));
+  background: var(--ns-bg);
+}
+.ns-body {
+  padding: calc(11px * var(--ns-scale, 1));
+  display: flex;
+  flex-direction: column;
+  gap: calc(10px * var(--ns-scale, 1));
+  background: var(--ns-bg);
+  border: 1px solid var(--ns-line);
+  border-top: none;
+  border-radius: 0 0 calc(7px * var(--ns-scale, 1)) calc(7px * var(--ns-scale, 1));
+}
+.ns-label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(9.5px * var(--ns-scale, 1));
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ns-muted);
+  display: block;
+  margin-bottom: calc(5px * var(--ns-scale, 1));
+}
+.ns-label .opt { text-transform: none; letter-spacing: normal; font-weight: 400; }
+.ns-textarea {
+  display: block;
+  width: 100%;
+  font-size: calc(13.5px * var(--ns-scale, 1));
+  line-height: 1.45;
+  color: var(--ns-ink);
+  background: var(--ns-field);
+  border: 1px solid var(--ns-line);
+  border-radius: 4px;
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
+  resize: none;
+  font-family: inherit;
+}
+.ns-textarea--text { min-height: calc(34px * var(--ns-scale, 1)); font-weight: 500; }
+.ns-textarea--context { color: var(--ns-ink-2); font-size: calc(12.5px * var(--ns-scale, 1)); min-height: calc(40px * var(--ns-scale, 1)); }
+.ns-textarea:focus {
+  outline: none;
+  border-color: var(--ns-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ns-brand) 18%, transparent);
+}
+.ns-chips { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ns-scale, 1)); }
+.ns-chip {
+  font-family: inherit;
+  font-size: calc(11.5px * var(--ns-scale, 1));
+  font-weight: 500;
+  color: var(--ns-ink-2);
+  border: 1px solid var(--ns-line);
+  background: var(--ns-bg-sub);
+  padding: calc(5px * var(--ns-scale, 1)) calc(8px * var(--ns-scale, 1));
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+}
+.ns-chip[aria-pressed="true"] { background: var(--ns-brand); border-color: var(--ns-brand); color: #fff; font-weight: 600; }
+.ns-actions { display: flex; gap: calc(8px * var(--ns-scale, 1)); align-items: center; }
+.ns-btn {
+  font-family: inherit;
+  font-size: calc(12.5px * var(--ns-scale, 1));
+  font-weight: 600;
+  border-radius: calc(6px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(12px * var(--ns-scale, 1));
+  cursor: pointer;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-bg-sub);
+  color: var(--ns-ink);
+}
+.ns-btn--primary { background: var(--ns-brand); border-color: var(--ns-brand); color: #fff; }
+.ns-hint { font-size: calc(11.5px * var(--ns-scale, 1)); color: var(--ns-muted); font-style: italic; }
+.ns-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4px * var(--ns-scale, 1)) calc(12px * var(--ns-scale, 1));
+  font-size: calc(11px * var(--ns-scale, 1));
+  color: var(--ns-muted);
+  padding-top: calc(4px * var(--ns-scale, 1));
+  border-top: 1px solid var(--ns-line-2);
+}
+.ns-keys kbd {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: calc(10px * var(--ns-scale, 1));
+  border: 1px solid var(--ns-line);
+  border-radius: 3px;
+  padding: 1px 4px;
+  background: var(--ns-bg-sub);
+}
+.ns-ref {
+  border-top: 1px solid var(--ns-line-2);
+  margin: calc(2px * var(--ns-scale, 1)) calc(-11px * var(--ns-scale, 1)) 0;
+  padding: calc(9px * var(--ns-scale, 1)) calc(11px * var(--ns-scale, 1)) calc(10px * var(--ns-scale, 1));
+  background: var(--ns-bg-sub);
+}
+.ns-ref__head { display: flex; align-items: baseline; gap: calc(8px * var(--ns-scale, 1)); margin-bottom: calc(7px * var(--ns-scale, 1)); }
+.ns-ref__title {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(9.5px * var(--ns-scale, 1));
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ns-muted);
+}
+/* the one line that makes the setting reach the block wherever it appears */
+.ns-ref .tt { --tt-max: 100%; --tt-scale: var(--ns-scale, 1); }
+
+.ns-src { border: 1px solid var(--ns-line); border-radius: 4px; background: var(--ns-bg-sub); }
+.ns-src__line {
+  appearance: none;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(7px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
+  cursor: pointer;
+  text-align: left;
+  font-size: calc(12px * var(--ns-scale, 1));
+  color: var(--ns-ink-2);
+  font-family: inherit;
+}
+.ns-src__caret { flex: none; color: var(--ns-muted); transition: transform 0.14s ease; }
+.ns-src.is-open .ns-src__caret { transform: rotate(90deg); }
+.ns-src__key {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(9.5px * var(--ns-scale, 1));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ns-muted);
+}
+.ns-src__val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .ns-src__caret { transition: none; }
+}
+</style>
+
+<style>
+/* ── annotations, specimens, token table ── */
+.notes { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 901px) { .notes { position: sticky; top: 22px; } }
+.note { border-left: 2px solid var(--line); padding: 1px 0 1px 15px; }
+.note__t {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--acc2);
+  display: block;
+  margin-bottom: 3px;
+}
+.note p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink2); max-width: 54ch; }
+.note--amber { border-left-color: var(--amber); }
+.note--amber .note__t { color: var(--amber); }
+
+.specs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px 28px;
+  margin-top: 24px;
+}
+/* two columns, so each surface's minimum sits beside its maximum */
+@media (min-width: 760px) { .specs { grid-template-columns: 1fr 1fr; } }
+.spec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.spec__cap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.spec__cap b { color: var(--ink); font-weight: 600; letter-spacing: 0.04em; }
+.spec__cap .sep { flex: 1; height: 1px; background: var(--line); }
+.spec__note { font-size: 12px; color: var(--mut); margin: 0; line-height: 1.45; }
+
+.tokens { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13.5px; }
+.tokens th, .tokens td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
+.tokens th {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--mut);
+  border-bottom-color: var(--line);
+}
+.tokens td.k { font-family: var(--mono); font-size: 12px; color: var(--acc2); white-space: nowrap; }
+.tokens td.n { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.tokens td.d { color: var(--ink2); }
+.tablewrap { overflow-x: auto; }
+
+.closing {
+  margin-top: 30px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--acc);
+  border-radius: 0 8px 8px 0;
+  background: var(--surf);
+  padding: 16px 18px;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink);
+  max-width: 72ch;
+}
+.closing b { font-family: var(--sans); font-size: 13px; font-weight: 650; display: block; letter-spacing: 0.01em; }
+.foot {
+  margin-top: 46px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+</style>
+
+<div class="doc">
+<div class="wrap">
+
+<header class="masthead">
+  <span class="eyebrow">hover-translate · popup · customize</span>
+  <h1>Four sliders, two&nbsp;surfaces, <em>one live preview each</em></h1>
+  <p class="stand">
+    Sizing stops being a three-step guess. The tooltip you read at a distance
+    over video and the note surfaces you read up close get their own text size
+    and width, each tuned against a preview that re-renders as you drag.
+  </p>
+  <p class="themehint">Light and dark both shipped. The note surfaces follow the page theme; the tooltip stays dark glass, because it sits over video.</p>
+</header>
+
+<section>
+  <div class="shead"><h2>What changed from the shipped page</h2><span class="rule"></span></div>
+  <div class="changed">
+    <div class="row">
+      <div class="was"><b>One select, three steps.</b> A single <span class="k">size</span> field offering Small / Medium / Large for everything at once.</div>
+      <div class="arrow">→</div>
+      <div class="now"><b>Four sliders in two groups.</b> Text size 11–32px and width 320–900px, set independently for the tooltip and for the note surfaces.</div>
+    </div>
+    <div class="row">
+      <div class="was"><b>Three hard-coded class blocks.</b> <span class="k">.tt-size-sm</span> / <span class="k">-md</span> / <span class="k">-lg</span>, each restating nine font sizes.</div>
+      <div class="arrow">→</div>
+      <div class="now"><b>Scale custom properties.</b> <span class="k">--tt-scale</span> / <span class="k">--tt-max</span> and <span class="k">--ns-scale</span> / <span class="k">--ns-w</span>. Every size stays an absolute px value — the multiplier lives inside <span class="k">calc()</span>, never an inherited em chain.</div>
+    </div>
+    <div class="row">
+      <div class="was"><b>The setting never arrived.</b> The note surfaces mounted the translations block with no size class, so the preference silently did nothing there.</div>
+      <div class="arrow">→</div>
+      <div class="now"><b>It reaches every surface.</b> The nested block inherits the note surface's own scale, so the tooltip, the inline capture popup and Quick Note all obey what you set.</div>
+    </div>
+    <div class="row">
+      <div class="was"><b>No header row to keep.</b> The tooltip repeated the hovered word in a <span class="k">.tt-chead</span> strip.</div>
+      <div class="arrow">→</div>
+      <div class="now"><b>Removed.</b> The cursor is already on the word. The tooltip now opens directly on its first language band; the <span class="k">smia unreachable</span> tag moved to a footer strip.</div>
+    </div>
+  </div>
+</section>
+
+<template id="tpl-tt">
+  <div class="tt tt-h" role="tooltip">
+    <div class="tt-band">
+      <div class="tt-bl"><span class="tt-lang">en</span></div>
+      <div class="tt-rows">
+        <div class="tt-prow">
+          <span class="tt-prov">dict.cc</span>
+          <div class="tt-stack">
+            <div class="tt-chip"><span class="tt-cand">get going</span><span class="tt-gloss"><span class="pos">verb</span> · å komme i vei</span></div>
+            <div class="tt-chip sub"><span class="tt-cand sub">set off</span><span class="tt-gloss"><span class="pos">verb</span> · dra av gårde</span></div>
+          </div>
+        </div>
+        <div class="tt-prow">
+          <span class="tt-prov">google</span>
+          <div class="tt-stack">
+            <div class="tt-chip"><span class="tt-cand">get moving</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tt-band">
+      <div class="tt-bl"><span class="tt-lang">de</span></div>
+      <div class="tt-rows">
+        <div class="tt-prow">
+          <span class="tt-prov">dict.cc</span>
+          <div class="tt-stack">
+            <div class="tt-chip"><span class="tt-cand">losfahren</span><span class="tt-gloss"><span class="pos">verb</span> · å kjøre av sted</span></div>
+            <div class="tt-chip sub"><span class="tt-cand sub">aufbrechen</span></div>
+          </div>
+        </div>
+        <div class="tt-prow">
+          <span class="tt-prov">google</span>
+          <div class="tt-stack">
+            <div class="tt-chip"><span class="tt-cand">aufbrechen</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-ns">
+  <div class="ns">
+    <div class="ns-popover">
+      <div class="ns-bar">
+        <span class="ns-bar__name">hover-translate · capture</span>
+        <span class="ns-bar__rule"></span>
+        <span class="ns-bar__lang">Norwegian</span>
+      </div>
+      <div class="ns-body">
+        <div class="ns-field">
+          <span class="ns-label">Text</span>
+          <textarea class="ns-textarea ns-textarea--text" rows="1" aria-label="Text">komme</textarea>
+        </div>
+        <div class="ns-field">
+          <span class="ns-label">Context <span class="opt">(optional)</span></span>
+          <textarea class="ns-textarea ns-textarea--context" rows="2" aria-label="Context">Vi må komme i vei nå.</textarea>
+        </div>
+        <div class="ns-field">
+          <span class="ns-label">Type</span>
+          <div class="ns-chips">
+            <button type="button" class="ns-chip" aria-pressed="true">Word</button>
+            <button type="button" class="ns-chip" aria-pressed="false">Expression</button>
+            <button type="button" class="ns-chip" aria-pressed="false">Listening</button>
+            <button type="button" class="ns-chip" aria-pressed="false">Pronunciation</button>
+            <button type="button" class="ns-chip" aria-pressed="false">Grammar</button>
+          </div>
+        </div>
+        <div class="ns-src">
+          <button type="button" class="ns-src__line" aria-expanded="false">
+            <span class="ns-src__caret">▸</span>
+            <span class="ns-src__key">source</span>
+            <span class="ns-src__val">nrk.no/serie/exit · 00:04:12 · «Vi må komme i vei nå.»</span>
+          </button>
+        </div>
+        <div class="ns-ref">
+          <div class="ns-ref__head">
+            <span class="ns-ref__title">Translations (reference only, not saved)</span>
+            <button type="button" class="ns-btn">Translate</button>
+          </div>
+          <div class="ns-ref__host"></div>
+        </div>
+        <div class="ns-actions">
+          <button type="button" class="ns-btn ns-btn--primary">Save note</button>
+          <span class="ns-hint">Ctrl/Cmd+Enter to save</span>
+        </div>
+        <div class="ns-keys">
+          <span><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> save</span>
+          <span><kbd>Enter</kbd> newline</span>
+          <span><kbd>Esc</kbd> close</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<section>
+  <div class="shead"><h2>The page, live</h2><span class="rule"></span></div>
+  <p class="lede">
+    Drag any slider. The preview under its group re-renders at the new scale and
+    width — the two groups never move together. This is the popup at 440px, the
+    middle of its 380–550px range.
+  </p>
+
+  <div class="bench">
+    <div class="popupframe">
+      <div class="popupframe__cap"><span>extension popup</span><span class="dim">440 px</span></div>
+      <div class="popupscroll">
+        <div class="popup" style="--popup-w: 440px;">
+          <div class="popup__top">
+            <span class="popup__title">Customize</span>
+            <span class="popup__tabs">
+              <span class="popup__tab">note</span>
+              <span class="popup__tab">settings</span>
+              <span class="popup__tab on">customize</span>
+            </span>
+          </div>
+          <div class="popup__body">
+
+            <div class="grp">
+              <div class="grp__head">
+                <span class="grp__name">Tooltip</span>
+                <span class="grp__why">read at a distance, over video</span>
+              </div>
+              <div class="grp__ctrls">
+                <div class="ctl">
+                  <label class="ctl__label" for="tt-size">text size</label>
+                  <output class="ctl__val is-default" id="tt-size-out" for="tt-size">13<u>px</u></output>
+                  <input type="range" id="tt-size" min="11" max="32" step="1" value="13"
+                         data-bind="ttSize" aria-label="Tooltip text size in pixels">
+                  <div class="ticks"><span>11</span><span>32</span></div>
+                </div>
+                <div class="ctl">
+                  <label class="ctl__label" for="tt-width">width</label>
+                  <output class="ctl__val is-default" id="tt-width-out" for="tt-width">400<u>px</u></output>
+                  <input type="range" id="tt-width" min="320" max="900" step="10" value="400"
+                         data-bind="ttWidth" aria-label="Tooltip width in pixels">
+                  <div class="ticks"><span>320</span><span>900</span></div>
+                </div>
+                <div class="previewhead"><span class="previewhead__t">preview — over video</span><span class="sep"></span></div>
+                <div class="well" data-well="tt">
+                  <div class="well__stage" data-stage>
+                    <div class="well__scaled" data-scaled>
+                      <div class="videoframe">
+                        <div class="vf__hud"><span class="dot"></span><span>live</span><span class="bar"><i></i></span><span>04:12</span></div>
+                        <div class="vf__sub">Vi må <mark>komme</mark> i vei nå.<span class="vf__cursor"></span></div>
+                        <div data-tt-host></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="well__meta"><span>rendered</span><b data-readout="tt">400px · 1:1</b><span class="sep"></span></div>
+              </div>
+            </div>
+
+            <div class="grp">
+              <div class="grp__head">
+                <span class="grp__name">Note surfaces</span>
+                <span class="grp__why">read up close, while typing</span>
+              </div>
+              <div class="grp__ctrls">
+                <div class="ctl">
+                  <label class="ctl__label" for="ns-size">text size</label>
+                  <output class="ctl__val is-default" id="ns-size-out" for="ns-size">13<u>px</u></output>
+                  <input type="range" id="ns-size" min="11" max="32" step="1" value="13"
+                         data-bind="nsSize" aria-label="Note surface text size in pixels">
+                  <div class="ticks"><span>11</span><span>32</span></div>
+                </div>
+                <div class="ctl">
+                  <label class="ctl__label" for="ns-width">width</label>
+                  <output class="ctl__val is-default" id="ns-width-out" for="ns-width">400<u>px</u></output>
+                  <input type="range" id="ns-width" min="320" max="900" step="10" value="400"
+                         data-bind="nsWidth" aria-label="Note surface width in pixels">
+                  <div class="ticks"><span>320</span><span>900</span></div>
+                </div>
+                <div class="previewhead"><span class="previewhead__t">preview — inline capture popup</span><span class="sep"></span></div>
+                <div class="well well--paper" data-well="ns">
+                  <div class="well__stage" data-stage>
+                    <div class="well__scaled" data-scaled data-ns-host></div>
+                  </div>
+                </div>
+                <div class="well__meta"><span>rendered</span><b data-readout="ns">400px · 1:1</b><span class="sep"></span></div>
+              </div>
+            </div>
+
+            <div class="resetrow">
+              <button type="button" class="resetbtn" data-reset disabled>Reset to defaults</button>
+              <span class="resetnote">13 px · 400 px · both surfaces</span>
+            </div>
+            <p class="reaches">
+              The size you set for note surfaces applies to the translations block
+              <b>wherever it appears</b> — the tooltip, the inline capture popup and Quick Note.
+            </p>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note">
+        <span class="note__t">Wider than the popup it is set from</span>
+        <p>
+          A 900px surface cannot be shown at 1:1 inside a 440px popup. The preview
+          sits in a well and is uniformly scaled down with
+          <span class="inline-code">transform: scale()</span>, with the factor printed
+          under it — <span class="inline-code">720px&nbsp;·&nbsp;62%</span>. Scaling keeps the
+          ratio between type size and width — the only thing these four sliders
+          actually tune. A scrolling well would hide the right-hand chips the
+          width slider exists to reveal, and a fixed miniature would lie about
+          both. Below 1:1 the readout says so, so nobody mistakes the preview
+          for the real rendering size.
+        </p>
+      </div>
+      <div class="note">
+        <span class="note__t">Values, live, beside each slider</span>
+        <p>
+          Each slider prints its current px value in a mono, tabular readout. The
+          readout greys out while the value equals the default, so "untouched" is
+          visible without reading numbers.
+        </p>
+      </div>
+      <div class="note">
+        <span class="note__t">The header row is gone</span>
+        <p>
+          The tooltip no longer repeats the hovered word. The cursor is on it, and
+          the strip cost a line of vertical space at the top of every lookup. The
+          preview starts on the <span class="inline-code">en</span> band, which now carries the tooltip's
+          top rounded corner.
+        </p>
+      </div>
+      <div class="note note--amber">
+        <span class="note__t">Where smia unreachable went</span>
+        <p>
+          The fallback tag that lived in that header moved to a <span class="inline-code">.tt-foot</span>
+          status strip below the last band, which only exists when there is a state
+          to report. It reads in the same amber, keeps its mono micro-label
+          treatment, and no longer pushes the translations down. Specimen below.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="shead"><h2>The extremes</h2><span class="rule"></span></div>
+  <p class="lede">
+    Both ends of both sliders, for both surfaces. 11px at 320px has to stay
+    readable and uncropped; 32px at 900px has to stay a tooltip rather than a
+    page. These four are fixed specimens, not bound to the sliders above.
+  </p>
+  <div class="specs">
+
+    <div class="spec">
+      <div class="spec__cap"><span>tooltip</span><b>11 px · 320 px</b><span class="sep"></span><span>minimum</span><span data-fitpct></span></div>
+      <div class="well" data-well="static">
+        <div class="well__stage" data-stage>
+          <div class="well__scaled" data-scaled data-fixed-w="320" style="--tt-scale: 0.846; --tt-max: 320px;">
+            <div class="videoframe">
+              <div class="vf__sub" style="font-size: 13px;">Vi må <mark>komme</mark> i vei nå.</div>
+              <div data-tt-host></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="spec__note">Provider gutter and chips hold; the two-candidate stack still breaks to two lines rather than clipping.</p>
+    </div>
+
+    <div class="spec">
+      <div class="spec__cap"><span>tooltip</span><b>32 px · 900 px</b><span class="sep"></span><span>maximum</span><span data-fitpct></span></div>
+      <div class="well" data-well="static">
+        <div class="well__stage" data-stage>
+          <div class="well__scaled" data-scaled data-fixed-w="900" style="--tt-scale: 2.4615; --tt-max: 900px;">
+            <div class="videoframe">
+              <div class="vf__sub" style="font-size: 26px;">Vi må <mark>komme</mark> i vei nå.</div>
+              <div data-tt-host></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="spec__note">Padding, radii and the 52px gutter scale with the type, so the band proportions are identical to the 11px specimen.</p>
+    </div>
+
+    <div class="spec">
+      <div class="spec__cap"><span>note surfaces</span><b>11 px · 320 px</b><span class="sep"></span><span>minimum</span><span data-fitpct></span></div>
+      <div class="well well--paper" data-well="static">
+        <div class="well__stage" data-stage>
+          <div class="well__scaled" data-scaled data-fixed-w="320" data-ns-host style="--ns-scale: 0.846; --ns-w: 320px;"></div>
+        </div>
+      </div>
+      <p class="spec__note">Five type chips wrap to three rows; the keycap footer wraps rather than overflowing.</p>
+    </div>
+
+    <div class="spec">
+      <div class="spec__cap"><span>note surfaces</span><b>32 px · 900 px</b><span class="sep"></span><span>maximum</span><span data-fitpct></span></div>
+      <div class="well well--paper" data-well="static">
+        <div class="well__stage" data-stage>
+          <div class="well__scaled" data-scaled data-fixed-w="900" data-ns-host style="--ns-scale: 2.4615; --ns-w: 900px;"></div>
+        </div>
+      </div>
+      <p class="spec__note">The nested translations block takes the note surface's scale, not the tooltip's — this is the case that silently did nothing before.</p>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <div class="shead"><h2>Fallback, without a header to live in</h2><span class="rule"></span></div>
+  <p class="lede">
+    When smia is unreachable the block collapses to one cached provider. The tag
+    that announced it used to sit in the removed header row; it now sits in a
+    footer strip under the last band.
+  </p>
+  <div class="specs">
+    <div class="spec">
+      <div class="spec__cap"><span>tooltip</span><b>13 px · 400 px</b><span class="sep"></span><span>fallback state</span><span data-fitpct></span></div>
+      <div class="well" data-well="static">
+        <div class="well__stage" data-stage>
+          <div class="well__scaled" data-scaled data-fixed-w="400" style="--tt-scale: 1; --tt-max: 400px;">
+            <div class="videoframe">
+              <div class="vf__sub">Vi må <mark>komme</mark> i vei nå.</div>
+              <div data-tt-host data-tt-fallback></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="spec__note">One <span class="inline-code">.tt-foot</span> strip, amber hairline, mono tag plus a plain-language line. Absent in every healthy lookup.</p>
+    </div>
+    <div class="spec" style="justify-content: start;">
+      <div class="spec__cap"><span>narrow end of the popup</span><b>380 px</b><span class="sep"></span></div>
+      <div class="popupscroll" data-narrow-host></div>
+      <p class="spec__note">The same page at the narrow end of the 380–550px range. Sliders, readouts and previews all hold; the preview wells simply scale a little further down. This copy mirrors the controls above.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="shead"><h2>What this specifies</h2><span class="rule"></span></div>
+  <div class="tablewrap">
+    <table class="tokens">
+      <thead>
+        <tr><th>property</th><th>default</th><th>range</th><th>applies to</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="k">--tt-scale</td><td class="n">1 (13px)</td><td class="n">0.846 – 2.462</td>
+          <td class="d">The tooltip's translations block. Set as <span class="inline-code">size / 13</span>; every rule reads <span class="inline-code">calc(&lt;base&gt;px * var(--tt-scale, 1))</span>.</td>
+        </tr>
+        <tr>
+          <td class="k">--tt-max</td><td class="n">400px</td><td class="n">320 – 900px</td>
+          <td class="d">Tooltip width. Still clamped by the viewport at render time.</td>
+        </tr>
+        <tr>
+          <td class="k">--ns-scale</td><td class="n">1 (13px)</td><td class="n">0.846 – 2.462</td>
+          <td class="d">Note surfaces — the inline capture popup and Quick Note — and the translations block nested inside them.</td>
+        </tr>
+        <tr>
+          <td class="k">--ns-w</td><td class="n">400px</td><td class="n">320 – 900px</td>
+          <td class="d">Note surface width, via <span class="inline-code">.ns-popover</span>.</td>
+        </tr>
+        <tr>
+          <td class="k">.tt-size-sm/-md/-lg</td><td class="n">—</td><td class="n">deleted</td>
+          <td class="d">All three blocks (39 lines) go away, along with the <span class="inline-code">size</span> select and its <span class="inline-code">TOOLTIP_SIZE_ITEMS</span>.</td>
+        </tr>
+        <tr>
+          <td class="k">.tt-chead / .tt-src</td><td class="n">—</td><td class="n">deleted</td>
+          <td class="d">Replaced by <span class="inline-code">.tt-foot</span>, which carries the <span class="inline-code">smia unreachable</span> tag only in the fallback state.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="closing">
+    <b>Reset to defaults</b>
+    One control, under both groups: all four sliders return to 13px text and
+    400px width, the readouts grey out, and the button disables itself until
+    something moves again. No confirmation dialog — nothing is destroyed, and
+    the preview shows the result before you commit to it.
+  </div>
+</section>
+
+<div class="foot">
+  <span>hover-translate</span><span>customize page</span><span>sizing sliders mockup</span><span>self-contained · no network</span>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var BASE = 13;            // the 13px baseline, scale 1
+  var DEFAULTS = { ttSize: 13, ttWidth: 400, nsSize: 13, nsWidth: 400 };
+  var state = Object.assign({}, DEFAULTS);
+
+  var ttTpl = document.getElementById("tpl-tt");
+  var nsTpl = document.getElementById("tpl-ns");
+
+  function ttNode(withFallback) {
+    var node = ttTpl.content.firstElementChild.cloneNode(true);
+    if (withFallback) {
+      // the real fallback rebuilds the bands around one cached provider
+      node.querySelectorAll(".tt-rows").forEach(function (rows) {
+        var prows = rows.querySelectorAll(".tt-prow");
+        for (var i = 1; i < prows.length; i++) prows[i].remove();
+      });
+      var foot = document.createElement("div");
+      foot.className = "tt-foot";
+      var tag = document.createElement("span");
+      tag.className = "tt-fb";
+      tag.textContent = "smia unreachable";
+      var note = document.createElement("span");
+      note.className = "tt-note";
+      note.textContent = "dict.cc cache · 14:02";
+      foot.appendChild(tag);
+      foot.appendChild(note);
+      node.appendChild(foot);
+    }
+    return node;
+  }
+
+  function nsNode() {
+    var node = nsTpl.content.firstElementChild.cloneNode(true);
+    var host = node.querySelector(".ns-ref__host");
+    if (host) host.appendChild(ttNode(false));
+    return node;
+  }
+
+  // mount every surface
+  function mountAll(scope) {
+    scope.querySelectorAll("[data-tt-host]").forEach(function (host) {
+      if (host.firstElementChild) return;
+      host.appendChild(ttNode(host.hasAttribute("data-tt-fallback")));
+    });
+    scope.querySelectorAll("[data-ns-host]").forEach(function (host) {
+      if (host.firstElementChild) return;
+      host.appendChild(nsNode());
+    });
+  }
+  mountAll(document);
+
+  // ── the 380px mirror ──────────────────────────────────────────────────
+  var mainPopup = document.querySelector(".popup");
+  var narrowHost = document.querySelector("[data-narrow-host]");
+  if (mainPopup && narrowHost) {
+    var mirror = mainPopup.cloneNode(true);
+    mirror.style.setProperty("--popup-w", "380px");
+    mirror.classList.add("popup--mirror");
+    mirror.querySelectorAll("[id]").forEach(function (n) { n.removeAttribute("id"); });
+    mirror.querySelectorAll("[for]").forEach(function (n) { n.removeAttribute("for"); });
+    mirror.querySelectorAll("input, button, textarea").forEach(function (n) {
+      n.disabled = true;
+      n.setAttribute("tabindex", "-1");
+    });
+    narrowHost.appendChild(mirror);
+  }
+
+  // ── fit: a surface wider than its well is scaled down uniformly ───────
+  function naturalWidth(scaled) {
+    var fixed = scaled.getAttribute("data-fixed-w");
+    if (fixed) {
+      return parseInt(fixed, 10) + (scaled.querySelector(".videoframe") ? 32 : 0);
+    }
+    var well = scaled.closest("[data-well]");
+    var kind = well ? well.getAttribute("data-well") : null;
+    if (kind === "tt") return state.ttWidth + 32;
+    if (kind === "ns") return state.nsWidth;
+    return 400;
+  }
+
+  function fit() {
+    document.querySelectorAll("[data-stage]").forEach(function (stage) {
+      var scaled = stage.querySelector("[data-scaled]");
+      if (!scaled) return;
+      var w = naturalWidth(scaled);
+      scaled.style.setProperty("--stage-w", w + "px");
+      var avail = stage.clientWidth || stage.getBoundingClientRect().width;
+      if (!avail) return;
+      var f = Math.min(1, avail / w);
+      scaled.style.setProperty("--fit", String(f));
+      stage.style.height = Math.ceil(scaled.offsetHeight * f) + "px";
+
+      var well = stage.closest("[data-well]");
+      var kind = well ? well.getAttribute("data-well") : null;
+      if (kind === "static") {
+        var spec = well.closest(".spec");
+        var pctEl = spec ? spec.querySelector("[data-fitpct]") : null;
+        if (pctEl) pctEl.textContent = f >= 0.999 ? "1:1" : "shown at " + Math.round(f * 100) + "%";
+      }
+      if (kind === "tt" || kind === "ns") {
+        var surfaceW = kind === "tt" ? state.ttWidth : state.nsWidth;
+        var pct = Math.round(f * 100);
+        var label = surfaceW + "px · " + (f >= 0.999 ? "1:1" : pct + "%");
+        var root = well.closest(".popup") || document;
+        root.querySelectorAll('[data-readout="' + kind + '"]').forEach(function (out) {
+          out.textContent = label;
+        });
+      }
+    });
+  }
+
+  // ── apply state to every live surface and control ─────────────────────
+  function isDefault() {
+    return Object.keys(DEFAULTS).every(function (k) { return state[k] === DEFAULTS[k]; });
+  }
+
+  function apply() {
+    document.querySelectorAll('[data-well="tt"] [data-scaled]').forEach(function (scaled) {
+      var tt = scaled.querySelector(".tt");
+      if (!tt) return;
+      tt.style.setProperty("--tt-scale", String(state.ttSize / BASE));
+      tt.style.setProperty("--tt-max", state.ttWidth + "px");
+    });
+    document.querySelectorAll('[data-well="ns"] [data-scaled]').forEach(function (scaled) {
+      var ns = scaled.querySelector(".ns");
+      if (!ns) return;
+      ns.style.setProperty("--ns-scale", String(state.nsSize / BASE));
+      ns.style.setProperty("--ns-w", state.nsWidth + "px");
+    });
+
+    document.querySelectorAll("input[data-bind]").forEach(function (input) {
+      var key = input.getAttribute("data-bind");
+      var val = state[key];
+      if (Number(input.value) !== val) input.value = String(val);
+      var min = Number(input.min), max = Number(input.max);
+      input.style.setProperty("--fill", ((val - min) / (max - min) * 100).toFixed(2) + "%");
+      var out = input.parentElement.querySelector(".ctl__val");
+      if (out) {
+        out.innerHTML = val + "<u>px</u>";
+        out.classList.toggle("is-default", val === DEFAULTS[key]);
+      }
+    });
+
+    var def = isDefault();
+    document.querySelectorAll("[data-reset]").forEach(function (btn) {
+      if (!btn.closest(".popup--mirror")) btn.disabled = def;
+    });
+
+    fit();
+  }
+
+  document.addEventListener("input", function (event) {
+    var input = event.target.closest ? event.target.closest("input[data-bind]") : null;
+    if (!input || input.disabled) return;
+    state[input.getAttribute("data-bind")] = Number(input.value);
+    apply();
+  });
+
+  document.addEventListener("click", function (event) {
+    var btn = event.target.closest ? event.target.closest("[data-reset]") : null;
+    if (!btn || btn.disabled) return;
+    state = Object.assign({}, DEFAULTS);
+    apply();
+  });
+
+  // the source disclosure, so the collapsed line is demonstrably a control
+  document.addEventListener("click", function (event) {
+    var line = event.target.closest ? event.target.closest(".ns-src__line") : null;
+    if (!line || line.disabled) return;
+    var src = line.closest(".ns-src");
+    var open = src.classList.toggle("is-open");
+    line.setAttribute("aria-expanded", open ? "true" : "false");
+    fit();
+  });
+
+  // Width-only observer: fit() writes stage height, so reacting to height
+  // changes would loop. Track the last observed width per stage instead.
+  if (typeof ResizeObserver === "function") {
+    var widths = new WeakMap();
+    var ro = new ResizeObserver(function (entries) {
+      var changed = false;
+      entries.forEach(function (entry) {
+        var w = Math.round(entry.contentRect.width);
+        if (widths.get(entry.target) !== w) { widths.set(entry.target, w); changed = true; }
+      });
+      if (changed) fit();
+    });
+    document.querySelectorAll("[data-stage]").forEach(function (s) { ro.observe(s); });
+  }
+  window.addEventListener("resize", fit);
+
+  apply();
+  requestAnimationFrame(function () { apply(); });
+  window.addEventListener("load", fit);
+})();
+</script>
+
+</div>
+</div>
+
