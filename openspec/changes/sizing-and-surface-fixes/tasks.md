@@ -47,11 +47,14 @@ constraint everything else inherits.
 - [x] 3.2 Apply the note-surface scale where the block is mounted inside the
       inline capture surface.
 - [x] 3.3 Apply it in Quick Note.
-- [ ] 3.4 Apply it in the audio send form (which gains the block in task 6).
+- [x] 3.4 Apply it in the audio send form (which gains the block in task 6).
       *Seam left open by group 3: the `.ns-ref .tt` bridging rule plus
       `applyNoteSurfaceSizing()` on the form's `.ns` root is all the audio
       wave needs — nothing further can be done until the form mounts the
       block (task 7.3), and that page is owned by a later wave.*
+      *Closed by the audio wave: the send form is its own `.ns` root
+      (`AudioNoteForm`) with `applyNoteSurfaceSizing()` applied to it, so the
+      block it now mounts is sized through the `.ns-ref .tt` bridge (S11).*
 - [x] 3.5 Confirm the caption-size independence still holds at every
       configured size — Package 1's headline fix must not regress.
 
@@ -92,32 +95,40 @@ constraint everything else inherits.
 
 ## 7. The Audio page
 
-- [ ] 7.1 Rebuild the recording section, the local-recording rows and the note
+- [x] 7.1 Rebuild the recording section, the local-recording rows and the note
       form on the `ns-*` primitives per
       `capture-and-tooltip-ux/mockups/audio-ux.html` Piece 2, dropping MUI
       there.
-- [ ] 7.2 Restyle `SliceSelector` to match, keeping the canvas waveform, the
+- [x] 7.2 Restyle `SliceSelector` to match, keeping the canvas waveform, the
       handles, the numeric fields, the full-extent default, the selection
       preview and the trim warning.
-- [ ] 7.3 Mount the translations block on the note form and request
+- [x] 7.3 Mount the translations block on the note form and request
       translations for its text as the other two surfaces do, sending none.
-- [ ] 7.4 Decide whether the structural MUI lists — Sent history, Re-home
-      audio — are rebuilt or kept (design T3).
+- [x] 7.4 Decide whether the structural MUI lists — Sent history, Re-home
+      audio — are rebuilt or kept (design T3). *Decided: rebuilt. Leaving them
+      as MUI would have left the page reading as two designs stitched
+      together, which is the finding being fixed, and the mockup's Sent row
+      (check mark + pips + sha256) is a direct replacement for the MUI list.*
 - [x] 7.5 Collapse the three independent note-type declarations
       (`AttachAudioPage.tsx:29-36` with six entries, `QuickNotePage.tsx:22-28`
       and `inlineCaptureSurfaceService.ts:29-35` with five) into one shared
       list.
-- [ ] 7.6 Confirm Start/Stop, Assign to note, Discard, the Sent history and
-      Re-home all still work.
+- [x] 7.6 Confirm Start/Stop, Assign to note, Discard, the Sent history and
+      Re-home all still work. *Confirmed at the code level: every handler
+      (`handleToggleRecording`, `openPicker`, `handleSearch`, `handleAssign`,
+      `handleDiscard`, `loadCaptures`, `handleAttach`, the three refreshers)
+      is byte-identical to its pre-restyle body, and `handleSend` differs only
+      in using the shared `NOTE_TYPE_NONE` sentinel. Clicking them in a real
+      browser is 8.4's job.*
 
 ## 8. Close out
 
-- [ ] 8.1 Fix Package 1's operator checklist path reference: there is no
+- [x] 8.1 Fix Package 1's operator checklist path reference: there is no
       `hover-translate/extension/openspec/`, it is
       `hover-translate/openspec/changes/`.
-- [ ] 8.2 Update `CLAUDE.md` / `README.md` where they describe the click
+- [x] 8.2 Update `CLAUDE.md` / `README.md` where they describe the click
       action or the tooltip's appearance settings.
-- [ ] 8.3 Rebuild all three units and re-stage `staging/chrome`.
+- [x] 8.3 Rebuild all three units and re-stage `staging/chrome`.
 - [ ] 8.4 Verify every criterion in `acceptance.md` against the running
       extension, by a tester that did not implement it. Where automation
       cannot reach a surface, say so per criterion rather than marking it

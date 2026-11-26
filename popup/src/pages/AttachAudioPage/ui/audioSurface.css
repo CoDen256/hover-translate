@@ -1,0 +1,330 @@
+/* The Audio page's own structures, in the note surface's visual language
+   (sizing-and-surface-fixes 7.1/7.2/7.4, design D7). Everything here is drawn
+   from the `--ns-*` token set declared by `.ns` in
+   common/ui/noteSurface/noteSurface.css — the page root is an `.ns`, so the
+   recording rows, the waveform, the timecode fields, the Sent history and the
+   Re-home list all read as the same design as Quick Note and the inline
+   capture popup rather than as MUI.
+
+   Shape follows capture-and-tooltip-ux/mockups/audio-ux.html Piece 2: a
+   collapsed one-line row per recording, a 66px waveform with handles and
+   numeric in/out fields, the dashed optional-note form, the amber trim
+   warning next to the send button, and the check-marked Sent rows.
+
+   These are page structures, not surface primitives: they are NOT scaled by
+   --ns-scale. Only the optional note form is a sized `.ns` root (it nests
+   inside this one), which is what carries the note-surface size setting into
+   its translations block. */
+
+.aud-page {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 14px;
+}
+
+.aud-sect {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.aud-rule {
+  border: 0;
+  border-top: 1px solid var(--ns-line-2);
+  margin: 2px 0;
+}
+.aud-badge-n {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 11px;
+  background: var(--ns-brand);
+  color: #fff;
+  padding: 3px 6px;
+  border-radius: 999px;
+}
+.aud-empty { font-size: 12.5px; color: var(--ns-muted); }
+.aud-mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--ns-muted);
+  word-break: break-all;
+}
+
+/* ── the recording status strip ──────────────────────────────── */
+.aud-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--ns-line);
+  border-radius: 7px;
+  background: var(--ns-bg-sub);
+  padding: 9px 10px;
+}
+.aud-status__txt { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ns-ink-2); }
+.aud-status.is-live { border-color: color-mix(in srgb, var(--ns-crit) 45%, var(--ns-line)); }
+.aud-status.is-live .aud-status__txt { color: var(--ns-crit); }
+.aud-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ns-crit);
+  animation: aud-pulse 1.4s ease-in-out infinite;
+}
+@keyframes aud-pulse { 50% { opacity: 0.35; } }
+.aud-clock {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ns-muted);
+}
+
+/* ── a local recording row ───────────────────────────────────── */
+.aud-rec {
+  border: 1px solid var(--ns-line);
+  border-radius: 7px;
+  background: var(--ns-bg);
+  overflow: hidden;
+}
+.aud-rec.is-open { border-color: color-mix(in srgb, var(--ns-brand) 45%, var(--ns-line)); }
+.aud-rec__head { display: flex; align-items: center; gap: 9px; padding: 9px 10px; }
+.aud-rec__ttl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  color: var(--ns-ink);
+  cursor: pointer;
+}
+.aud-rec__ttl b {
+  display: block;
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aud-rec__ttl i {
+  display: block;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--ns-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.aud-rec__body { padding: 0 10px 11px; display: flex; flex-direction: column; gap: 9px; }
+
+.aud-iconbtn {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--ns-muted);
+  cursor: pointer;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.aud-iconbtn:hover { background: var(--ns-bg-sub); color: var(--ns-ink); }
+.aud-iconbtn:focus-visible { outline: 2px solid var(--ns-brand); outline-offset: 1px; }
+.aud-chev { transition: transform 0.18s; }
+.aud-rec.is-open .aud-chev { transform: rotate(180deg); }
+
+.aud-player { width: 100%; height: 32px; }
+
+/* ── waveform + timecode fields (SliceSelector) ──────────────── */
+.aud-slice { display: flex; flex-direction: column; gap: 8px; }
+.aud-wave {
+  display: block;
+  width: 100%;
+  height: 66px;
+  border-radius: 5px;
+  background: var(--ns-bg-sub);
+  border: 1px solid var(--ns-line-2);
+}
+.aud-handles { display: flex; align-items: center; gap: 8px; }
+.aud-handles input[type="range"] { flex: 1; min-width: 0; accent-color: var(--ns-brand); }
+
+.aud-tcrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.aud-tcfield {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--ns-line);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--ns-field);
+}
+.aud-tcfield label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ns-muted);
+  padding: 0 7px;
+  border-right: 1px solid var(--ns-line-2);
+  display: flex;
+  align-items: center;
+  background: var(--ns-bg-sub);
+}
+.aud-tcfield input {
+  width: 56px;
+  border: 0;
+  background: none;
+  color: var(--ns-ink);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding: 5px 6px;
+  text-align: right;
+}
+.aud-tcfield input:focus { outline: none; background: var(--ns-wash); }
+.aud-dur {
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ns-brand-2);
+  background: var(--ns-wash);
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aud-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--ns-ink-2);
+  background: color-mix(in srgb, #c98a12 12%, var(--ns-bg));
+  border: 1px solid color-mix(in srgb, #c98a12 32%, transparent);
+  border-radius: 6px;
+  padding: 8px 10px;
+  line-height: 1.45;
+}
+.aud-warn b { font-weight: 600; }
+
+.aud-info {
+  font-size: 12px;
+  color: var(--ns-ink-2);
+  background: var(--ns-wash);
+  border: 1px solid color-mix(in srgb, var(--ns-brand) 28%, transparent);
+  border-radius: 6px;
+  padding: 8px 10px;
+  line-height: 1.45;
+}
+
+/* ── the optional note form's own shell ──────────────────────── */
+/* A sized `.ns` root nested in the page: this is the element
+   applyNoteSurfaceSizing() writes to, so the note-surface text size reaches
+   its translations block through noteSurface.css's one `.ns-ref .tt` rule
+   (3.4 / S11). The dashed-while-empty treatment is the mockup's `.optform`. */
+.aud-form { border-radius: 7px; }
+.aud-form .ns-bar { border-style: dashed; }
+.aud-form .ns-body { border-style: dashed; border-top: none; }
+.aud-form.is-filled .ns-bar,
+.aud-form.is-filled .ns-body {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ns-brand) 40%, var(--ns-line));
+}
+
+.aud-sendbar { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; padding-top: 2px; }
+
+/* ── the note picker (Assign to note… / Attach…) ─────────────── */
+.aud-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-left: 2px solid var(--ns-line);
+  padding: 2px 0 4px 9px;
+}
+.aud-pick {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--ns-line-2);
+}
+.aud-pick__body { flex: 1; min-width: 0; }
+.aud-pick__body b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aud-pick__body span { font-size: 11.5px; color: var(--ns-muted); }
+
+/* ── Sent history (T3: rebuilt, not kept as MUI) ─────────────── */
+.aud-sent {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--ns-line-2);
+}
+.aud-sent__mark {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 2px;
+  background: color-mix(in srgb, #1f7a4d 16%, var(--ns-bg));
+  color: #1f7a4d;
+}
+.aud-sent__mark.is-warn { background: color-mix(in srgb, #c98a12 16%, var(--ns-bg)); color: #c98a12; }
+.aud-sent__mark.is-err { background: color-mix(in srgb, var(--ns-crit) 16%, var(--ns-bg)); color: var(--ns-crit); }
+.aud-sent__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.aud-sent__body b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aud-sub {
+  font-size: 11.5px;
+  color: var(--ns-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.aud-pips { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.aud-pip {
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 4px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--ns-line);
+  color: var(--ns-muted);
+}
+.aud-pip.is-ok {
+  background: color-mix(in srgb, #1f7a4d 14%, var(--ns-bg));
+  border-color: color-mix(in srgb, #1f7a4d 35%, transparent);
+  color: #1f7a4d;
+}
+.aud-pip.is-warn {
+  background: color-mix(in srgb, #c98a12 14%, var(--ns-bg));
+  border-color: color-mix(in srgb, #c98a12 35%, transparent);
+  color: #c98a12;
+}
+.aud-pip.is-err {
+  background: color-mix(in srgb, var(--ns-crit) 12%, var(--ns-bg));
+  border-color: color-mix(in srgb, var(--ns-crit) 35%, transparent);
+  color: var(--ns-crit);
+}
+.aud-hashrow { display: flex; align-items: center; gap: 5px; min-width: 0; }

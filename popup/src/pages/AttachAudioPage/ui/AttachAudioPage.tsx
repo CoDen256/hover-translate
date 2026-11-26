@@ -1,37 +1,47 @@
-import { FC, useCallback, useEffect, useState } from "react";
+import { FC, useCallback, useEffect, useRef, useState } from "react";
 import { Page } from "@/shared/ui/Page/Page.tsx";
-import Stack from "@mui/material/Stack";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemText from "@mui/material/ListItemText";
-import Button from "@mui/material/Button";
-import TextField from "@mui/material/TextField";
-import Alert from "@mui/material/Alert";
-import Typography from "@mui/material/Typography";
-import Chip from "@mui/material/Chip";
-import Collapse from "@mui/material/Collapse";
-import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import { useNotifications } from "@toolpad/core";
 
+import { useStorage } from "@/shared/lib/hooks/useStorage.ts";
+import { SettingsFormValues } from "@/pages/SettingsPage/model/types/schema.ts";
+import { initialFormValues } from "@/pages/SettingsPage/model/consts/initialValues.ts";
 import { StabburClient } from "@shared/services/StabburClient.ts";
+import { SmiaClient } from "@shared/translators/SmiaClient.ts";
 import { AudioOutboxService } from "@shared/services/audioOutboxService.ts";
 import { RecordingHistoryService } from "@shared/services/recordingHistoryService.ts";
-import { StabburCapture, StabburNote, NoteType } from "@shared/types/stabbur.ts";
+import { StabburCapture, StabburNote } from "@shared/types/stabbur.ts";
 import { AudioOutboxEntry } from "@shared/types/outbox.ts";
 import { RecordingHistoryEntry } from "@shared/types/recordingHistory.ts";
-import { trimAudioBlob } from "../lib/trimAudio.ts";
-import { SliceSelector } from "./SliceSelector.tsx";
+import { SmiaNotConfiguredError } from "@shared/types/smia.ts";
+import { toSmiaLanguageCode } from "@shared/consts/languageMapping.ts";
+import {
+  createTranslationsBlock,
+  TranslationsBlockHandle,
+} from "@shared/ui/translationsBlock/buildTranslationsBlock.ts";
+import { TooltipTheme } from "@shared/types/settings.ts";
+import { defaultTooltipTheme } from "@shared/consts/defaultValues.ts";
+import { applyNoteSurfaceSizing, normalizeTooltipTheme } from "@shared/ui/surfaceSizing.ts";
 // 7.5: the one shared note-type list. `none` is this surface only —
 // choosing it omits the `type` key so stabbur defaults to `word`.
-import { NOTE_TYPE_OPTIONS_WITH_NONE as NOTE_TYPE_CHIPS } from "@shared/consts/noteTypes.ts";
+import {
+  NOTE_TYPE_NONE,
+  NOTE_TYPE_OPTIONS_WITH_NONE as NOTE_TYPE_CHIPS,
+  NoteTypeChoice,
+} from "@shared/consts/noteTypes.ts";
+import languageCatalog from "@shared/consts/languageCatalog.json";
+import { trimAudioBlob } from "../lib/trimAudio.ts";
+import { SliceSelector } from "./SliceSelector.tsx";
+
+import "@shared/ui/translationsBlock/translationsBlock.css";
+import "@shared/ui/noteSurface/noteSurface.css";
+import "./audioSurface.css";
 
 const stabburClient = new StabburClient();
+const smiaClient = new SmiaClient();
 const audioOutboxService = new AudioOutboxService();
 const recordingHistoryService = new RecordingHistoryService();
+
+const TRANSLATE_DEBOUNCE_MS = 500;
 
 const describeSource = (capture: StabburCapture): string => {
   if (capture.source.youtube) return `YouTube: ${capture.source.youtube}`;
@@ -39,20 +49,259 @@ const describeSource = (capture: StabburCapture): string => {
   return "Unknown source";
 };
 
-const statusColor: Record<RecordingHistoryEntry["status"], "success" | "warning" | "error"> = {
-  sent: "success",
-  queued: "warning",
-  failed: "error",
+function sourceLanguageName(code: string): string {
+  const match = (languageCatalog as { sourceLanguages: { code: string; name: string }[] })
+    .sourceLanguages.find((lang) => lang.code === code);
+  return match?.name ?? code;
+}
+
+const statusPip: Record<RecordingHistoryEntry["status"], string> = {
+  sent: "is-ok",
+  queued: "is-warn",
+  failed: "is-err",
 };
 
+const statusMark: Record<RecordingHistoryEntry["status"], string> = {
+  sent: "",
+  queued: "is-warn",
+  failed: "is-err",
+};
+
+const IconTrash: FC = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
+  </svg>
+);
+
+const IconChevron: FC = () => (
+  <svg className="aud-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+    <path d="m7 10 5 5 5-5" />
+  </svg>
+);
+
+const IconCopy: FC = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V5h10" />
+  </svg>
+);
+
+const IconCheck: FC = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
+// ── the optional note form ───────────────────────────────────────────
+// 7.1/7.3: the third note-authoring surface. Same `.ns` shell, same mono
+// micro-labels, same `ns-chip` types and same keycap footer as Quick Note and
+// the inline capture popup — and, new here, the same translations block.
+// Mounted only while its row is expanded, which is also what scopes the
+// translate requests to the recording actually being sent.
+interface AudioNoteFormProps {
+  settings: SettingsFormValues;
+  theme: TooltipTheme;
+  text: string;
+  context: string;
+  type: NoteTypeChoice;
+  onText: (value: string) => void;
+  onContext: (value: string) => void;
+  onType: (value: NoteTypeChoice) => void;
+  onSubmit: () => void;
+}
+
+const AudioNoteForm: FC<AudioNoteFormProps> = ({
+  settings, theme, text, context, type, onText, onContext, onType, onSubmit,
+}) => {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const blockHostRef = useRef<HTMLDivElement>(null);
+  const blockRef = useRef<TranslationsBlockHandle | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const translateAbortRef = useRef<AbortController | null>(null);
+  const textRef = useRef(text);
+  textRef.current = text;
+
+  // 3.4 / D3 / S11: the note-surface sizing governs this surface AND the
+  // translations block inside it — the block through the single `.ns-ref .tt`
+  // rule in noteSurface.css, so nothing here has to know the block exists.
+  useEffect(() => {
+    if (surfaceRef.current) applyNoteSurfaceSizing(surfaceRef.current, theme);
+  }, [theme]);
+
+  const mountBlock = useCallback(() => {
+    if (!blockHostRef.current) return;
+    const providers = settings.providers.length ? settings.providers : ["google"];
+    const targetLanguages = settings.targetLanguages.length ? settings.targetLanguages : ["en"];
+    const handle = createTranslationsBlock({ languages: targetLanguages, providers });
+    blockRef.current = handle;
+    blockHostRef.current.replaceChildren(handle.root);
+    if (!textRef.current.trim()) {
+      handle.setWaiting("waiting for text");
+    }
+  }, [settings.providers, settings.targetLanguages]);
+
+  useEffect(() => {
+    mountBlock();
+  }, [mountBlock]);
+
+  const runTranslate = useCallback(() => {
+    translateAbortRef.current?.abort();
+    if (!text.trim()) {
+      mountBlock();
+      return;
+    }
+
+    mountBlock();
+    const block = blockRef.current;
+    if (!block) return;
+
+    const abortController = new AbortController();
+    translateAbortRef.current = abortController;
+    const providers = settings.providers.length ? settings.providers : ["google"];
+    const targetLanguages = settings.targetLanguages.length ? settings.targetLanguages : ["en"];
+
+    providers.forEach((provider) => {
+      targetLanguages.forEach((lang) => {
+        smiaClient.translate({
+          text: text.trim(),
+          from: toSmiaLanguageCode(settings.sourceLanguageCode),
+          to: toSmiaLanguageCode(lang),
+          provider,
+          signal: abortController.signal,
+        }).then((result) => {
+          if (abortController.signal.aborted) return;
+          block.setCell(provider, lang, {
+            status: "ok",
+            candidates: result.candidates.map((c) => ({ text: c.text, gloss: c.context })),
+          });
+        }).catch((error) => {
+          if (abortController.signal.aborted) return;
+          if (error instanceof SmiaNotConfiguredError) {
+            block.setCell(provider, lang, { status: "not-configured" });
+            return;
+          }
+          block.setCell(provider, lang, {
+            status: "error",
+            message: (error as Error)?.message ?? "translation failed",
+          });
+        });
+      });
+    });
+  }, [mountBlock, settings.providers, settings.sourceLanguageCode, settings.targetLanguages, text]);
+
+  // Same debounce as the other two surfaces — never requested with an empty
+  // field, and the Translate control stays available for a re-request.
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!text.trim()) {
+      mountBlock();
+      return;
+    }
+    debounceRef.current = setTimeout(runTranslate, TRANSLATE_DEBOUNCE_MS);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+
+  useEffect(() => () => translateAbortRef.current?.abort(), []);
+
+  const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      onSubmit();
+    }
+  }, [onSubmit]);
+
+  const filled = Boolean(text.trim() || context.trim() || type !== NOTE_TYPE_NONE);
+
+  return (
+    <div className={`ns aud-form${filled ? " is-filled" : ""}`} ref={surfaceRef}>
+      <div className="ns-bar">
+        <span className="ns-bar__name">hover-translate · audio note</span>
+        <span className="ns-bar__rule" />
+        <span className="ns-bar__lang">{sourceLanguageName(settings.sourceLanguageCode)}</span>
+      </div>
+      <div className="ns-body">
+        <div className="ns-field">
+          <label className="ns-label">
+            Text <span style={{ textTransform: "none", letterSpacing: "normal", fontWeight: 400 }}>(optional)</span>
+          </label>
+          <textarea
+            className="ns-textarea ns-textarea--text"
+            value={text}
+            placeholder="leave blank → titled “(audio capture)”"
+            onChange={(e) => onText(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={2}
+          />
+        </div>
+
+        <div className="ns-field">
+          <label className="ns-label">
+            Context <span style={{ textTransform: "none", letterSpacing: "normal", fontWeight: 400 }}>(optional)</span>
+          </label>
+          <textarea
+            className="ns-textarea ns-textarea--context"
+            value={context}
+            onChange={(e) => onContext(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={2}
+          />
+        </div>
+
+        <div className="ns-field">
+          <label className="ns-label">Type</label>
+          <div className="ns-chips">
+            {NOTE_TYPE_CHIPS.map((option) => (
+              <button
+                type="button"
+                key={option.value}
+                className="ns-chip"
+                aria-pressed={type === option.value}
+                onClick={() => onType(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="ns-ref">
+          <div className="ns-ref__head">
+            <span className="ns-ref__title">Translations (reference only, not saved)</span>
+            <button type="button" className="ns-btn" onClick={runTranslate} disabled={!text.trim()}>
+              Translate
+            </button>
+          </div>
+          <div ref={blockHostRef} />
+        </div>
+
+        <div className="ns-keys">
+          <span><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> send</span>
+          <span><kbd>Enter</kbd> newline</span>
+          <span>blank is fine — the audio is the point</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── one local recording ──────────────────────────────────────────────
 interface LocalRecordingRowProps {
   entry: AudioOutboxEntry;
+  settings: SettingsFormValues;
+  theme: TooltipTheme;
+  expanded: boolean;
+  onToggle: () => void;
   onSent: () => void;
   onAssigned: () => void;
   onDiscarded: () => void;
 }
 
-const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssigned, onDiscarded }) => {
+const LocalRecordingRow: FC<LocalRecordingRowProps> = ({
+  entry, settings, theme, expanded, onToggle, onSent, onAssigned, onDiscarded,
+}) => {
   const notifications = useNotifications();
   const [audioUrl] = useState(() => URL.createObjectURL(entry.audio));
   const [sending, setSending] = useState(false);
@@ -70,7 +319,7 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
 
   const [noteText, setNoteText] = useState("");
   const [noteContext, setNoteContext] = useState("");
-  const [noteType, setNoteType] = useState<NoteType | "none">("none");
+  const [noteType, setNoteType] = useState<NoteTypeChoice>(NOTE_TYPE_NONE);
 
   useEffect(() => {
     return () => URL.revokeObjectURL(audioUrl);
@@ -91,10 +340,13 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
         id: entry.id,
         selected_text: text || "(audio capture)",
         source: { web: entry.tabUrl, title: entry.tabTitle },
-        type: noteType === "none" ? undefined : noteType,
+        // `none` is a sentinel, never a literal: the key is omitted so
+        // stabbur's own default-to-`word` applies.
+        type: noteType === NOTE_TYPE_NONE ? undefined : noteType,
         context_text: context || undefined,
         audio_blob: sha256,
         audio_sel_ms: [0, sliceDurationMs],
+        // D6: the translations above are reference-only and never sent.
       });
       await recordingHistoryService.add({
         id: entry.id,
@@ -176,87 +428,106 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({ entry, onSent, onAssign
     onDiscarded();
   }, [entry.id, onDiscarded]);
 
+  const sliceSeconds = ((sliceEndMs - sliceStartMs) / 1000).toFixed(1);
+  const resultTitle = noteText.trim() || "(audio capture)";
+
   return (
-    <Stack spacing={1} sx={{ paddingY: 1, borderBottom: 1, borderColor: "divider" }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center">
-        <Typography variant="body2">
-          {entry.tabTitle || "Untitled tab"} · {Math.round(entry.durationMs / 1000)}s · {new Date(entry.createdAt).toLocaleTimeString()}
-        </Typography>
-        <IconButton size="small" onClick={handleDiscard} title="Discard">
-          <DeleteIcon fontSize="small" />
-        </IconButton>
-      </Stack>
-      <audio controls src={audioUrl} style={{ width: "100%", height: 32 }} />
+    <div className={`aud-rec${expanded ? " is-open" : ""}`}>
+      <div className="aud-rec__head">
+        <button
+          type="button"
+          className="aud-rec__ttl"
+          onClick={onToggle}
+          aria-expanded={expanded}
+        >
+          <b>{entry.tabTitle || "Untitled tab"}</b>
+          <i>
+            {(entry.durationMs / 1000).toFixed(1)}s · {new Date(entry.createdAt).toLocaleTimeString()}
+          </i>
+        </button>
+        <button type="button" className="aud-iconbtn" onClick={handleDiscard} title="Discard" aria-label="Discard">
+          <IconTrash />
+        </button>
+        <button
+          type="button"
+          className="aud-iconbtn"
+          onClick={onToggle}
+          title={expanded ? "Collapse" : "Expand"}
+          aria-label={expanded ? "Collapse" : "Expand"}
+        >
+          <IconChevron />
+        </button>
+      </div>
 
-      <SliceSelector audio={entry.audio} durationMs={entry.durationMs} onChange={onSliceChange} />
+      {expanded && (
+        <div className="aud-rec__body">
+          <audio controls src={audioUrl} className="aud-player" />
 
-      <Stack spacing={1}>
-        <Typography variant="caption" color="text.secondary">
-          Optional — text, type, context. Sending blank still creates a note titled "(audio capture)".
-        </Typography>
-        <TextField
-          size="small"
-          label="Text (optional)"
-          value={noteText}
-          onChange={(e) => setNoteText(e.target.value)}
-        />
-        <TextField
-          size="small"
-          label="Context (optional)"
-          value={noteContext}
-          onChange={(e) => setNoteContext(e.target.value)}
-        />
-        <Stack direction="row" spacing={0.5} flexWrap="wrap">
-          {NOTE_TYPE_CHIPS.map((option) => (
-            <Chip
-              key={option.value}
-              size="small"
-              label={option.label}
-              color={noteType === option.value ? "primary" : "default"}
-              onClick={() => setNoteType(option.value)}
-            />
-          ))}
-        </Stack>
-      </Stack>
+          <SliceSelector audio={entry.audio} durationMs={entry.durationMs} onChange={onSliceChange} />
 
-      <Stack direction="row" spacing={2}>
-        <Button size="small" variant="contained" onClick={handleSend} disabled={sending}>
-          Send to stabbur
-        </Button>
-        <Button size="small" variant="outlined" onClick={openPicker} disabled={assigning}>
-          Assign to note…
-        </Button>
-      </Stack>
-      <Collapse in={picking}>
-        <Stack spacing={1} sx={{ paddingLeft: 2, paddingBottom: 1 }}>
-          <TextField
-            size="small"
-            label="Search draft notes"
-            value={noteQuery}
-            onChange={(e) => handleSearch(e.target.value)}
+          <AudioNoteForm
+            settings={settings}
+            theme={theme}
+            text={noteText}
+            context={noteContext}
+            type={noteType}
+            onText={setNoteText}
+            onContext={setNoteContext}
+            onType={setNoteType}
+            onSubmit={handleSend}
           />
-          <List dense>
-            {notes.map((note) => (
-              <ListItem
-                key={note.id}
-                secondaryAction={
-                  <Button size="small" disabled={assigning} onClick={() => handleAssign(note.id)}>
+
+          <div className="aud-sendbar">
+            <button type="button" className="ns-btn ns-btn--primary" onClick={handleSend} disabled={sending}>
+              {sending ? "Sending…" : `Send ${sliceSeconds}s as “${resultTitle}”`}
+            </button>
+            <button type="button" className="ns-btn" onClick={openPicker} disabled={assigning}>
+              Assign to note…
+            </button>
+          </div>
+
+          {picking && (
+            <div className="aud-picker">
+              <div className="ns-field">
+                <label className="ns-label">Search draft notes</label>
+                <input
+                  className="ns-input"
+                  value={noteQuery}
+                  onChange={(e) => handleSearch(e.target.value)}
+                />
+              </div>
+              {notes.length === 0 && <div className="aud-empty">No draft notes found.</div>}
+              {notes.map((note) => (
+                <div className="aud-pick" key={note.id}>
+                  <span className="aud-pick__body">
+                    <b>{note.text}</b>
+                    <span>{note.type}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="ns-btn"
+                    disabled={assigning}
+                    onClick={() => handleAssign(note.id)}
+                  >
                     Assign
-                  </Button>
-                }
-              >
-                <ListItemText primary={note.text} secondary={note.type} />
-              </ListItem>
-            ))}
-          </List>
-        </Stack>
-      </Collapse>
-    </Stack>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 };
 
+// ── the page ─────────────────────────────────────────────────────────
 const AttachAudioPage: FC = () => {
   const notifications = useNotifications();
+  const { get } = useStorage();
+
+  const [settings, setSettings] = useState<SettingsFormValues>(initialFormValues);
+  const [theme, setTheme] = useState<TooltipTheme>(defaultTooltipTheme);
 
   const [recording, setRecording] = useState(false);
   const [recordingTabTitle, setRecordingTabTitle] = useState<string | undefined>();
@@ -264,6 +535,16 @@ const AttachAudioPage: FC = () => {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [localRecordings, setLocalRecordings] = useState<AudioOutboxEntry[]>([]);
   const [history, setHistory] = useState<RecordingHistoryEntry[]>([]);
+  // One row expanded at a time (mockup Piece 2, state 8) — which also means
+  // one decoded waveform and one translate fan-out at a time.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    get<SettingsFormValues>("settings", "sync").then((stored) => {
+      if (stored) setSettings(stored);
+    });
+    get<unknown>("tooltipTheme", "sync").then((stored) => setTheme(normalizeTooltipTheme(stored)));
+  }, [get]);
 
   const refreshStatus = useCallback(() => {
     chrome.runtime.sendMessage({ action: "getTabRecordingStatus" }, (response: { recording: boolean; tabTitle?: string; elapsedMs?: number }) => {
@@ -290,6 +571,12 @@ const AttachAudioPage: FC = () => {
   const refreshHistory = useCallback(async () => {
     setHistory(await recordingHistoryService.getAll());
   }, []);
+
+  const afterRowLeft = useCallback(() => {
+    setExpandedId(null);
+    refreshLocalRecordings();
+    refreshHistory();
+  }, [refreshLocalRecordings, refreshHistory]);
 
   useEffect(() => {
     refreshStatus();
@@ -384,143 +671,153 @@ const AttachAudioPage: FC = () => {
 
   return (
     <Page title="Audio">
-      <Stack spacing={2} sx={{ marginTop: 2 }}>
-        <Typography variant="subtitle2">Recording</Typography>
-        <Stack direction="row" spacing={1} alignItems="center">
-          {recording && <FiberManualRecordIcon color="error" fontSize="small" />}
-          <Typography variant="body2" color={recording ? "error" : "text.secondary"}>
+      {/* The page root is an `.ns`, so every structure below draws on the note
+          surface's token set (7.1/7.4). The optional note form inside each
+          expanded row is a nested, separately sized `.ns`. */}
+      <div className="ns aud-page">
+        <div className="aud-sect"><span className="ns-label" style={{ marginBottom: 0 }}>Recording</span></div>
+        <div className={`aud-status${recording ? " is-live" : ""}`}>
+          {recording && <span className="aud-dot" aria-hidden="true" />}
+          <span className="aud-status__txt">
             {recording
-              ? `Recording "${recordingTabTitle ?? "this tab"}" — ${Math.floor(elapsedMs / 1000)}s`
+              ? `Recording “${recordingTabTitle ?? "this tab"}”`
               : "Not recording"}
-          </Typography>
-        </Stack>
-        <Button
-          variant={recording ? "outlined" : "contained"}
-          color={recording ? "error" : "primary"}
-          onClick={handleToggleRecording}
-          disabled={toggling}
-        >
-          {recording ? "Stop recording" : "Start recording"}
-        </Button>
-        <Typography variant="caption" color="text.secondary">
-          Records the active tab's audio for as long as you like. Stopping saves it locally — nothing
-          is sent anywhere until you choose to, below.
-        </Typography>
+          </span>
+          {recording && <span className="aud-clock">{Math.floor(elapsedMs / 1000)}s</span>}
+        </div>
+        <div className="aud-sendbar">
+          <button
+            type="button"
+            className={`ns-btn${recording ? "" : " ns-btn--primary"}`}
+            onClick={handleToggleRecording}
+            disabled={toggling}
+          >
+            {recording ? "Stop recording" : "Start recording"}
+          </button>
+          <span className="ns-hint">
+            Records the active tab for as long as you like — nothing is sent until you choose to.
+          </span>
+        </div>
 
-        <Divider />
-        <Typography variant="subtitle2">Local recordings — not sent yet</Typography>
-        {localRecordings.length === 0 && (
-          <Typography color="text.secondary" variant="body2">Nothing recorded yet.</Typography>
+        <hr className="aud-rule" />
+        <div className="aud-sect">
+          <span className="ns-label" style={{ marginBottom: 0 }}>Local recordings — not sent yet</span>
+          {localRecordings.length > 1 && <span className="aud-badge-n">{localRecordings.length}</span>}
+        </div>
+        {localRecordings.length === 0 && <div className="aud-empty">Nothing recorded yet.</div>}
+        {localRecordings.map((entry) => (
+          <LocalRecordingRow
+            key={entry.id}
+            entry={entry}
+            settings={settings}
+            theme={theme}
+            expanded={expandedId === entry.id}
+            onToggle={() => setExpandedId(expandedId === entry.id ? null : entry.id)}
+            onSent={afterRowLeft}
+            onAssigned={afterRowLeft}
+            onDiscarded={afterRowLeft}
+          />
+        ))}
+        {localRecordings.length > 1 && (
+          <div className="aud-empty">
+            Only one row expands at a time — expanding another collapses this one.
+          </div>
         )}
-        <Stack>
-          {localRecordings.map((entry) => (
-            <LocalRecordingRow
-              key={entry.id}
-              entry={entry}
-              onSent={refreshLocalRecordings}
-              onAssigned={refreshLocalRecordings}
-              onDiscarded={refreshLocalRecordings}
-            />
-          ))}
-        </Stack>
 
-        <Divider />
-        <Typography variant="subtitle2">Sent</Typography>
-        {history.length === 0 && (
-          <Typography color="text.secondary" variant="body2">Nothing sent yet.</Typography>
-        )}
-        <List dense>
-          {history.map((entry) => (
-            <ListItem key={entry.id} disableGutters sx={{ display: "block" }}>
-              <ListItemText
-                primary={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>{entry.tabTitle || "Untitled tab"}</span>
-                    <Chip size="small" label={entry.action === "assigned" ? "assigned to note" : "captured"} />
-                    <Chip size="small" label={entry.status} color={statusColor[entry.status]} />
-                  </Stack>
-                }
-                secondary={
-                  entry.status === "failed"
-                    ? entry.errorMessage
-                    : `${entry.durationMs ? Math.round(entry.durationMs / 1000) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}`
-                }
-              />
+        <hr className="aud-rule" />
+        <div className="aud-sect"><span className="ns-label" style={{ marginBottom: 0 }}>Sent</span></div>
+        {history.length === 0 && <div className="aud-empty">Nothing sent yet.</div>}
+        {history.map((entry) => (
+          <div className="aud-sent" key={entry.id}>
+            <span className={`aud-sent__mark ${statusMark[entry.status]}`}>
+              <IconCheck />
+            </span>
+            <span className="aud-sent__body">
+              <b>{entry.tabTitle || "Untitled tab"}</b>
+              <span className="aud-sub">
+                {entry.status === "failed"
+                  ? entry.errorMessage
+                  : `${entry.durationMs ? (entry.durationMs / 1000).toFixed(1) : "?"}s · ${new Date(entry.createdAt).toLocaleString()}`}
+              </span>
+              <span className="aud-pips">
+                <span className={`aud-pip ${statusPip[entry.status]}`}>{entry.status}</span>
+                <span className="aud-pip">
+                  {entry.action === "assigned" ? "assigned to note" : "captured"}
+                </span>
+              </span>
               {entry.sha256 && (
-                <Stack direction="row" spacing={0.5} alignItems="center" sx={{ marginTop: 0.5 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontFamily: "monospace", wordBreak: "break-all" }}
-                  >
-                    sha256: {entry.sha256}
-                  </Typography>
-                  <IconButton
-                    size="small"
+                <span className="aud-hashrow">
+                  <span className="aud-mono">sha256: {entry.sha256}</span>
+                  <button
+                    type="button"
+                    className="aud-iconbtn"
                     title="Copy hash"
+                    aria-label="Copy hash"
                     onClick={() => navigator.clipboard.writeText(entry.sha256!)}
                   >
-                    <ContentCopyIcon sx={{ fontSize: 14 }} />
-                  </IconButton>
-                </Stack>
+                    <IconCopy />
+                  </button>
+                </span>
               )}
-            </ListItem>
-          ))}
-        </List>
+            </span>
+          </div>
+        ))}
 
-        <Divider />
-        <Typography variant="subtitle2">Re-home audio to a different note</Typography>
-        <Alert severity="info">
+        <hr className="aud-rule" />
+        <div className="aud-sect">
+          <span className="ns-label" style={{ marginBottom: 0 }}>Re-home audio to a different note</span>
+        </div>
+        <div className="aud-info">
           A sent recording is already attached to its own note automatically — this list is only for
           the rare case where that note's audio was cleared or reassigned and the recording needs a
           new home.
-        </Alert>
+        </div>
         {!loadingCaptures && captures.length === 0 && (
-          <Typography color="text.secondary" variant="body2">Nothing needs re-homing.</Typography>
+          <div className="aud-empty">Nothing needs re-homing.</div>
         )}
-        <List>
-          {captures.map((capture) => (
-            <Stack key={capture.id}>
-              <ListItem
-                secondaryAction={
-                  <Button size="small" onClick={() => openPicker(capture.id)}>
-                    Attach…
-                  </Button>
-                }
-              >
-                <ListItemText
-                  primary={describeSource(capture)}
-                  secondary={new Date(capture.created_at).toLocaleString()}
-                />
-              </ListItem>
-              <Collapse in={pickingFor === capture.id}>
-                <Stack spacing={1} sx={{ paddingLeft: 2, paddingBottom: 2 }}>
-                  <TextField
-                    size="small"
-                    label="Search draft notes"
+        {captures.map((capture) => (
+          <div key={capture.id}>
+            <div className="aud-pick">
+              <span className="aud-pick__body">
+                <b>{describeSource(capture)}</b>
+                <span>{new Date(capture.created_at).toLocaleString()}</span>
+              </span>
+              <button type="button" className="ns-btn" onClick={() => openPicker(capture.id)}>
+                Attach…
+              </button>
+            </div>
+            {pickingFor === capture.id && (
+              <div className="aud-picker">
+                <div className="ns-field">
+                  <label className="ns-label">Search draft notes</label>
+                  <input
+                    className="ns-input"
                     value={noteQuery}
                     onChange={(e) => handleSearch(e.target.value)}
                   />
-                  <List dense>
-                    {notes.map((note) => (
-                      <ListItem
-                        key={note.id}
-                        secondaryAction={
-                          <Button size="small" disabled={attaching} onClick={() => handleAttach(note.id)}>
-                            Attach
-                          </Button>
-                        }
-                      >
-                        <ListItemText primary={note.text} secondary={note.type} />
-                      </ListItem>
-                    ))}
-                  </List>
-                </Stack>
-              </Collapse>
-            </Stack>
-          ))}
-        </List>
-      </Stack>
+                </div>
+                {notes.length === 0 && <div className="aud-empty">No draft notes found.</div>}
+                {notes.map((note) => (
+                  <div className="aud-pick" key={note.id}>
+                    <span className="aud-pick__body">
+                      <b>{note.text}</b>
+                      <span>{note.type}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="ns-btn"
+                      disabled={attaching}
+                      onClick={() => handleAttach(note.id)}
+                    >
+                      Attach
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </Page>
   );
 };

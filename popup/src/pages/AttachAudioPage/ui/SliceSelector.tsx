@@ -1,14 +1,9 @@
-import { FC, useCallback, useEffect, useRef, useState } from "react";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import TextField from "@mui/material/TextField";
-import Button from "@mui/material/Button";
-import Alert from "@mui/material/Alert";
+import { FC, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { computeWaveformPeaks } from "../lib/trimAudio.ts";
 
 const BUCKET_COUNT = 160;
-const CANVAS_HEIGHT = 56;
+const CANVAS_HEIGHT = 66;
 
 function formatSeconds(ms: number): string {
   return (ms / 1000).toFixed(1);
@@ -23,6 +18,11 @@ interface SliceSelectorProps {
 // Design T4/6.1-6.3: a waveform in a 380-550px column, drag handles plus
 // numeric in/out fields defaulting to the full extent (A18), the
 // unselected remainder shown hatched, and a selection-only playhead (A19).
+//
+// sizing-and-surface-fixes 7.2: restyled onto the `ns-*`/`aud-*` language of
+// audioSurface.css — the behaviour below (160-bucket decoded waveform, the
+// two range handles, the numeric in/out fields, the full-extent default, the
+// selection-only preview, the trim warning) is unchanged.
 export const SliceSelector: FC<SliceSelectorProps> = ({ audio, durationMs, onChange }) => {
   const [peaks, setPeaks] = useState<number[] | null>(null);
   const [startMs, setStartMs] = useState(0);
@@ -30,6 +30,7 @@ export const SliceSelector: FC<SliceSelectorProps> = ({ audio, durationMs, onCha
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const [playingSelection, setPlayingSelection] = useState(false);
+  const uid = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -110,58 +111,66 @@ export const SliceSelector: FC<SliceSelectorProps> = ({ audio, durationMs, onCha
   const isTrimmed = startMs > 0 || endMs < durationMs;
 
   return (
-    <Stack spacing={1}>
+    <div className="aud-slice">
       <canvas
         ref={canvasRef}
+        className="aud-wave"
         width={520}
         height={CANVAS_HEIGHT}
-        style={{ width: "100%", maxWidth: 520, height: CANVAS_HEIGHT, borderRadius: 4, background: "rgba(0,0,0,0.03)" }}
       />
-      <Stack direction="row" spacing={1} alignItems="center">
+      <div className="aud-handles">
         <input
           type="range"
+          aria-label="Slice start"
           min={0}
           max={durationMs}
           value={startMs}
           onChange={(e) => setStartMs(Math.min(Number(e.target.value), endMs - 100))}
-          style={{ flex: 1 }}
         />
         <input
           type="range"
+          aria-label="Slice end"
           min={0}
           max={durationMs}
           value={endMs}
           onChange={(e) => setEndMs(Math.max(Number(e.target.value), startMs + 100))}
-          style={{ flex: 1 }}
         />
-      </Stack>
-      <Stack direction="row" spacing={2} alignItems="center">
-        <TextField
-          size="small"
-          label="Start (s)"
-          value={formatSeconds(startMs)}
-          onChange={(e) => handleStartField(e.target.value)}
-          sx={{ width: 100 }}
-        />
-        <TextField
-          size="small"
-          label="End (s)"
-          value={formatSeconds(endMs)}
-          onChange={(e) => handleEndField(e.target.value)}
-          sx={{ width: 100 }}
-        />
-        <Typography variant="body2" color="text.secondary">
-          {formatSeconds(endMs - startMs)}s selected
-        </Typography>
-        <Button size="small" variant="text" onClick={playSelection} disabled={playingSelection}>
+      </div>
+      <div className="aud-tcrow">
+        <span className="aud-tcfield">
+          <label htmlFor={`${uid}-in`}>in</label>
+          <input
+            id={`${uid}-in`}
+            value={formatSeconds(startMs)}
+            onChange={(e) => handleStartField(e.target.value)}
+          />
+        </span>
+        <span className="aud-tcfield">
+          <label htmlFor={`${uid}-out`}>out</label>
+          <input
+            id={`${uid}-out`}
+            value={formatSeconds(endMs)}
+            onChange={(e) => handleEndField(e.target.value)}
+          />
+        </span>
+        <span className="aud-dur">
+          {formatSeconds(endMs - startMs)}s {isTrimmed ? "slice" : "· whole"}
+        </span>
+      </div>
+      <div className="aud-sendbar">
+        <button type="button" className="ns-btn" onClick={playSelection} disabled={playingSelection}>
           Play selection
-        </Button>
-      </Stack>
+        </button>
+      </div>
       {isTrimmed && (
-        <Alert severity="warning" sx={{ paddingY: 0 }}>
-          Only the selected {formatSeconds(endMs - startMs)}s will be kept — the rest is discarded on send.
-        </Alert>
+        <div className="aud-warn">
+          <span aria-hidden="true">⚠</span>
+          <span>
+            <b>Only the selected {formatSeconds(endMs - startMs)}s will be kept</b> — the rest is
+            discarded on send.
+          </span>
+        </div>
       )}
-    </Stack>
+    </div>
   );
 };
