@@ -218,7 +218,6 @@ export class InlineCaptureSurfaceService {
       const providers = state.settings.providers.length ? state.settings.providers : ["google"];
       const targetLanguages = state.settings.targetLanguages.length ? state.settings.targetLanguages : ["en"];
       const handle = createTranslationsBlock({
-        sourceText: text.trim() || "—",
         languages: targetLanguages,
         providers,
       });

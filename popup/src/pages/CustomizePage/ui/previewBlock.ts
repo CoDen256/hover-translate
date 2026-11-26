@@ -11,7 +11,6 @@ const PREVIEW_LANGUAGES = ["en", "de"];
 
 export function mountPreviewBlock(host: HTMLElement): TranslationsBlockHandle {
   const handle = createTranslationsBlock({
-    sourceText: "komme i vei",
     languages: PREVIEW_LANGUAGES,
     providers: PREVIEW_PROVIDERS,
   });

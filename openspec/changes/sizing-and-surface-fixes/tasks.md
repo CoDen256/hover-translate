@@ -57,11 +57,11 @@ constraint everything else inherits.
 
 ## 4. The tooltip's header row
 
-- [ ] 4.1 Remove the `chead` / `tt-src` row
+- [x] 4.1 Remove the `chead` / `tt-src` row
       (`buildTranslationsBlock.ts:138-142`) and its CSS.
-- [ ] 4.2 Rehome the `smia unreachable` fallback tag (design T2); it must stay
+- [x] 4.2 Rehome the `smia unreachable` fallback tag (design T2); it must stay
       visible in the fallback state.
-- [ ] 4.3 Confirm `positionTooltip`'s measurement and clamping still hold with
+- [x] 4.3 Confirm `positionTooltip`'s measurement and clamping still hold with
       the shorter surface.
 
 ## 5. The capture surface's close button

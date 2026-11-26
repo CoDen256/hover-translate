@@ -97,11 +97,11 @@ export class TooltipService {
     tooltip.className = TOOLTIP_CLASS;
     tooltip.style.visibility = "hidden";
 
-    // D1/D2/D3: one fixed absolute scale, band-and-chip layout, the same
-    // markup and CSS the inline note surfaces reuse — no page/caption
-    // inheritance anywhere in this block.
+    // D2/D3: the band-and-chip layout, the same markup and CSS the inline
+    // note surfaces reuse, sized from the operator's own tooltip scale — no
+    // page/caption inheritance anywhere in this block. The hovered text is
+    // not repeated inside it (sizing-and-surface-fixes D4).
     const block = createTranslationsBlock({
-      sourceText: textToTranslate,
       languages: targetLanguages,
       providers,
     });

@@ -84,7 +84,6 @@ const QuickNotePage: FC = () => {
     const providers = settings.providers.length ? settings.providers : ["google"];
     const targetLanguages = settings.targetLanguages.length ? settings.targetLanguages : ["en"];
     const handle = createTranslationsBlock({
-      sourceText: textRef.current.trim() || "—",
       languages: targetLanguages,
       providers,
     });

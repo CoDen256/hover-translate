@@ -17,7 +17,9 @@ export type TranslationsBlockCellState =
   | { status: "not-configured" };
 
 export interface TranslationsBlockOptions {
-  sourceText: string;
+  // D4: the hovered text is NOT repeated inside the block — the cursor is on
+  // the word and the note surfaces carry it in their own text field — so the
+  // block is given only what it renders.
   languages: string[];
   providers: string[];
 }
@@ -138,12 +140,6 @@ export function createTranslationsBlock(options: TranslationsBlockOptions): Tran
   // that rule by specificity and strand the note surfaces at a fixed width.
   const root = el("div", "tt tt-h");
 
-  const chead = el("div", "tt-chead");
-  const src = el("div", "tt-src");
-  src.appendChild(el("b", undefined, options.sourceText));
-  chead.appendChild(src);
-  root.appendChild(chead);
-
   const bandsHost = el("div");
   root.appendChild(bandsHost);
 
@@ -166,8 +162,14 @@ export function createTranslationsBlock(options: TranslationsBlockOptions): Tran
     },
     collapseToFallback(label: string): TranslationsBlockFallbackHandle {
       if (!fallbackStacks) {
-        const tag = el("span", "tt-fb", "smia unreachable");
-        chead.appendChild(tag);
+        // T2: the fallback tag used to live in the deleted header row. It now
+        // sits in a status strip BELOW the last band, which exists only when
+        // there is a state to report — so a normal tooltip starts and ends on
+        // a language band, and the fallback is still stated without
+        // interaction (H2).
+        const foot = el("div", "tt-foot");
+        foot.appendChild(el("span", "tt-fb", "smia unreachable"));
+        root.appendChild(foot);
 
         fallbackStacks = new Map<string, HTMLElement>();
         bandsHost.replaceChildren();
