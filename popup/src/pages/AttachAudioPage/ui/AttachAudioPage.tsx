@@ -430,6 +430,11 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({
 
   const sliceSeconds = ((sliceEndMs - sliceStartMs) / 1000).toFixed(1);
   const resultTitle = noteText.trim() || "(audio capture)";
+  // The mockup's narrow-width treatment: the trim fact is restated as the
+  // send button's own helper line, so the decision point carries it even
+  // though the amber warning lives up in the slice selector.
+  const discardedMs = entry.durationMs - (sliceEndMs - sliceStartMs);
+  const discarded = discardedMs > 100 ? (discardedMs / 1000).toFixed(1) : null;
 
   return (
     <div className={`aud-rec${expanded ? " is-open" : ""}`}>
@@ -484,6 +489,7 @@ const LocalRecordingRow: FC<LocalRecordingRowProps> = ({
             <button type="button" className="ns-btn" onClick={openPicker} disabled={assigning}>
               Assign to note…
             </button>
+            {discarded && <span className="ns-hint">{discarded}s discarded</span>}
           </div>
 
           {picking && (
