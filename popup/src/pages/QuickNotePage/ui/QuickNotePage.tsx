@@ -15,6 +15,9 @@ import {
   createTranslationsBlock,
   TranslationsBlockHandle,
 } from "@shared/ui/translationsBlock/buildTranslationsBlock.ts";
+import { TooltipTheme } from "@shared/types/settings.ts";
+import { defaultTooltipTheme } from "@shared/consts/defaultValues.ts";
+import { applyNoteSurfaceSizing, normalizeTooltipTheme } from "@shared/ui/surfaceSizing.ts";
 
 import "@shared/ui/translationsBlock/translationsBlock.css";
 import "@shared/ui/noteSurface/noteSurface.css";
@@ -49,6 +52,9 @@ const QuickNotePage: FC = () => {
   const [saving, setSaving] = useState(false);
   const [textMissing, setTextMissing] = useState(false);
 
+  const [theme, setTheme] = useState<TooltipTheme>(defaultTooltipTheme);
+
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const blockHostRef = useRef<HTMLDivElement>(null);
   const blockRef = useRef<TranslationsBlockHandle | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -61,6 +67,17 @@ const QuickNotePage: FC = () => {
       if (stored) setSettings(stored);
     });
   }, [get]);
+
+  // D3: the note-surface sizing governs this surface AND the translations
+  // block inside it — the block through the one `.ns-ref .tt` rule, so
+  // nothing here has to know the block exists.
+  useEffect(() => {
+    get<unknown>("tooltipTheme", "sync").then((stored) => setTheme(normalizeTooltipTheme(stored)));
+  }, [get]);
+
+  useEffect(() => {
+    if (surfaceRef.current) applyNoteSurfaceSizing(surfaceRef.current, theme);
+  }, [theme]);
 
   const mountBlock = useCallback(() => {
     if (!blockHostRef.current) return;
@@ -185,7 +202,7 @@ const QuickNotePage: FC = () => {
 
   return (
     <Page title="Quick Note">
-      <div className="ns" style={{ marginTop: 16 }}>
+      <div className="ns" ref={surfaceRef} style={{ marginTop: 16 }}>
         <div className="ns-bar">
           <span className="ns-bar__name">hover-translate · note</span>
           <span className="ns-bar__rule" />

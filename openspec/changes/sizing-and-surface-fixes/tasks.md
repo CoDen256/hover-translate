@@ -42,13 +42,17 @@ constraint everything else inherits.
 
 ## 3. Applying the sizing everywhere the block appears
 
-- [ ] 3.1 Apply the tooltip scale where the block is the tooltip
+- [x] 3.1 Apply the tooltip scale where the block is the tooltip
       (`tooltipService.applyTooltipSize`).
-- [ ] 3.2 Apply the note-surface scale where the block is mounted inside the
+- [x] 3.2 Apply the note-surface scale where the block is mounted inside the
       inline capture surface.
-- [ ] 3.3 Apply it in Quick Note.
+- [x] 3.3 Apply it in Quick Note.
 - [ ] 3.4 Apply it in the audio send form (which gains the block in task 6).
-- [ ] 3.5 Confirm the caption-size independence still holds at every
+      *Seam left open by group 3: the `.ns-ref .tt` bridging rule plus
+      `applyNoteSurfaceSizing()` on the form's `.ns` root is all the audio
+      wave needs — nothing further can be done until the form mounts the
+      block (task 7.3), and that page is owned by a later wave.*
+- [x] 3.5 Confirm the caption-size independence still holds at every
       configured size — Package 1's headline fix must not regress.
 
 ## 4. The tooltip's header row
