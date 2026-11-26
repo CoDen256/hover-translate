@@ -103,7 +103,7 @@ constraint everything else inherits.
       translations for its text as the other two surfaces do, sending none.
 - [ ] 7.4 Decide whether the structural MUI lists — Sent history, Re-home
       audio — are rebuilt or kept (design T3).
-- [ ] 7.5 Collapse the three independent note-type declarations
+- [x] 7.5 Collapse the three independent note-type declarations
       (`AttachAudioPage.tsx:29-36` with six entries, `QuickNotePage.tsx:22-28`
       and `inlineCaptureSurfaceService.ts:29-35` with five) into one shared
       list.

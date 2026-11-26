@@ -9,6 +9,8 @@ import { StabburClient } from "@shared/services/StabburClient.ts";
 import { SmiaClient } from "@shared/translators/SmiaClient.ts";
 import { toSmiaLanguageCode, toStabburSourceLang } from "@shared/consts/languageMapping.ts";
 import { NoteType } from "@shared/types/stabbur.ts";
+// 7.5: one shared note-type list across all three note surfaces.
+import { NOTE_TYPE_OPTIONS } from "@shared/consts/noteTypes.ts";
 import { SmiaNotConfiguredError } from "@shared/types/smia.ts";
 import languageCatalog from "@shared/consts/languageCatalog.json";
 import {
@@ -21,14 +23,6 @@ import { applyNoteSurfaceSizing, normalizeTooltipTheme } from "@shared/ui/surfac
 
 import "@shared/ui/translationsBlock/translationsBlock.css";
 import "@shared/ui/noteSurface/noteSurface.css";
-
-const NOTE_TYPE_OPTIONS: { value: NoteType; label: string }[] = [
-  { value: "word", label: "Word" },
-  { value: "expression", label: "Expression" },
-  { value: "listening", label: "Listening" },
-  { value: "pronunciation", label: "Pronunciation" },
-  { value: "grammar", label: "Grammar" },
-];
 
 const stabburClient = new StabburClient();
 const smiaClient = new SmiaClient();

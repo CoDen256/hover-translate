@@ -5,6 +5,8 @@ import {
   TranslationsBlockHandle,
 } from "../../common/ui/translationsBlock/buildTranslationsBlock.ts";
 import { CaptureSource, NoteType } from "../../common/types/stabbur.ts";
+// 7.5: one shared note-type list across all three note surfaces.
+import { NOTE_TYPE_OPTIONS } from "../../common/consts/noteTypes.ts";
 import { SmiaClient } from "../../common/translators/SmiaClient.ts";
 import { SmiaNotConfiguredError } from "../../common/types/smia.ts";
 import { toSmiaLanguageCode } from "../../common/consts/languageMapping.ts";
@@ -26,14 +28,6 @@ export type CaptureConfirmHandler = (payload: {
   source: CaptureSource;
   type: NoteType;
 }) => void;
-
-const NOTE_TYPE_OPTIONS: { value: NoteType; label: string }[] = [
-  { value: "word", label: "Word" },
-  { value: "expression", label: "Expression" },
-  { value: "listening", label: "Listening" },
-  { value: "pronunciation", label: "Pronunciation" },
-  { value: "grammar", label: "Grammar" },
-];
 
 const TRANSLATE_DEBOUNCE_MS = 400;
 

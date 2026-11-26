@@ -25,15 +25,9 @@ import { AudioOutboxEntry } from "@shared/types/outbox.ts";
 import { RecordingHistoryEntry } from "@shared/types/recordingHistory.ts";
 import { trimAudioBlob } from "../lib/trimAudio.ts";
 import { SliceSelector } from "./SliceSelector.tsx";
-
-const NOTE_TYPE_CHIPS: { value: NoteType | "none"; label: string }[] = [
-  { value: "none", label: "None" },
-  { value: "word", label: "Word" },
-  { value: "expression", label: "Expression" },
-  { value: "listening", label: "Listening" },
-  { value: "pronunciation", label: "Pronunciation" },
-  { value: "grammar", label: "Grammar" },
-];
+// 7.5: the one shared note-type list. `none` is this surface only —
+// choosing it omits the `type` key so stabbur defaults to `word`.
+import { NOTE_TYPE_OPTIONS_WITH_NONE as NOTE_TYPE_CHIPS } from "@shared/consts/noteTypes.ts";
 
 const stabburClient = new StabburClient();
 const audioOutboxService = new AudioOutboxService();
