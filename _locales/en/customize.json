@@ -1,23 +1,44 @@
 {
   "pageTitle": "Customize",
   "tabLabel": "Customize",
-  "actions": {
-    "reset": {
-      "text": "Reset",
-      "tooltip": "Reset customization settings"
+  "units": {
+    "px": "px"
+  },
+  "groups": {
+    "tooltip": {
+      "name": "Tooltip",
+      "why": "read at a distance, over video",
+      "previewLabel": "preview — over video"
+    },
+    "note": {
+      "name": "Note surfaces",
+      "why": "read up close, while typing",
+      "previewLabel": "preview — inline capture popup"
     }
   },
   "fields": {
-    "size": {
-      "label": "Tooltip size",
-      "tooltip": "The size of the translation tooltip and the inline note's translations block"
+    "textSize": {
+      "label": "text size",
+      "tooltipAria": "Tooltip text size in pixels",
+      "noteAria": "Note surface text size in pixels"
+    },
+    "width": {
+      "label": "width",
+      "tooltipAria": "Tooltip width in pixels",
+      "noteAria": "Note surface width in pixels"
     }
   },
-  "modals": {
+  "preview": {
+    "rendered": "rendered",
+    "oneToOne": "1:1",
+    "shownAt": "{{percent}}%"
+  },
+  "reaches": "The size you set for note surfaces applies to the translations block wherever it appears — the inline capture popup, Quick Note and the audio send form. The tooltip size applies where the block is the hover tooltip.",
+  "actions": {
     "reset": {
-      "title": "Reset to default customization settings?",
-      "description": "This will restore all customization settings to their default values.",
-      "action": "Reset"
+      "text": "Reset to defaults",
+      "tooltip": "Restore all four values to 13px / 400px",
+      "note": "13 px · 400 px · both surfaces"
     }
   }
 }

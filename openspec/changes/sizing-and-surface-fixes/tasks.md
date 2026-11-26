@@ -30,13 +30,13 @@ constraint everything else inherits.
 - [x] 2.2 Decide and implement the migration from a stored
       `{size: "small"|"medium"|"large"}` and from the pre-Package-1 eight-field
       theme (design T4).
-- [ ] 2.3 Rebuild the Customize page as four sliders in two labelled groups,
+- [x] 2.3 Rebuild the Customize page as four sliders in two labelled groups,
       in the `ns-*` language, with each slider showing its value.
-- [ ] 2.4 Build the two live previews, driven by the same scale properties the
+- [x] 2.4 Build the two live previews, driven by the same scale properties the
       real surfaces use — not a reimplementation.
-- [ ] 2.5 Make reset restore all four defaults and update both previews.
-- [ ] 2.6 Verify the page at 380px, the narrow end of the popup.
-- [ ] 2.7 Update the locale strings — the current one promises the setting
+- [x] 2.5 Make reset restore all four defaults and update both previews.
+- [x] 2.6 Verify the page at 380px, the narrow end of the popup.
+- [x] 2.7 Update the locale strings — the current one promises the setting
       covers "the inline note's translations block", which only becomes true
       in task 3.
 
