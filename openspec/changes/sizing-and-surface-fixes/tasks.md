@@ -6,28 +6,28 @@ constraint everything else inherits.
 
 ## 1. The scale mechanism
 
-- [ ] 1.1 Decide and implement the scale property's derivation (design T1).
+- [x] 1.1 Decide and implement the scale property's derivation (design T1).
       One value per surface; every intermediate size reachable; the default
       must render byte-for-byte as today's 13px / 400px.
-- [ ] 1.2 Replace the `.tt-size-sm/-md/-lg` blocks
+- [x] 1.2 Replace the `.tt-size-sm/-md/-lg` blocks
       (`translationsBlock.css:204-242`) with sizes derived from that property.
-- [ ] 1.3 Make the metrics that are currently fixed derive from it too: the
+- [x] 1.3 Make the metrics that are currently fixed derive from it too: the
       `--tt-max` clamp (`buildTranslationsBlock.ts:136`), the `--tt-gut`
       provider gutter (currently never set, so always 52px), the 30px
       language column, and the band padding and gaps.
-- [ ] 1.4 Do the same for the note surface's own scale in
+- [x] 1.4 Do the same for the note surface's own scale in
       `noteSurface.css` — its 9–13.5px type set, its `11px` body padding, and
       the `-11px` negative margins on `.ns-ref` that are coupled to it.
-- [ ] 1.5 Remove the duplicated `400` width literal: `noteSurface.css:296` and
+- [x] 1.5 Remove the duplicated `400` width literal: `noteSurface.css:296` and
       `popoverWidth = 400` in `inlineCaptureSurfaceService.ts:359` must read
       one configured value, not two constants.
 
 ## 2. The four settings and the Customize page
 
-- [ ] 2.1 Replace `TooltipTheme`'s single `size` enum with the four values
+- [x] 2.1 Replace `TooltipTheme`'s single `size` enum with the four values
       (tooltip text size, tooltip width, note surface text size, note surface
       width) and their defaults in `settings.ts` / `defaultValues.ts`.
-- [ ] 2.2 Decide and implement the migration from a stored
+- [x] 2.2 Decide and implement the migration from a stored
       `{size: "small"|"medium"|"large"}` and from the pre-Package-1 eight-field
       theme (design T4).
 - [ ] 2.3 Rebuild the Customize page as four sliders in two labelled groups,

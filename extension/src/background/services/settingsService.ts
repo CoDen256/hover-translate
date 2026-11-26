@@ -1,7 +1,8 @@
 import { SettingsMigrationsService } from "./settingsMigrationsService.ts";
 import { StorageService } from "../../common/services/storageService.ts";
 import { defaultSettings, defaultTooltipTheme } from "../../common/consts/defaultValues.ts";
-import type { Settings, TooltipTheme } from "../../common/types/settings.ts";
+import type { Settings } from "../../common/types/settings.ts";
+import { isCurrentTooltipThemeShape, normalizeTooltipTheme } from "../../common/ui/surfaceSizing.ts";
 import languageCatalog from "../../common/consts/languageCatalog.json";
 
 export class SettingsService {
@@ -70,14 +71,17 @@ export class SettingsService {
     this.storageService.set("settingsVersion", SettingsService.SETTINGS_VERSION, "sync");
   }
 
-  // A legacy stored theme (the eight-field YouTube-mirroring shape, D1) is
-  // discarded rather than migrated — there is nothing in the new one-field
-  // shape for it to migrate into. A theme already in the new shape is left
-  // untouched.
+  // T4: a stored `{size: "small"|"medium"|"large"}` is MAPPED onto the px
+  // size that step actually rendered at (11/13/16) rather than discarded —
+  // an operator who chose Large keeps a large tooltip. The eight-field
+  // YouTube-mirroring shape still resolves to the defaults, since it carries
+  // no size these four controls can use. Normalising also clamps any
+  // out-of-range number a hand-edited or future value might hold.
   private async migrateTooltipTheme() {
-    const currentTooltipTheme = await this.storageService.get<TooltipTheme | Record<string, unknown>>("tooltipTheme", "sync");
-    if (!currentTooltipTheme || "useYouTubeSettings" in currentTooltipTheme || !("size" in currentTooltipTheme)) {
-      await this.initializeDefaultTooltipTheme();
+    const stored = await this.storageService.get<unknown>("tooltipTheme", "sync");
+    const normalized = normalizeTooltipTheme(stored);
+    if (!stored || !isCurrentTooltipThemeShape(stored)) {
+      this.storageService.set("tooltipTheme", normalized, "sync");
     }
   }
 

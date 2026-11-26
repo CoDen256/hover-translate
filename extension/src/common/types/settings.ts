@@ -19,10 +19,24 @@ export interface Settings {
   showNotifications: boolean;
 }
 
-export type TooltipSize = "small" | "medium" | "large";
+// The named size steps an earlier version offered. Kept only so a stored
+// value in that shape can be recognised and mapped onto its px equivalent
+// (sizing-and-surface-fixes T4) — nothing new is ever written in this shape.
+export type LegacyTooltipSize = "small" | "medium" | "large";
 
+export interface LegacyNamedSizeTooltipTheme {
+  size: LegacyTooltipSize;
+}
+
+// The four appearance values that remain (sizing-and-surface-fixes D1): a
+// text size and a width per surface, each a px number within a defined
+// range. Text size is applied verbatim as the surface's base font-size; the
+// surface's unitless scale is derived from it (see common/ui/surfaceSizing).
 export interface TooltipTheme {
-  size: TooltipSize;
+  tooltipTextSize: number;
+  tooltipWidth: number;
+  noteTextSize: number;
+  noteWidth: number;
 }
 
 // The pre-capture-and-tooltip-ux shape, kept only so a stored legacy value

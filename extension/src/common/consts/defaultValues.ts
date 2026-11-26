@@ -1,4 +1,5 @@
 import { Settings, TooltipTheme } from "../types/settings.ts";
+import { SURFACE_TEXT_SIZE, SURFACE_WIDTH } from "../ui/surfaceSizing.ts";
 
 export const defaultSettings: Settings = {
   sourceLanguageCode: "nb",
@@ -12,6 +13,11 @@ export const defaultSettings: Settings = {
   showNotifications: true,
 };
 
+// 13px / 400px for both surfaces — exactly what the two surfaces rendered
+// at before the controls existed (sizing-and-surface-fixes D1, S3).
 export const defaultTooltipTheme: TooltipTheme = {
-  size: "medium",
+  tooltipTextSize: SURFACE_TEXT_SIZE.default,
+  tooltipWidth: SURFACE_WIDTH.default,
+  noteTextSize: SURFACE_TEXT_SIZE.default,
+  noteWidth: SURFACE_WIDTH.default,
 };

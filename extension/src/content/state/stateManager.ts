@@ -1,6 +1,7 @@
 import { Settings, TooltipTheme } from "../../common/types/settings.ts";
 import { defaultSettings, defaultTooltipTheme } from "../../common/consts/defaultValues.ts";
 import { StorageService } from "../../common/services/storageService.ts";
+import { normalizeTooltipTheme } from "../../common/ui/surfaceSizing.ts";
 
 class StateManager {
   public settings: Settings;
@@ -21,8 +22,11 @@ class StateManager {
   initializeSettings() {
     this.storageService.get<Settings>("settings", "sync")
       .then((settings) => settings ? this.settings = settings : this.settings = defaultSettings);
-    this.storageService.get<TooltipTheme>("tooltipTheme", "sync")
-      .then((tooltipTheme) => tooltipTheme ? this.tooltipTheme = tooltipTheme : this.tooltipTheme = defaultTooltipTheme);
+    // Any stored shape — four fields, a named step, the eight-field legacy
+    // theme — resolves to four in-range numbers, so a surface never reads a
+    // value it cannot render (sizing-and-surface-fixes S16).
+    this.storageService.get<unknown>("tooltipTheme", "sync")
+      .then((tooltipTheme) => this.tooltipTheme = normalizeTooltipTheme(tooltipTheme));
   }
 
   checkStorageChanges() {
@@ -32,7 +36,7 @@ class StateManager {
           this.settings = changes.settings.newValue as Settings;
         }
         if (changes.tooltipTheme) {
-          this.tooltipTheme = changes.tooltipTheme.newValue as TooltipTheme;
+          this.tooltipTheme = normalizeTooltipTheme(changes.tooltipTheme.newValue);
         }
       }
     });

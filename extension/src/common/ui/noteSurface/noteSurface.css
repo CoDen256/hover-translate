@@ -1,7 +1,23 @@
 /* The note surface's shared visual language (capture-and-tooltip-ux, design
    D3/N11): the Quick Note page and the inline capture popup present the same
    fields in the same visual language — a light "paper" card with its own
-   token set, independent of the host page/extension-popup theme. */
+   token set, independent of the host page/extension-popup theme.
+
+   ───────── the sizing contract (sizing-and-surface-fixes, D2/T1) ─────────
+   Mirrors the translations block's contract, with its own three properties
+   set on the `.ns` root by whoever mounts it:
+
+     --ns-fs      the configured text size, used VERBATIM as the base
+                  font-size, so a configured 14px measures exactly 14px
+     --ns-scale   unitless, = configured size / 13; drives every OTHER size
+                  and every metric, always inside calc() against a px base
+     --ns-w       the configured width of the popover shell
+
+   One rule — `.ns-ref .tt` at the bottom of this file — bridges them into
+   the nested translations block, which is what makes the note-surface size
+   setting reach the block inside Quick Note, the inline capture popup and
+   the audio send form. At --ns-fs: 13px / --ns-scale: 1 every rule below
+   reproduces the px value it had before the properties existed. */
 
 .ns {
   --ns-bg: #ffffff;
@@ -18,7 +34,7 @@
   --ns-crit: #a9332b;
 
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 13px;
+  font-size: var(--ns-fs, 13px);
   color: var(--ns-ink);
 }
 @media (prefers-color-scheme: dark) {
@@ -41,16 +57,16 @@
 .ns-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 9px;
+  gap: calc(8px * var(--ns-scale, 1));
+  padding: calc(8px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
   background: var(--ns-wash);
   border: 1px solid var(--ns-line);
-  border-radius: 7px 7px 0 0;
+  border-radius: calc(7px * var(--ns-scale, 1)) calc(7px * var(--ns-scale, 1)) 0 0;
 }
 .ns-bar__name {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 600;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--ns-scale, 1));
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ns-brand-2);
@@ -59,54 +75,58 @@
 .ns-bar__lang {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 600;
-  font-size: 10px;
+  font-size: calc(10px * var(--ns-scale, 1));
   letter-spacing: 0.08em;
   color: var(--ns-muted);
   border: 1px solid var(--ns-line);
   border-radius: 999px;
-  padding: 3px 7px;
+  padding: calc(3px * var(--ns-scale, 1)) calc(7px * var(--ns-scale, 1));
   background: var(--ns-bg);
 }
 
 .ns-body {
-  padding: 11px;
+  padding: calc(11px * var(--ns-scale, 1));
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: calc(10px * var(--ns-scale, 1));
   background: var(--ns-bg);
   border: 1px solid var(--ns-line);
   border-top: none;
-  border-radius: 0 0 7px 7px;
+  border-radius: 0 0 calc(7px * var(--ns-scale, 1)) calc(7px * var(--ns-scale, 1));
 }
 
 .ns-label {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 600;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--ns-scale, 1));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ns-muted);
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: calc(5px * var(--ns-scale, 1));
 }
 
 .ns-input,
 .ns-textarea {
   display: block;
   width: 100%;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ns-scale, 1));
   line-height: 1.45;
   color: var(--ns-ink);
   background: var(--ns-field);
   border: 1px solid var(--ns-line);
-  border-radius: 4px;
-  padding: 7px 9px;
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
   resize: none;
   font-family: inherit;
 }
-.ns-textarea { min-height: 46px; }
-.ns-textarea--text { min-height: 34px; font-weight: 500; }
-.ns-textarea--context { color: var(--ns-ink-2); font-size: 12.5px; min-height: 40px; }
+.ns-textarea { min-height: calc(46px * var(--ns-scale, 1)); }
+.ns-textarea--text { min-height: calc(34px * var(--ns-scale, 1)); font-weight: 500; }
+.ns-textarea--context {
+  color: var(--ns-ink-2);
+  font-size: calc(12.5px * var(--ns-scale, 1));
+  min-height: calc(40px * var(--ns-scale, 1));
+}
 .ns-input:focus,
 .ns-textarea:focus {
   outline: none;
@@ -117,27 +137,31 @@
 .ns-field--error .ns-textarea {
   border-color: var(--ns-crit);
 }
-.ns-errmsg { margin-top: 5px; font-size: 11.5px; color: var(--ns-crit); }
+.ns-errmsg {
+  margin-top: calc(5px * var(--ns-scale, 1));
+  font-size: calc(11.5px * var(--ns-scale, 1));
+  color: var(--ns-crit);
+}
 
 .ns-readonly {
   display: inline-flex;
   align-items: center;
-  font-size: 13px;
+  font-size: calc(13px * var(--ns-scale, 1));
   color: var(--ns-ink-2);
   background: var(--ns-bg-sub);
   border: 1px dashed var(--ns-line);
-  border-radius: 4px;
-  padding: 7px 9px;
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
 }
 
-.ns-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ns-chips { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ns-scale, 1)); }
 .ns-chip {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--ns-scale, 1));
   font-weight: 500;
   color: var(--ns-ink-2);
   border: 1px solid var(--ns-line);
   background: var(--ns-bg-sub);
-  padding: 5px 8px;
+  padding: calc(5px * var(--ns-scale, 1)) calc(8px * var(--ns-scale, 1));
   border-radius: 999px;
   cursor: pointer;
   user-select: none;
@@ -150,12 +174,12 @@
   font-weight: 600;
 }
 
-.ns-actions { display: flex; gap: 8px; align-items: center; }
+.ns-actions { display: flex; gap: calc(8px * var(--ns-scale, 1)); align-items: center; }
 .ns-btn {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--ns-scale, 1));
   font-weight: 600;
-  border-radius: 6px;
-  padding: 7px 12px;
+  border-radius: calc(6px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(12px * var(--ns-scale, 1));
   cursor: pointer;
   border: 1px solid var(--ns-line);
   background: var(--ns-bg-sub);
@@ -169,42 +193,61 @@
 }
 .ns-btn--primary:disabled { background: var(--ns-muted); border-color: var(--ns-muted); }
 
-.ns-hint { font-size: 11.5px; color: var(--ns-muted); font-style: italic; }
+.ns-hint { font-size: calc(11.5px * var(--ns-scale, 1)); color: var(--ns-muted); font-style: italic; }
 
 .ns-keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 11px;
+  gap: calc(4px * var(--ns-scale, 1)) calc(12px * var(--ns-scale, 1));
+  font-size: calc(11px * var(--ns-scale, 1));
   color: var(--ns-muted);
-  padding-top: 4px;
+  padding-top: calc(4px * var(--ns-scale, 1));
   border-top: 1px solid var(--ns-line-2);
 }
 .ns-keys kbd {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--ns-scale, 1));
   border: 1px solid var(--ns-line);
-  border-radius: 3px;
-  padding: 1px 4px;
+  border-radius: calc(3px * var(--ns-scale, 1));
+  padding: calc(1px * var(--ns-scale, 1)) calc(4px * var(--ns-scale, 1));
   background: var(--ns-bg-sub);
 }
 
 /* the translations block panel, pulled onto this light surface verbatim —
-   see common/ui/translationsBlock/translationsBlock.css (D3). */
-.ns-ref { border-top: 1px solid var(--ns-line-2); margin: 2px -11px 0; padding: 9px 11px 10px; background: var(--ns-bg-sub); }
-.ns-ref__head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+   see common/ui/translationsBlock/translationsBlock.css (D3). The negative
+   horizontal margin is the body's own padding inverted, so both must derive
+   from the same scale or the panel stops bleeding to the card's edges. */
+.ns-ref {
+  border-top: 1px solid var(--ns-line-2);
+  margin: calc(2px * var(--ns-scale, 1)) calc(-11px * var(--ns-scale, 1)) 0;
+  padding: calc(9px * var(--ns-scale, 1)) calc(11px * var(--ns-scale, 1)) calc(10px * var(--ns-scale, 1));
+  background: var(--ns-bg-sub);
+}
+.ns-ref__head {
+  display: flex;
+  align-items: baseline;
+  gap: calc(8px * var(--ns-scale, 1));
+  margin-bottom: calc(7px * var(--ns-scale, 1));
+}
 .ns-ref__title {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 600;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--ns-scale, 1));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ns-muted);
 }
-.ns-ref .tt { --tt-max: 100%; }
+/* The one bridging rule (D2/T1): the nested block takes the note surface's
+   configured size and fills the panel's width. This single line is what
+   makes the note-surface sizing reach every surface that mounts the block. */
+.ns-ref .tt {
+  --tt-fs: var(--ns-fs, 13px);
+  --tt-scale: var(--ns-scale, 1);
+  --tt-max: 100%;
+}
 
 /* source disclosure (inline capture surface only) */
-.ns-src { border: 1px solid var(--ns-line); border-radius: 4px; background: var(--ns-bg-sub); }
+.ns-src { border: 1px solid var(--ns-line); border-radius: calc(4px * var(--ns-scale, 1)); background: var(--ns-bg-sub); }
 .ns-src__line {
   appearance: none;
   width: 100%;
@@ -212,11 +255,11 @@
   border: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 9px;
+  gap: calc(7px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
   cursor: pointer;
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12px * var(--ns-scale, 1));
   color: var(--ns-ink-2);
   font-family: inherit;
 }
@@ -226,31 +269,40 @@
 .ns-src__key {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 600;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--ns-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ns-muted);
 }
 .ns-src__val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns-src__panel { display: none; padding: 2px 9px 10px; border-top: 1px solid var(--ns-line-2); }
+.ns-src__panel {
+  display: none;
+  padding: calc(2px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1)) calc(10px * var(--ns-scale, 1));
+  border-top: 1px solid var(--ns-line-2);
+}
 .ns-src.is-open .ns-src__panel { display: block; }
-.ns-src__grid { display: flex; flex-direction: column; gap: 8px; padding-top: 9px; }
+.ns-src__grid {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ns-scale, 1));
+  padding-top: calc(9px * var(--ns-scale, 1));
+}
 .ns-src__cue {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--ns-scale, 1));
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: calc(12px * var(--ns-scale, 1));
   background: var(--ns-bg);
   border: 1px dashed var(--ns-line);
-  border-radius: 4px;
-  padding: 7px 9px;
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
   color: var(--ns-ink-2);
   font-variant-numeric: tabular-nums;
 }
 .ns-src__cue span.ro {
   font-weight: 600;
-  font-size: 9px;
+  font-size: calc(9px * var(--ns-scale, 1));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ns-muted);
@@ -261,10 +313,10 @@
   background: transparent;
   border: 0;
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--ns-scale, 1));
   font-weight: 500;
   color: var(--ns-crit);
-  padding: 4px 0 0;
+  padding: calc(4px * var(--ns-scale, 1)) 0 0;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -272,9 +324,9 @@
 .ns-src__empty {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 9px;
-  font-size: 12px;
+  gap: calc(7px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
+  font-size: calc(12px * var(--ns-scale, 1));
   color: var(--ns-muted);
   font-style: italic;
 }
@@ -283,7 +335,7 @@
   appearance: none;
   background: transparent;
   border: 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--ns-scale, 1));
   font-weight: 500;
   color: var(--ns-brand);
   cursor: pointer;
@@ -291,11 +343,13 @@
   text-underline-offset: 2px;
 }
 
-/* popup host positioning shell (inline capture only) */
+/* popup host positioning shell (inline capture only). The width is the one
+   configured note-surface width — the positioning code reads the same value
+   rather than carrying a second literal (sizing-and-surface-fixes 1.5). */
 .ns-popover {
-  width: 400px;
+  width: var(--ns-w, 400px);
   max-width: calc(100vw - 24px);
   box-shadow: 0 1px 2px rgba(10, 30, 34, 0.10), 0 10px 28px -8px rgba(10, 30, 34, 0.30);
-  border-radius: 7px;
+  border-radius: calc(7px * var(--ns-scale, 1));
   overflow: hidden;
 }

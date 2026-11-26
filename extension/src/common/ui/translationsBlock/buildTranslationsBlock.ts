@@ -20,7 +20,6 @@ export interface TranslationsBlockOptions {
   sourceText: string;
   languages: string[];
   providers: string[];
-  wide?: boolean;
 }
 
 export interface TranslationsBlockFallbackHandle {
@@ -132,8 +131,12 @@ function buildRows(providers: string[], languages: string[], stacks: Map<string,
 }
 
 export function createTranslationsBlock(options: TranslationsBlockOptions): TranslationsBlockHandle {
+  // No sizing is written here: the surface that mounts the block owns it —
+  // applyTooltipSizing() where the block is the tooltip, and the single
+  // `.ns-ref .tt` rule where it is nested in a note surface
+  // (sizing-and-surface-fixes D2/T1). An inline --tt-max here would beat
+  // that rule by specificity and strand the note surfaces at a fixed width.
   const root = el("div", "tt tt-h");
-  root.style.setProperty("--tt-max", options.wide ? "520px" : "400px");
 
   const chead = el("div", "tt-chead");
   const src = el("div", "tt-src");

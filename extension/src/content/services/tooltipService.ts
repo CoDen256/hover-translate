@@ -3,7 +3,6 @@ import {
   TOOLTIP_WORD_CLASS,
   DATA_ATTRIBUTES,
   TOOLTIP_SELECTED_WORD_CLASS,
-  TOOLTIP_SIZE_CLASSES,
   NOTIFICATION_TOOLTIP_CLASS,
 } from "../consts/consts.ts";
 import { isCaptionWindowInUpperHalf } from "../utils/domUtils.ts";
@@ -18,6 +17,7 @@ import {
   TranslationsBlockFallbackHandle,
   TranslationsBlockHandle,
 } from "../../common/ui/translationsBlock/buildTranslationsBlock.ts";
+import { applyTooltipSizing } from "../../common/ui/surfaceSizing.ts";
 
 interface AbortableElement extends HTMLElement {
   abortController?: AbortController;
@@ -104,9 +104,8 @@ export class TooltipService {
       sourceText: textToTranslate,
       languages: targetLanguages,
       providers,
-      wide: textToTranslate.trim().includes(" "),
     });
-    this.applyTooltipSize(block.root);
+    this.applyTooltipSizing(block.root, textToTranslate.trim().includes(" "));
     tooltip.appendChild(block.root);
 
     const container = document.fullscreenElement ? document.fullscreenElement : document.body;
@@ -140,9 +139,12 @@ export class TooltipService {
     });
   }
 
-  private applyTooltipSize(root: HTMLElement): void {
-    const size = state.tooltipTheme.size;
-    root.classList.add(TOOLTIP_SIZE_CLASSES[size] ?? TOOLTIP_SIZE_CLASSES.medium);
+  // The configured tooltip text size and width, as the three custom
+  // properties the shared block reads (sizing-and-surface-fixes D2/T1). Every
+  // derived size stays absolute px, so the player's caption settings still
+  // cannot reach the tooltip at any configured size (S12).
+  private applyTooltipSizing(root: HTMLElement, wide: boolean): void {
+    applyTooltipSizing(root, state.tooltipTheme, { wide });
   }
 
   private async resolveMatrixCell(

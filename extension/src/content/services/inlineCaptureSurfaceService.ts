@@ -9,6 +9,7 @@ import { SmiaClient } from "../../common/translators/SmiaClient.ts";
 import { SmiaNotConfiguredError } from "../../common/types/smia.ts";
 import { toSmiaLanguageCode } from "../../common/consts/languageMapping.ts";
 import { state } from "../state/stateManager.ts";
+import { applyNoteSurfaceSizing, noteSurfaceWidth } from "../../common/ui/surfaceSizing.ts";
 import { pointerPosition } from "../state/pointerTracker.ts";
 
 export interface CapturePrefill {
@@ -68,6 +69,10 @@ export class InlineCaptureSurfaceService {
 
     const root = document.createElement("div");
     root.className = "ns";
+    // The configured note-surface size and width (D3): the popover's own
+    // chrome and its nested translations block scale together, the block via
+    // the single `.ns-ref .tt` rule in noteSurface.css.
+    applyNoteSurfaceSizing(root, state.tooltipTheme);
     const popover = document.createElement("div");
     popover.className = "ns-popover";
     root.appendChild(popover);
@@ -356,7 +361,9 @@ export class InlineCaptureSurfaceService {
     const GAP = 8;
     const MARGIN = 12;
     const estimatedHeight = Math.min(window.innerHeight - MARGIN * 2, 520);
-    const popoverWidth = 400;
+    // The same configured width `.ns-popover` renders at — one value, read
+    // twice, never two literals (sizing-and-surface-fixes 1.5).
+    const popoverWidth = noteSurfaceWidth(state.tooltipTheme);
 
     let left = anchor.left + window.scrollX;
     let top = anchor.bottom + GAP + window.scrollY;
