@@ -1,6 +1,9 @@
 import { state } from "../state/stateManager.ts";
+import { ISiteAdapter } from "../../common/adapters/ISiteAdapter.ts";
 
 export class VideoController {
+  constructor(private readonly siteAdapter?: ISiteAdapter) {}
+
   private userPausedVideo = false;
   private wasPausedByScript = false;
   private replayGuard: (() => void) | null = null;
@@ -66,7 +69,11 @@ export class VideoController {
   }
 
   private getVideoElement(): HTMLVideoElement | null {
-    return document.querySelector("video");
+    // Adapters opt in only when a plain document query can't find the video
+    // (e.g. a player that hides it inside an open shadow root).
+    return (
+      this.siteAdapter?.getVideoElement?.() ?? document.querySelector("video")
+    );
   }
 
   /** Current playback position in milliseconds, or null with no <video>. */

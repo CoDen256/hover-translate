@@ -3,6 +3,17 @@ import { TooltipService } from "../services/tooltipService.ts";
 import { state } from "../state/stateManager.ts";
 import { ISiteAdapter } from "../../common/adapters/ISiteAdapter.ts";
 
+/**
+ * Bidirectional formatting control characters. Invisible, but they travel
+ * glued to the adjacent word and end up inside a word span's text.
+ *
+ * Jellyfin prefixes every single cue line with U+200E (LEFT-TO-RIGHT MARK) to
+ * force LTR direction, so without stripping these the FIRST WORD OF EVERY LINE
+ * reaches the translator as "\u200EHun" rather than "Hun" and comes back wrong
+ * or empty. Cheap to strip everywhere, so we do it for all sites.
+ */
+const BIDI_CONTROL_CHARS = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g;
+
 export class SubtitleCore {
   constructor(
     private readonly tooltipService: TooltipService,
@@ -88,7 +99,10 @@ export class SubtitleCore {
     // A static copy: the live childNodes list mutates as we replace.
     [...node.childNodes].forEach((child) => {
       if (child.nodeType === Node.TEXT_NODE) {
-        const words = (child.textContent ?? "").split(/\s+/).filter(Boolean);
+        const words = (child.textContent ?? "")
+          .replace(BIDI_CONTROL_CHARS, "")
+          .split(/\s+/)
+          .filter(Boolean);
         // Whitespace-only nodes are left alone — removing them would detach
         // framework-owned nodes for no gain.
         if (words.length === 0) return;

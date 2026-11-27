@@ -14,11 +14,13 @@ import { YouTubeSiteAdapter } from "../common/adapters/YouTubeSiteAdapter.ts";
 import { CinebySiteAdapter } from "../common/adapters/CinebySiteAdapter.ts";
 import { NetflixSiteAdapter } from "../common/adapters/NetflixSiteAdapter.ts";
 import { NrkTvSiteAdapter } from "../common/adapters/NrkTvSiteAdapter.ts";
+import { JellyfinSiteAdapter } from "../common/adapters/JellyfinSiteAdapter.ts";
 
 SiteAdapterRegistry.register(new YouTubeSiteAdapter());
 SiteAdapterRegistry.register(new CinebySiteAdapter());
 SiteAdapterRegistry.register(new NetflixSiteAdapter());
 SiteAdapterRegistry.register(new NrkTvSiteAdapter());
+SiteAdapterRegistry.register(new JellyfinSiteAdapter());
 
 function injectAdapterStyles(styles: string, id: string): void {
   document.getElementById(id)?.remove();
@@ -67,7 +69,7 @@ const main = async () => {
       injectAdapterStyles(adapter.styles, "ht-adapter-styles");
     }
 
-    const videoController = new VideoController();
+    const videoController = new VideoController(adapter ?? undefined);
     const captureService = new CaptureService(adapter, videoController);
     const recordingPillService = new RecordingPillService();
     const toastService = new ToastService();

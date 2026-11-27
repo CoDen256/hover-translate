@@ -57,6 +57,16 @@ export interface ISiteAdapter {
   readonly usePointerDelegation?: boolean;
 
   /**
+   * Optional: returns the <video> element this adapter's captions belong to.
+   * Defaults to `document.querySelector("video")`.
+   *
+   * Override when the player keeps its video somewhere a plain document query
+   * can't reach — e.g. inside an open shadow root — otherwise hover-to-pause
+   * silently does nothing because the controller finds no video at all.
+   */
+  getVideoElement?(): HTMLVideoElement | null;
+
+  /**
    * Optional: returns this page's video id for capture provenance
    * (stabbur-capture spec). A timecode asserts provenance only — it never
    * implies audio was captured. Sites with no stable per-video id (or
