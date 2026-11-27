@@ -25,6 +25,10 @@ const LOG_MESSAGES = {
 export class MutationObserverService {
   private observer: MutationObserver;
   private urlObserver?: MutationObserver;
+  // The node `observer` is currently bound to. A MutationObserver stays
+  // attached to its target even after that node is removed from the document,
+  // and silently never fires again — so we have to notice the swap ourselves.
+  private observedContainer: Element | null = null;
   // setInterval ID used while polling for the caption container to appear.
   private containerPollId: ReturnType<typeof setInterval> | null = null;
   private healthCheckId: ReturnType<typeof setInterval> | null = null;
@@ -198,23 +202,47 @@ export class MutationObserverService {
 
     const captionContainer = document.querySelector(this.siteAdapter.captionContainerSelector);
     if (captionContainer) {
+      this.observedContainer = captionContainer;
       this.observer.observe(captionContainer, {
         childList: true,
         subtree: true,
         characterData: true,
       });
-      return;
     }
 
-    // Poll cheaply until the container appears. The guard in stopObserving()
-    // ensures we never run more than one interval at a time.
+    // Keep polling even once we're attached.
+    //
+    // Players that tear the caption container down on leaving the video and
+    // build a fresh one on re-entry (Jellyfin does exactly this) would
+    // otherwise leave us bound to a detached node forever: the observer never
+    // fires again, and nothing is watching for its replacement. The old code
+    // stopped polling on first success, so the second video of a session
+    // silently had no subtitles at all.
+    //
+    // One querySelector per second is nothing next to getting this wrong.
     this.containerPollId = setInterval(() => {
       const container = document.querySelector(this.siteAdapter.captionContainerSelector);
-      if (container) {
-        this.stopObserving(); // clears the interval
-        this.startObserving(); // now finds the container
-      }
+      // Same node, still in the document: nothing to do.
+      if (container === this.observedContainer && container?.isConnected) return;
+      this.attachTo(container);
     }, CONFIG.CONTAINER_POLL_INTERVAL);
+  }
+
+  /** (Re)binds the observer to `container`, or detaches if it's gone. */
+  private attachTo(container: Element | null): void {
+    this.observer.disconnect();
+    this.observedContainer = container;
+    if (!container) return;
+    this.observer.observe(container, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    // A fresh container may already hold a cue — split it now rather than
+    // waiting for the next mutation, which could be seconds away.
+    container.querySelectorAll(this.siteAdapter.captionSegmentSelector).forEach((segment) => {
+      if (segment instanceof HTMLElement) this.subtitleCore.splitCaptionIntoSpans(segment);
+    });
   }
 
   private handleCaptionWheel = (event: Event): void => {
@@ -280,6 +308,7 @@ export class MutationObserverService {
 
   private stopObserving(): void {
     this.observer.disconnect();
+    this.observedContainer = null;
     if (this.containerPollId !== null) {
       clearInterval(this.containerPollId);
       this.containerPollId = null;
@@ -302,12 +331,10 @@ export class MutationObserverService {
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
     window.addEventListener("pageshow", this.handlePageShow);
 
-    // Safety net: restart if somehow neither observer nor poll is active.
+    // Safety net: the poll above is what keeps us bound to the live container,
+    // so the only thing to recover from here is the poll itself being gone.
     this.healthCheckId = setInterval(() => {
-      if (this.containerPollId === null) {
-        const captionContainer = document.querySelector(this.siteAdapter.captionContainerSelector);
-        if (!captionContainer) this.startObserving();
-      }
+      if (this.containerPollId === null) this.startObserving();
     }, CONFIG.HEALTH_CHECK_INTERVAL);
   }
 
