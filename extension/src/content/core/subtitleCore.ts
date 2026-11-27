@@ -63,31 +63,51 @@ export class SubtitleCore {
     return wordSpan;
   }
 
-  // Recursively walks `node`'s children, appending word spans for text and
-  // cloned <br> elements for forced line breaks into `fragment`.
-  // Other element children are recursed into so nested inline wrappers
-  // (e.g. bold/italic spans) don't lose their text.
-  private collectSpans(node: Node, fragment: DocumentFragment): void {
-    node.childNodes.forEach((child) => {
+  /**
+   * Replaces each text node under `node` with word spans **in place**, leaving
+   * every other node — comments especially — exactly where it is.
+   *
+   * It must work this way rather than rebuilding the segment's children,
+   * because some sites render their captions with a framework that keeps live
+   * references to nodes inside the segment. NRK TV is the case that forced
+   * this: `tv-player-subtitles` is a Lit component, and Lit brackets its
+   * child parts with `<!--?lit$…-->` marker comments *inside* the caption
+   * span. Wiping the segment (the previous `textContent = ""`) deleted those
+   * markers, so Lit's next render hit
+   * `TypeError: Cannot read properties of null (reading 'insertBefore')` in
+   * `_insert` and the subtitle component died permanently — captions froze on
+   * the first cue and never recovered, with or without the extension's
+   * tooltip. Moving existing nodes keeps their identity (appending a node
+   * moves it, it does not clone), so a framework's references stay valid.
+   *
+   * Nested inline wrappers (`<i>`, `<b>`) are recursed into rather than
+   * flattened, so their styling survives too — the previous version collected
+   * everything into one flat fragment.
+   */
+  private splitTextNodesInPlace(node: Node): void {
+    // A static copy: the live childNodes list mutates as we replace.
+    [...node.childNodes].forEach((child) => {
       if (child.nodeType === Node.TEXT_NODE) {
         const words = (child.textContent ?? "").split(/\s+/).filter(Boolean);
+        // Whitespace-only nodes are left alone — removing them would detach
+        // framework-owned nodes for no gain.
+        if (words.length === 0) return;
+        const fragment = document.createDocumentFragment();
         words.forEach((word) => fragment.appendChild(this.createWordSpan(word)));
+        (child as ChildNode).replaceWith(fragment);
       } else if (child instanceof HTMLElement) {
-        if (child.tagName === "BR") {
-          fragment.appendChild(document.createElement("br"));
-        } else {
-          this.collectSpans(child, fragment);
-        }
+        // Already-split spans hold text; recursing into them would nest word
+        // spans inside word spans and grow without bound on every re-split.
+        if (child.classList.contains(TOOLTIP_WORD_CLASS)) return;
+        if (child.tagName === "BR") return;
+        this.splitTextNodesInPlace(child);
       }
+      // Comments (framework markers) and anything else: untouched.
     });
   }
 
   public splitCaptionIntoSpans(captionSegment: HTMLElement) {
-    const fragment = document.createDocumentFragment();
-    this.collectSpans(captionSegment, fragment);
-    if (!fragment.hasChildNodes()) return;
-    captionSegment.textContent = "";
-    captionSegment.appendChild(fragment);
+    this.splitTextNodesInPlace(captionSegment);
   }
 
   public updateCaptionWindowSize(): void {

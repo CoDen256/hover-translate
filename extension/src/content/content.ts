@@ -13,10 +13,12 @@ import { SiteAdapterRegistry } from "../common/adapters/SiteAdapterRegistry.ts";
 import { YouTubeSiteAdapter } from "../common/adapters/YouTubeSiteAdapter.ts";
 import { CinebySiteAdapter } from "../common/adapters/CinebySiteAdapter.ts";
 import { NetflixSiteAdapter } from "../common/adapters/NetflixSiteAdapter.ts";
+import { NrkTvSiteAdapter } from "../common/adapters/NrkTvSiteAdapter.ts";
 
 SiteAdapterRegistry.register(new YouTubeSiteAdapter());
 SiteAdapterRegistry.register(new CinebySiteAdapter());
 SiteAdapterRegistry.register(new NetflixSiteAdapter());
+SiteAdapterRegistry.register(new NrkTvSiteAdapter());
 
 function injectAdapterStyles(styles: string, id: string): void {
   document.getElementById(id)?.remove();
