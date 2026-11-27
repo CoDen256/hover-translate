@@ -84,14 +84,9 @@ export class TooltipService {
     const anchorNode = this.firstSelectedWordNode;
     if (!anchorNode) return;
 
-    const sortedWordNodes = Array.from(this.selectedWordsNodes).sort((a, b) => {
-      const aIndex = parseInt(a.getAttribute(DATA_ATTRIBUTES.INDEX) ?? "0", 10);
-      const bIndex = parseInt(b.getAttribute(DATA_ATTRIBUTES.INDEX) ?? "0", 10);
-      return aIndex - bIndex;
-    });
-
-    const words = sortedWordNodes.map((wordNode) => wordNode.textContent?.trim() || "");
-    const textToTranslate = words.join(" ");
+    // One assembly, shared with the click path (hoveredText) so the string
+    // that gets translated is always the string the capture surface prefills.
+    const textToTranslate = this.hoveredText();
     if (!textToTranslate) return;
 
     const subtitlesContainer = document.querySelector<HTMLElement>(this.siteAdapter.captionWindowSelector);
@@ -385,7 +380,12 @@ export class TooltipService {
     this.openCaptureForHoveredWords();
   }
 
-  /** The hovered/selected words, in document order, as one string. */
+  /**
+   * The hovered/selected words, in document order, as one string — the single
+   * assembly used both for what is translated and for what the capture
+   * surface is prefilled with. Empty spans are dropped, so a selection
+   * carrying one never produces a doubled separator.
+   */
   private hoveredText(): string {
     const sortedWordNodes = Array.from(this.selectedWordsNodes).sort((a, b) => {
       const aIndex = parseInt(a.getAttribute(DATA_ATTRIBUTES.INDEX) ?? "0", 10);

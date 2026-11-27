@@ -92,6 +92,27 @@ const IconCheck: FC = () => (
   </svg>
 );
 
+const IconCross: FC = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M18 6 6 18M6 6l12 12" />
+  </svg>
+);
+
+const IconDash: FC = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12h14" />
+  </svg>
+);
+
+// The glyph carries the status, not only the circle's colour: a check means
+// sent, a cross means failed, a dash means still queued. A failed send must
+// never render a check mark.
+const StatusMark: FC<{ status: RecordingHistoryEntry["status"] }> = ({ status }) => {
+  if (status === "failed") return <IconCross />;
+  if (status === "queued") return <IconDash />;
+  return <IconCheck />;
+};
+
 // ── the optional note form ───────────────────────────────────────────
 // 7.1/7.3: the third note-authoring surface. Same `.ns` shell, same mono
 // micro-labels, same `ns-chip` types and same keycap footer as Quick Note and
@@ -736,7 +757,7 @@ const AttachAudioPage: FC = () => {
         {history.map((entry) => (
           <div className="aud-sent" key={entry.id}>
             <span className={`aud-sent__mark ${statusMark[entry.status]}`}>
-              <IconCheck />
+              <StatusMark status={entry.status} />
             </span>
             <span className="aud-sent__body">
               <b>{entry.tabTitle || "Untitled tab"}</b>

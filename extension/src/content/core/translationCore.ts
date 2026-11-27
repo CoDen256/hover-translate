@@ -176,10 +176,12 @@ export class TranslationCore {
     }
   }
 
-  // Keeps save-to-dictionary / copy-original / copy-translation working
-  // against one representative cell: the first configured provider's
-  // result for the primary target language (state.settings.targetLanguageCode).
-  // Those actions predate the matrix and only ever acted on one translation.
+  // Keeps save-to-dictionary (Shift+click) working against one
+  // representative cell: the first configured provider's result for the
+  // primary target language (state.settings.targetLanguageCode). It predates
+  // the matrix and only ever acted on one translation. The copy-original and
+  // copy-translation actions that used to share this cell were deleted with
+  // `leftClickAction` (sizing-and-surface-fixes D5).
   private updateCurrentTranslationData(provider: string, targetLanguageCode: string, result: TranslationCellResult): void {
     const isPrimaryCell = provider === this.providers[0] && targetLanguageCode === state.settings.targetLanguages[0];
     if (!isPrimaryCell) return;

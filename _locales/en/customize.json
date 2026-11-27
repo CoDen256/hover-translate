@@ -37,8 +37,8 @@
   "actions": {
     "reset": {
       "text": "Reset to defaults",
-      "tooltip": "Restore all four values to 13px / 400px",
-      "note": "13 px · 400 px · both surfaces"
+      "tooltip": "Restore all four values to their defaults",
+      "note": "the default text size and width · both surfaces"
     }
   }
 }

@@ -1,4 +1,5 @@
 import {
+  CAPTURE_SURFACE_HOST_ATTR,
   TOOLTIP_WORD_CLASS,
 } from "../consts/consts";
 
@@ -229,6 +230,12 @@ export class MutationObserverService {
   };
 
   private handleDocumentClick = (event: MouseEvent): void => {
+    // `elementsFromPoint` sees through a shadow host, so a click on the open
+    // capture surface's own chips or textarea would otherwise find the word
+    // span underneath and reopen the surface, discarding the typed text.
+    const target = event.target;
+    if (target instanceof Element && target.closest(`[${CAPTURE_SURFACE_HOST_ATTR}]`)) return;
+
     const elements = document.elementsFromPoint(event.clientX, event.clientY);
     const wordSpan = elements.find(
       (el) => el instanceof HTMLElement && el.classList.contains(TOOLTIP_WORD_CLASS)

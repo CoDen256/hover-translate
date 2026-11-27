@@ -45,13 +45,20 @@ export class SubtitleCore {
       }
     });
 
-    wordSpan.addEventListener("pointerup", (e: PointerEvent) => {
-      if (!isDrag) {
-        // D5: one click path, owned by TooltipService — the inlined copy of
-        // the old action switch that used to live here is gone.
-        this.tooltipService.handleWordClick(e.shiftKey);
-      }
-    });
+    // Gated exactly like pointerenter/pointerleave above: on a delegated site
+    // MutationObserverService's capture-phase document `click` already calls
+    // handleWordClick, and two calls would run open() -> dismiss() -> open(),
+    // aborting the first translation fan-out and remounting the surface.
+    // Exactly one path fires per site type.
+    if (!this.siteAdapter.usePointerDelegation) {
+      wordSpan.addEventListener("pointerup", (e: PointerEvent) => {
+        if (!isDrag) {
+          // D5: one click path, owned by TooltipService — the inlined copy of
+          // the old action switch that used to live here is gone.
+          this.tooltipService.handleWordClick(e.shiftKey);
+        }
+      });
+    }
 
     return wordSpan;
   }

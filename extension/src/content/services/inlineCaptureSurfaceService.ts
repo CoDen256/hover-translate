@@ -1,4 +1,5 @@
 import translationsBlockCss from "../../common/ui/translationsBlock/translationsBlock.css?raw";
+import { CAPTURE_SURFACE_HOST_ATTR } from "../consts/consts.ts";
 import noteSurfaceCss from "../../common/ui/noteSurface/noteSurface.css?raw";
 import {
   createTranslationsBlock,
@@ -42,6 +43,7 @@ export class InlineCaptureSurfaceService {
     this.dismiss();
 
     const host = document.createElement("div");
+    host.setAttribute(CAPTURE_SURFACE_HOST_ATTR, "");
     host.style.all = "initial";
     host.style.position = "absolute";
     host.style.zIndex = "2147483647";

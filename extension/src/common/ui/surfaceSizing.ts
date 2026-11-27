@@ -77,7 +77,13 @@ export function normalizeTooltipTheme(raw: unknown): TooltipTheme {
   // use, so it still resolves to the defaults (design D1/T6 precedent).
   if ("useYouTubeSettings" in record && !("tooltipTextSize" in record)) return fallback;
 
-  const named = legacyNamedSize(record);
+  // The legacy named step only wins when storage carries no modern field —
+  // a shape holding both (`{size: "large", tooltipTextSize: 24, ...}`) must
+  // resolve to its four current values, not be reset to the named step's px.
+  const named = "tooltipTextSize" in record || "tooltipWidth" in record
+    || "noteTextSize" in record || "noteWidth" in record
+    ? null
+    : legacyNamedSize(record);
   if (named) {
     const px = LEGACY_SIZE_PX[named];
     return { ...fallback, tooltipTextSize: px, noteTextSize: px };
@@ -108,10 +114,14 @@ export function isDefaultTooltipTheme(theme: TooltipTheme): boolean {
 }
 
 // The tooltip's clamp. `wide` keeps the phrase/word distinction the tooltip
-// has always drawn, as a ratio of the configured width.
+// has always drawn, as a ratio of the configured width — but never wider than
+// the top of the range the width control advertises, so the widened clamp can
+// neither exceed `SURFACE_WIDTH.max` nor overshoot a viewport (S4). At the
+// default this still yields 520px for a phrase and 400px for a word (S3).
 export function tooltipMaxWidth(theme: TooltipTheme, wide = false): number {
   const width = clampWidth(theme.tooltipWidth);
-  return wide ? Math.round(width * WIDE_TOOLTIP_FACTOR) : width;
+  if (!wide) return width;
+  return Math.min(SURFACE_WIDTH.max, Math.round(width * WIDE_TOOLTIP_FACTOR));
 }
 
 export function noteSurfaceWidth(theme: TooltipTheme): number {

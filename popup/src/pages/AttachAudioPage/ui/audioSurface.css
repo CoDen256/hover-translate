@@ -143,6 +143,9 @@
 .aud-wave {
   display: block;
   width: 100%;
+  /* The canvas backing store is 520x66; a wider box would upscale and blur
+     the waveform, so the old inline `maxWidth: 520` cap is kept here. */
+  max-width: 520px;
   height: 66px;
   border-radius: 5px;
   background: var(--ns-bg-sub);
