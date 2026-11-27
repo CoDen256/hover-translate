@@ -129,7 +129,15 @@ constraint everything else inherits.
 - [x] 8.2 Update `CLAUDE.md` / `README.md` where they describe the click
       action or the tooltip's appearance settings.
 - [x] 8.3 Rebuild all three units and re-stage `staging/chrome`.
-- [ ] 8.4 Verify every criterion in `acceptance.md` against the running
+- [x] 8.4 Verify every criterion in `acceptance.md` against the running
       extension, by a tester that did not implement it. Where automation
       cannot reach a surface, say so per criterion rather than marking it
-      passed.
+      passed. *Done: 15 PASS, 0 FAIL, 1 partial (K6, direct path only), 21 NOT
+      OBSERVABLE of 37 — the 21 all live on `chrome-extension://` pages, which
+      this automation blocks at the scheme level. Five of the passes (S2, S4,
+      S7, S8, S9) were verified by injecting the CSS custom properties, so the
+      settings-to-surface path is unobserved for every sizing criterion. The
+      tester additionally found two defects no criterion covered (the surface
+      placed partly off-screen; Escape only dismissing with focus inside),
+      both since fixed and NOT re-verified in a browser. H2 is unresolved and
+      carries a specific risk — see OPERATOR-CHECKLIST.*

@@ -1,35 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: The tooltip's appearance is not operator-configurable beyond its size and width
-The system SHALL offer exactly four tooltip and note-surface appearance
-settings — a text size and a width for the hover tooltip, and a text size and
-a width for the note surfaces — and SHALL NOT offer settings for either
-surface's typeface, text colour, background colour, background opacity, text
-opacity, or text edge style, nor any option to adopt the player's caption
-settings.
-
-#### Scenario: Opening the appearance settings
-- **WHEN** the operator opens the appearance settings
-- **THEN** a text size and a width control are present for the tooltip and for
-  the note surfaces, and no typeface, colour, opacity, edge style or
-  caption-adopting control is present
-
-#### Scenario: Changing a text size
-- **WHEN** the operator changes a surface's text size and views that surface
-- **THEN** the whole surface scales together on its single scale, with the
-  relationship between its parts unchanged
-
-#### Scenario: The two surface groups are independent
-- **WHEN** the operator changes the tooltip's text size
-- **THEN** the note surfaces' text size is unaffected, and vice versa
-
-#### Scenario: A stored appearance from an earlier version
-- **WHEN** the extension loads an appearance setting stored by a version that
-  offered named size steps, or by a version that had the caption-mirroring
-  fields
-- **THEN** it renders correctly at a defined size rather than failing or
-  applying a stored typeface or colour
-
 ### Requirement: The tooltip's size is independent of the page it floats over
 The system SHALL size every element of the translation tooltip from its own
 scale in absolute units, and SHALL NOT derive any size from the host page, the
@@ -161,3 +131,47 @@ begin the tooltip at its translation content.
 - **THEN** the tooltip still reports that the fallback produced the result,
   with that indication remaining visible despite the removal of the row that
   previously carried it
+
+### Requirement: The tooltip's appearance is not operator-configurable beyond its size and width
+The system SHALL offer exactly four tooltip and note-surface appearance
+settings — a text size and a width for the hover tooltip, and a text size and
+a width for the note surfaces — and SHALL NOT offer settings for either
+surface's typeface, text colour, background colour, background opacity, text
+opacity, or text edge style, nor any option to adopt the player's caption
+settings.
+
+#### Scenario: Opening the appearance settings
+- **WHEN** the operator opens the appearance settings
+- **THEN** a text size and a width control are present for the tooltip and for
+  the note surfaces, and no typeface, colour, opacity, edge style or
+  caption-adopting control is present
+
+#### Scenario: Changing a text size
+- **WHEN** the operator changes a surface's text size and views that surface
+- **THEN** the whole surface scales together on its single scale, with the
+  relationship between its parts unchanged
+
+#### Scenario: The two surface groups are independent
+- **WHEN** the operator changes the tooltip's text size
+- **THEN** the note surfaces' text size is unaffected, and vice versa
+
+#### Scenario: A stored appearance from an earlier version
+- **WHEN** the extension loads an appearance setting stored by a version that
+  offered named size steps, or by a version that had the caption-mirroring
+  fields
+- **THEN** it renders correctly at a defined size rather than failing or
+  applying a stored typeface or colour
+
+## REMOVED Requirements
+
+### Requirement: The tooltip's appearance is not operator-configurable beyond its size
+**Reason**: Renamed and widened, not deleted. The requirement now governs a
+width control as well as a text size, for each of the two surface groups, so
+its header no longer described it — it is re-added above as *"The tooltip's
+appearance is not operator-configurable beyond its size **and width**"*. The
+substance it protected is unchanged and strengthened: the caption-mirroring
+typeface, colour, opacity and edge-style controls stay deleted, and the new
+controls are the only appearance settings that exist.
+**Migration**: None. A stored named size (`small`/`medium`/`large`) migrates
+onto 11/13/16px; the pre-`capture-and-tooltip-ux` eight-field theme still
+resolves to defaults.
