@@ -373,3 +373,17 @@
   border-radius: calc(7px * var(--ns-scale, 1));
   overflow: hidden;
 }
+
+/* Applied by the positioning code only when the measured surface is taller
+   than the viewport (reachable at the top of the size range on a short
+   window): the shell is clamped to `--ns-max-h` and the body scrolls inside
+   it, so the bar stays pinned and the action row stays reachable without the
+   host page scrolling. At every size that fits, this class is absent and the
+   geometry is exactly the unclamped one. */
+.ns-popover--clamped {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--ns-max-h, none);
+}
+.ns-popover--clamped .ns-bar { flex: 0 0 auto; }
+.ns-popover--clamped .ns-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }

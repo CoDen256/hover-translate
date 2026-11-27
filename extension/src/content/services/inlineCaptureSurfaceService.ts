@@ -38,6 +38,10 @@ export class InlineCaptureSurfaceService {
   private debounceHandle: ReturnType<typeof setTimeout> | null = null;
   private block: TranslationsBlockHandle | null = null;
   private smiaClient = new SmiaClient();
+  // Installed only while the surface is open — see the comment at its
+  // installation in open(), and its single removal point in dismiss().
+  private escapeKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
+  private resizeObserver: ResizeObserver | null = null;
 
   public open(prefill: CapturePrefill, onConfirm: CaptureConfirmHandler): void {
     this.dismiss();
@@ -47,6 +51,10 @@ export class InlineCaptureSurfaceService {
     host.style.all = "initial";
     host.style.position = "absolute";
     host.style.zIndex = "2147483647";
+    // The surface is mounted before it is placed, because placement now
+    // measures the real element (see position()). Hiding it until then keeps
+    // the measurement pass from flashing at the un-placed position.
+    host.style.visibility = "hidden";
     const container = document.fullscreenElement ?? document.body;
     container.appendChild(host);
 
@@ -340,6 +348,22 @@ export class InlineCaptureSurfaceService {
     saveBtn.addEventListener("click", confirm);
 
     this.position(host, popover, prefill.anchorRect);
+    host.style.visibility = "visible";
+
+    // The surface's height is not final at open: translation cells fill in
+    // asynchronously and the source disclosure expands. Re-place it only when
+    // it has actually ended up outside the viewport, so content settling can
+    // never leave "Send capture" below the fold, and a surface that already
+    // fits is never moved under the operator.
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.host !== host) return;
+        const rect = popover.getBoundingClientRect();
+        if (rect.top >= 0 && rect.bottom <= window.innerHeight) return;
+        this.position(host, popover, prefill.anchorRect);
+      });
+      this.resizeObserver.observe(popover);
+    }
 
     // Any Escape outside the two fields also dismisses (C7).
     host.addEventListener("keydown", (event) => {
@@ -348,6 +372,24 @@ export class InlineCaptureSurfaceService {
         dismissOnEscape();
       }
     });
+
+    // Focus is genuinely lost to the host page on some sites (YouTube moves it
+    // back to BODY), so an Escape bound to the fields or to the shadow host
+    // never arrives — the keypress is delivered to the page instead. While the
+    // surface is open, a document-level capture-phase listener dismisses it
+    // wherever focus sits, through the SAME dismiss() the close control calls,
+    // so the two cannot diverge. It exists only while the surface is open:
+    // dismiss() is the single removal point and every exit path goes through
+    // it, so Escape is never swallowed when no surface is up.
+    const onDocumentEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (this.host !== host) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.dismiss();
+    };
+    this.escapeKeydownHandler = onDocumentEscape;
+    document.addEventListener("keydown", onDocumentEscape, true);
 
     textArea.focus();
   }
@@ -366,21 +408,49 @@ export class InlineCaptureSurfaceService {
 
     const GAP = 8;
     const MARGIN = 12;
-    const estimatedHeight = Math.min(window.innerHeight - MARGIN * 2, 520);
+    const viewportHeight = window.innerHeight;
+    const maxHeight = Math.max(0, viewportHeight - MARGIN * 2);
+
+    // The surface's height cannot be known from a literal: this package made
+    // its text size (11–32px) and width (320–900px) operator-configurable, so
+    // the only honest number is the one the laid-out element reports. The
+    // element is already mounted (hidden) when this runs, so offsetHeight is
+    // its true rendered height. Any previous clamp is lifted first, so what we
+    // read is the natural height and not the clamped one.
+    const bodyRegion = popover.querySelector<HTMLElement>(".ns-body");
+    const bodyScrollTop = bodyRegion?.scrollTop ?? 0;
+    popover.classList.remove("ns-popover--clamped");
+    popover.style.removeProperty("--ns-max-h");
+    let height = popover.offsetHeight;
+
+    // Taller than the viewport — reachable at the top of the size range on a
+    // short window. Clamp the shell to the viewport and let the body scroll
+    // inside it, which keeps the bar pinned and the action row reachable,
+    // instead of overflowing the host page where the action row ends up below
+    // the fold.
+    if (height > maxHeight) {
+      popover.style.setProperty("--ns-max-h", `${maxHeight}px`);
+      popover.classList.add("ns-popover--clamped");
+      height = maxHeight;
+    }
+    if (bodyRegion) bodyRegion.scrollTop = bodyScrollTop;
+
     // The same configured width `.ns-popover` renders at — one value, read
     // twice, never two literals (sizing-and-surface-fixes 1.5).
     const popoverWidth = noteSurfaceWidth(state.tooltipTheme);
 
     let left = anchor.left + window.scrollX;
-    let top = anchor.bottom + GAP + window.scrollY;
+    // Viewport coordinates throughout; the scroll offset is added once, last.
+    let top = anchor.bottom + GAP;
 
-    // C4: flip above the cursor when there isn't room below.
-    if (anchor.bottom + GAP + estimatedHeight > window.innerHeight - MARGIN) {
-      top = anchor.top - GAP + window.scrollY - estimatedHeight;
-      if (top < window.scrollY + MARGIN) {
-        top = anchor.bottom + GAP + window.scrollY;
-      }
+    // C4: flip above the cursor when there isn't room below. If it fits
+    // neither below nor above, it still has to be fully visible, so it is
+    // clamped to the viewport rather than left hanging off the bottom.
+    if (top + height > viewportHeight - MARGIN) {
+      const above = anchor.top - GAP - height;
+      top = above >= MARGIN ? above : viewportHeight - MARGIN - height;
     }
+    top = Math.max(MARGIN, Math.min(top, Math.max(MARGIN, viewportHeight - MARGIN - height)));
 
     if (left + popoverWidth > window.scrollX + window.innerWidth - MARGIN) {
       left = window.scrollX + window.innerWidth - MARGIN - popoverWidth;
@@ -390,11 +460,20 @@ export class InlineCaptureSurfaceService {
     }
 
     host.style.left = `${left}px`;
-    host.style.top = `${Math.max(top, window.scrollY + MARGIN)}px`;
-    void popover;
+    host.style.top = `${top + window.scrollY}px`;
   }
 
   public dismiss(): void {
+    // The single removal point for everything open() installed outside the
+    // host element. Every exit path (close control, Escape, a successful send
+    // via confirm(), re-opening on another selection, dispose()) calls this,
+    // and it is idempotent, so no listener survives a closed surface.
+    if (this.escapeKeydownHandler) {
+      document.removeEventListener("keydown", this.escapeKeydownHandler, true);
+      this.escapeKeydownHandler = null;
+    }
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.translateAbortController?.abort();
     this.translateAbortController = null;
     if (this.debounceHandle) clearTimeout(this.debounceHandle);
