@@ -114,4 +114,23 @@ export class StabburClient {
     const response = await this.authorizedFetch(`/api/notes/authoring${qs ? `?${qs}` : ""}`);
     return this.parseJsonOrThrow<StabburNote[]>(response);
   }
+
+  /**
+   * youtube-cookie-sync: pushes a Netscape-format cookie-jar body to the
+   * companion ytdlp-client-unification endpoint (tun repo), replacing the
+   * cookies file both shadow and stabbur's yt-dlp captures read. Reuses
+   * this same authorizedFetch/credential — no separate token for this
+   * feature.
+   */
+  public async syncYoutubeCookies(cookieJar: string): Promise<void> {
+    const response = await this.authorizedFetch("/api/enrich/manual-link/youtube-cookies", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: cookieJar,
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body?.error ?? `stabbur rejected the cookie sync with status ${response.status}`);
+    }
+  }
 }

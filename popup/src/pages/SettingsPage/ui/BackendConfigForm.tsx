@@ -9,6 +9,7 @@ import { BackendConfig } from "@shared/types/backendConfig.ts";
 import { BackendConfigService } from "@shared/services/backendConfigService.ts";
 import { SmiaClient } from "@shared/translators/SmiaClient.ts";
 import { StabburClient } from "@shared/services/StabburClient.ts";
+import { YoutubeCookieSyncService } from "@shared/services/YoutubeCookieSyncService.ts";
 
 type ServiceResult = { ok: boolean; message: string };
 
@@ -17,6 +18,7 @@ const EMPTY_CONFIG: BackendConfig = { host: "", operatorToken: "" };
 const backendConfigService = new BackendConfigService();
 const smiaClient = new SmiaClient();
 const stabburClient = new StabburClient();
+const youtubeCookieSyncService = new YoutubeCookieSyncService(stabburClient);
 
 export const BackendConfigForm: FC = () => {
   const [config, setConfig] = useState<BackendConfig>(EMPTY_CONFIG);
@@ -27,6 +29,8 @@ export const BackendConfigForm: FC = () => {
   const [smiaResult, setSmiaResult] = useState<ServiceResult | null>(null);
   const [stabburResult, setStabburResult] = useState<ServiceResult | null>(null);
   const [testing, setTesting] = useState(false);
+  const [cookieSyncResult, setCookieSyncResult] = useState<ServiceResult | null>(null);
+  const [syncingCookies, setSyncingCookies] = useState(false);
 
   useEffect(() => {
     backendConfigService.get().then((stored) => {
@@ -65,6 +69,31 @@ export const BackendConfigForm: FC = () => {
     }
   }, [config]);
 
+  // youtube-cookie-sync: reads the operator's own YouTube session cookies
+  // from the browser and pushes them to stabbur's cookie-upload route
+  // (ytdlp-client-unification, tun repo) — replaces an SSH/scp round trip
+  // with one click. The three outcomes are reported distinctly (D5): "not
+  // logged in" needs a different fix (log into youtube.com) than an
+  // upload failure does (check the backend is reachable).
+  const handleSyncYoutubeCookies = useCallback(async () => {
+    setSyncingCookies(true);
+    setCookieSyncResult(null);
+    try {
+      const result = await youtubeCookieSyncService.sync();
+      if (result.status === "synced") {
+        setCookieSyncResult({ ok: true, message: "YouTube cookies synced." });
+      } else if (result.status === "not-logged-in") {
+        setCookieSyncResult({ ok: false, message: "Not logged into YouTube in this browser — log in, then sync again." });
+      } else if (result.status === "not-configured") {
+        setCookieSyncResult({ ok: false, message: "Backend is not configured — set the host and token above first." });
+      } else {
+        setCookieSyncResult({ ok: false, message: `Sync failed: ${result.message}` });
+      }
+    } finally {
+      setSyncingCookies(false);
+    }
+  }, []);
+
   return (
     <Stack spacing={2}>
       <FormControl fullWidth>
@@ -95,6 +124,14 @@ export const BackendConfigForm: FC = () => {
         )}
         {stabburResult && (
           <Alert severity={stabburResult.ok ? "success" : "error"}>{stabburResult.message}</Alert>
+        )}
+      </Stack>
+      <Stack spacing={1}>
+        <Button variant="outlined" onClick={handleSyncYoutubeCookies} disabled={syncingCookies} sx={{ alignSelf: "flex-start" }}>
+          Sync YouTube cookies
+        </Button>
+        {cookieSyncResult && (
+          <Alert severity={cookieSyncResult.ok ? "success" : "error"}>{cookieSyncResult.message}</Alert>
         )}
       </Stack>
     </Stack>

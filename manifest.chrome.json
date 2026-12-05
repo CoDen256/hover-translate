@@ -14,7 +14,8 @@
     "activeTab",
     "offscreen",
     "tabCapture",
-    "contextMenus"
+    "contextMenus",
+    "cookies"
   ],
   "host_permissions": [
     "<all_urls>"
