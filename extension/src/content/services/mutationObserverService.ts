@@ -29,6 +29,11 @@ export class MutationObserverService {
   // attached to its target even after that node is removed from the document,
   // and silently never fires again — so we have to notice the swap ourselves.
   private observedContainer: Element | null = null;
+  // Caption windows we've wired pointer listeners onto. Needed because a
+  // window can reach us two ways — as an added node, or as one that already
+  // existed when we bound to the container — and double-binding would fire
+  // pause/resume twice per crossing.
+  private boundWindows = new Set<Element>();
   // setInterval ID used while polling for the caption container to appear.
   private containerPollId: ReturnType<typeof setInterval> | null = null;
   private healthCheckId: ReturnType<typeof setInterval> | null = null;
@@ -154,10 +159,7 @@ export class MutationObserverService {
       }
 
       if (node.matches(this.siteAdapter.captionWindowSelector)) {
-        node.addEventListener("pointerenter", this.videoController.handleVideoPause);
-        node.addEventListener("pointerleave", this.videoController.handleVideoPlay);
-        node.addEventListener("pointerleave", this.subtitleCore.handlePointerLeaveOnCaptionWindow);
-        node.addEventListener("wheel", this.handleCaptionWheel, { passive: false });
+        this.bindCaptionWindow(node);
       }
     }
 
@@ -169,12 +171,37 @@ export class MutationObserverService {
     }
   }
 
+  /**
+   * Wires the pointer listeners a caption window needs: pause on enter, resume
+   * and clear-selection on leave, scroll-to-replay.
+   *
+   * Must be callable for a window that ALREADY exists, not only one we saw
+   * being added. Players that create the caption window once and reuse it for
+   * the whole session (Jellyfin) never produce an addedNodes record for it, so
+   * binding only from handleAddedNode left those windows with no listeners at
+   * all — selections were never cleared when the cursor left the subtitle, and
+   * scroll-to-replay did nothing.
+   */
+  private bindCaptionWindow(node: Element): void {
+    if (this.boundWindows.has(node)) return;
+    this.boundWindows.add(node);
+    node.addEventListener("pointerenter", this.videoController.handleVideoPause);
+    node.addEventListener("pointerleave", this.videoController.handleVideoPlay);
+    node.addEventListener("pointerleave", this.subtitleCore.handlePointerLeaveOnCaptionWindow);
+    node.addEventListener("wheel", this.handleCaptionWheel, { passive: false });
+  }
+
+  private unbindCaptionWindow(node: Element): void {
+    this.boundWindows.delete(node);
+    node.removeEventListener("pointerenter", this.videoController.handleVideoPause);
+    node.removeEventListener("pointerleave", this.videoController.handleVideoPlay);
+    node.removeEventListener("pointerleave", this.subtitleCore.handlePointerLeaveOnCaptionWindow);
+    node.removeEventListener("wheel", this.handleCaptionWheel);
+  }
+
   private handleRemovedNode(node: Node): void {
     if (node instanceof Element && node.matches(this.siteAdapter.captionWindowSelector)) {
-      node.removeEventListener("pointerenter", this.videoController.handleVideoPause);
-      node.removeEventListener("pointerleave", this.videoController.handleVideoPlay);
-      node.removeEventListener("pointerleave", this.subtitleCore.handlePointerLeaveOnCaptionWindow);
-      node.removeEventListener("wheel", this.handleCaptionWheel);
+      this.unbindCaptionWindow(node);
       this.tooltipService.deleteActiveTooltip();
       this.tooltipService.clearSelectedWords();
       if (this.siteAdapter.usePointerDelegation) {
@@ -238,6 +265,15 @@ export class MutationObserverService {
       subtree: true,
       characterData: true,
     });
+    // Bind any caption window that already exists inside this container. On
+    // players that reuse one window for the whole session this is the ONLY
+    // place it ever gets listeners.
+    if (container.matches(this.siteAdapter.captionWindowSelector)) {
+      this.bindCaptionWindow(container);
+    }
+    container.querySelectorAll(this.siteAdapter.captionWindowSelector)
+      .forEach((w) => this.bindCaptionWindow(w));
+
     // A fresh container may already hold a cue — split it now rather than
     // waiting for the next mutation, which could be seconds away.
     container.querySelectorAll(this.siteAdapter.captionSegmentSelector).forEach((segment) => {
@@ -308,6 +344,8 @@ export class MutationObserverService {
 
   private stopObserving(): void {
     this.observer.disconnect();
+    this.boundWindows.forEach((w) => this.unbindCaptionWindow(w));
+    this.boundWindows.clear();
     this.observedContainer = null;
     if (this.containerPollId !== null) {
       clearInterval(this.containerPollId);
