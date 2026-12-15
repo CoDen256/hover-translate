@@ -1,0 +1,360 @@
+<title>hover-translate — smia providers, tooltip kind dots, forvo copy</title>
+
+<style>
+:root {
+  --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+  --border: #2a3039; --border-soft: #232832;
+  --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+  --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+  --ok: #5bab7e; --err: #d1453f;
+  --radius: 7px;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --stage: #1d2733;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+    --border: #e2ddd3; --border-soft: #ece8e0;
+    --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+    --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+    --ok: #2f8a5c; --err: #b23a34;
+    --stage: #d8d2c7;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f5f3ef; --bg-elevated: #ffffff; --bg-sunken: #ebe7e0;
+  --border: #e2ddd3; --border-soft: #ece8e0;
+  --text: #221f1a; --text-dim: #6b6660; --text-faint: #9a948a;
+  --accent: #b35a2d; --accent-soft: #b35a2d14; --accent-text: #8a431c;
+  --ok: #2f8a5c; --err: #b23a34; --stage: #d8d2c7;
+}
+:root[data-theme="dark"] {
+  --bg: #14171c; --bg-elevated: #1b1f26; --bg-sunken: #0f1216;
+  --border: #2a3039; --border-soft: #232832;
+  --text: #e8e6e1; --text-dim: #8b94a3; --text-faint: #566073;
+  --accent: #c6703f; --accent-soft: #c6703f26; --accent-text: #f2b688;
+  --ok: #5bab7e; --err: #d1453f; --stage: #1d2733;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; line-height: 1.5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.mock-note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 12px 18px; font-size: 12.5px; color: var(--text-dim); }
+.mock-note b { color: var(--accent-text); }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 24px 56px; }
+h1 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 3px; }
+.sub { color: var(--text-dim); max-width: 64ch; margin: 0; }
+h2.sec { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-faint); margin: 34px 0 12px; font-weight: 650; }
+
+.panel { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); }
+.panel-head { padding: 12px 18px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; gap: 10px; }
+.panel-head h3 { font-size: 13.5px; font-weight: 650; margin: 0; }
+.panel-head .hint { font-size: 11.5px; color: var(--text-faint); margin-left: auto; font-family: var(--mono); }
+.panel-pad { padding: 16px 18px 18px; }
+
+button, .btn { font: inherit; font-weight: 600; font-size: 13px; padding: 7px 13px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+button:hover { border-color: var(--text-faint); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+
+.kind-head { display: flex; align-items: center; gap: 9px; }
+.kind-toggle { position: relative; width: 34px; height: 19px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-sunken); padding: 0; flex: none; }
+.kind-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--text-faint); transition: transform .14s ease, background .14s ease; }
+.kind-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.kind-toggle[aria-pressed="true"]::after { transform: translateX(15px); background: var(--accent); }
+
+.badge { font-family: var(--mono); font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; border-radius: 4px; padding: 1px 5px; white-space: nowrap; font-weight: 600; }
+.badge.mt { color: #8fd2ee; border: 1px solid rgba(143,210,238,.42); background: rgba(143,210,238,.1); }
+.badge.dict { color: #e8c07a; border: 1px solid rgba(232,192,122,.42); background: rgba(232,192,122,.11); }
+
+.plist { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 0; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 5px; }
+.prow:hover { background: var(--bg-sunken); }
+.prow .grip { color: var(--text-faint); cursor: grab; font-size: 13px; line-height: 1; }
+.prow .nm { font-family: var(--mono); font-size: 12px; }
+.prow .lbl { color: var(--text-dim); font-size: 11.5px; }
+.prow input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; }
+.prow.off .nm, .prow.off .lbl { color: var(--text-faint); }
+.prow .ord { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); width: 14px; }
+
+.langs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 13px; }
+.lang-chip { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); background: transparent; }
+.lang-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
+.field-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); font-weight: 650; margin-top: 14px; }
+
+.discover { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-dim); margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
+.discover .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.gone { color: var(--err); font-family: var(--mono); font-size: 11px; }
+
+/* ── the tooltip: these rules are COPIED from hover-translate's own
+   translationsBlock.css, at --tt-scale 1, so the block below is the real
+   one. Nothing here is a redesign. ── */
+.stage { background: var(--stage); border: 1px solid var(--border); border-radius: var(--radius); padding: 34px 28px; display: flex; justify-content: center; }
+.tt {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px; line-height: 1.34; font-weight: 400;
+  color: #eef2f6; text-align: left; max-width: 400px; width: 100%;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(23,27,34,.96) 0%, rgba(13,16,21,.98) 100%);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.085), 0 14px 34px rgba(0,0,0,.52);
+}
+.tt-band { display: flex; gap: 10px; padding: 9px 12px 10px; align-items: flex-start; }
+.tt-band + .tt-band { border-top: 1px solid rgba(255,255,255,.085); }
+.tt-bl { flex: 0 0 auto; width: 30px; padding-top: 4px; }
+.tt-lang { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #8fd2ee; display: inline-block; padding: 2px 5px; border-radius: 4px; background: rgba(143,210,238,.13); box-shadow: inset 0 0 0 1px rgba(143,210,238,.22); }
+.tt-rows { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.tt-prow { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; align-items: start; }
+.tt-prow > .tt-prov { padding-top: 5px; }
+.tt-prov { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .075em; color: rgba(255,255,255,.44); white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+.tt-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+.tt-chip { display: block; max-width: 100%; padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.075); }
+.tt-chip.sub { background: rgba(255,255,255,.028); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.tt-cand { font-size: 13px; color: #f3f6f9; font-weight: 500; }
+.tt-cand.sub { color: rgba(255,255,255,.6); font-weight: 400; }
+.tt-gloss { display: block; font-size: 11px; line-height: 1.3; color: rgba(255,255,255,.42); margin-top: 1px; }
+.tt-gloss .pos { color: #8fd2ee; opacity: .8; }
+
+/* THE ONLY ADDITION: a 5px kind dot in the provider gutter. */
+.tt .kd { width: 5px; height: 5px; border-radius: 50%; flex: none; }
+.tt .kd.mt { background: #8fd2ee; }
+.tt .kd.dict { background: #e8c07a; }
+
+/* ── forvo ───────────────────────────────────────────────── */
+.forvo { background: #fff; color: #222; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; max-width: 520px; font-family: var(--sans); }
+.forvo-bar { background: #1c4b8a; color: #fff; padding: 9px 14px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.forvo-bar .url { font-family: var(--mono); font-size: 11px; font-weight: 400; opacity: .78; margin-left: auto; }
+.forvo-list { padding: 6px 0; }
+.forvo-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #ececec; position: relative; cursor: pointer; background: none; border-left: 0; border-right: 0; border-top: 0; width: 100%; text-align: left; color: #222; font: inherit; }
+.forvo-item:last-child { border-bottom: 0; }
+.forvo-item:hover { background: #f4f7fb; }
+.forvo-play { width: 30px; height: 30px; border-radius: 5px; background: #1c4b8a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex: none; }
+.forvo-w { font-weight: 650; font-size: 14px; }
+.forvo-who { color: #667; font-size: 11.5px; }
+.forvo-stars { margin-left: auto; color: #e0a800; font-size: 12px; letter-spacing: 1px; }
+.toast { position: absolute; left: 54px; top: 50%; transform: translateY(-50%) scale(.94); background: #11161d; color: #d8f0e2; font-size: 11.5px; font-weight: 600; padding: 5px 11px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .16s ease, transform .16s ease; display: flex; gap: 7px; align-items: center; }
+.toast.show { opacity: 1; transform: translateY(-50%) scale(1); }
+.toast .tick { color: #5bab7e; }
+.toast .url { font-family: var(--mono); font-weight: 400; color: rgba(255,255,255,.5); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.q { margin-top: 12px; padding: 11px 14px; border: 1px dashed var(--border); border-radius: var(--radius); font-size: 12px; color: var(--text-dim); max-width: 74ch; }
+.q b { color: var(--text); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="mock-note">
+  <b>Mockup — not the live extension.</b> Three surfaces: Settings reading smia's provider list live, the tooltip with a per-kind badge, and the forvo click-to-copy. Provider names are the ones smia actually registers today.
+</div>
+
+<div class="wrap">
+  <h1>hover-translate · Settings</h1>
+  <p class="sub">Two independent lookups, each with its own providers and languages. Turn either off and it simply stops appearing in the tooltip.</p>
+
+  <h2 class="sec">Lookups</h2>
+  <div class="kinds">
+
+    <section class="panel">
+      <div class="panel-head">
+        <div class="kind-head">
+          <button class="kind-toggle" type="button" aria-pressed="true" aria-label="Enable translation"></button>
+          <h3>Translation</h3>
+          <span class="badge mt">mt</span>
+        </div>
+        <span class="hint">/translations</span>
+      </div>
+      <div class="panel-pad">
+        <p style="margin:0;color:var(--text-dim);font-size:12px">Machine translation of whatever you selected — a word, a phrase, a whole sentence. One rendering per provider.</p>
+
+        <div class="field-label">Providers · drag to order</div>
+        <div class="plist">
+          <div class="prow"><span class="ord">1</span><span class="grip">⠿</span><input type="checkbox" checked><span class="nm">google</span><span class="lbl">Google Translate</span></div>
+          <div class="prow"><span class="ord">2</span><span class="grip">⠿</span><input type="checkbox" checked><span class="nm">bing</span><span class="lbl">Microsoft Translator</span></div>
+        </div>
+
+        <div class="field-label">Target languages</div>
+        <div class="langs">
+          <button class="lang-chip" type="button" aria-pressed="true">en</button>
+          <button class="lang-chip" type="button" aria-pressed="true">de</button>
+          <button class="lang-chip" type="button" aria-pressed="false">ru</button>
+          <button class="lang-chip" type="button" aria-pressed="false">uk</button>
+        </div>
+
+        <div class="discover">
+          <span class="dot"></span>
+          <span>2 providers offered by smia</span>
+          <span class="gone">deepl — no longer offered, removed</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div class="kind-head">
+          <button class="kind-toggle" type="button" aria-pressed="true" aria-label="Enable dictionary"></button>
+          <h3>Dictionary</h3>
+          <span class="badge dict">dict</span>
+        </div>
+        <span class="hint">/definitions</span>
+      </div>
+      <div class="panel-pad">
+        <p style="margin:0;color:var(--text-dim);font-size:12px">A real dictionary entry — part of speech, gender, and the word's senses. Best on single words.</p>
+
+        <div class="field-label">Providers · drag to order</div>
+        <div class="plist">
+          <div class="prow"><span class="ord">1</span><span class="grip">⠿</span><input type="checkbox" checked><span class="nm">ordbokene</span><span class="lbl">Ordbøkene</span></div>
+          <div class="prow"><span class="ord">2</span><span class="grip">⠿</span><input type="checkbox" checked><span class="nm">dictcc_api</span><span class="lbl">dict.cc</span></div>
+          <div class="prow off"><span class="ord">3</span><span class="grip">⠿</span><input type="checkbox"><span class="nm">dictcc_static</span><span class="lbl">dict.cc (offline dump)</span></div>
+          <div class="prow off"><span class="ord">4</span><span class="grip">⠿</span><input type="checkbox"><span class="nm">lexin</span><span class="lbl">Lexin</span></div>
+          <div class="prow off"><span class="ord">5</span><span class="grip">⠿</span><input type="checkbox"><span class="nm">kaikki</span><span class="lbl">Wiktionary</span></div>
+          <div class="prow off"><span class="ord">6</span><span class="grip">⠿</span><input type="checkbox"><span class="nm">google</span><span class="lbl">Google dictionary</span></div>
+        </div>
+
+        <div class="field-label">Target languages</div>
+        <div class="langs">
+          <button class="lang-chip" type="button" aria-pressed="true">nb</button>
+          <button class="lang-chip" type="button" aria-pressed="true">en</button>
+          <button class="lang-chip" type="button" aria-pressed="true">de</button>
+        </div>
+
+        <div class="discover">
+          <span class="dot"></span>
+          <span>6 providers offered by smia</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="q">
+    <b>The fix for the stale list:</b> both lists come from <code style="font-family:var(--mono)">GET /smia/providers</code>, which already answers <code style="font-family:var(--mono)">{translations: [...], definitions: [...], links: [...]}</code>. A provider smia drops shows as struck-through and is removed on save, instead of silently 400-ing on every lookup the way <code style="font-family:var(--mono)">deepl</code> does today.
+  </div>
+
+  <h2 class="sec">The tooltip — one list, a dot per row</h2>
+
+  <div class="two">
+    <div class="stage">
+      <div class="tt">
+
+        <div class="tt-band">
+          <div class="tt-bl"><span class="tt-lang">de</span></div>
+          <div class="tt-rows">
+            <div class="tt-prow">
+              <span class="tt-prov"><i class="kd mt"></i>google</span>
+              <div class="tt-stack"><div class="tt-chip"><span class="tt-cand">Gem&uuml;tlichkeit</span></div></div>
+            </div>
+            <div class="tt-prow">
+              <span class="tt-prov"><i class="kd dict"></i>dictcc_api</span>
+              <div class="tt-stack">
+                <div class="tt-chip"><span class="tt-cand">Gem&uuml;tlichkeit</span><span class="tt-gloss"><span class="pos">substantiv en</span> &middot; koselig samv&aelig;r</span></div>
+                <div class="tt-chip sub"><span class="tt-cand sub">Behaglichkeit</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tt-band">
+          <div class="tt-bl"><span class="tt-lang">en</span></div>
+          <div class="tt-rows">
+            <div class="tt-prow">
+              <span class="tt-prov"><i class="kd mt"></i>bing</span>
+              <div class="tt-stack"><div class="tt-chip"><span class="tt-cand">coziness</span></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tt-band">
+          <div class="tt-bl"><span class="tt-lang">nb</span></div>
+          <div class="tt-rows">
+            <div class="tt-prow">
+              <span class="tt-prov"><i class="kd dict"></i>ordbokene</span>
+              <div class="tt-stack">
+                <div class="tt-chip"><span class="tt-cand">koselig samv&aelig;r</span><span class="tt-gloss"><span class="pos">substantiv en</span> &middot; trivsel, velv&aelig;re</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="q" style="margin-top:0">
+      <b>The tooltip is not being redesigned.</b> The block above is hover-translate's existing band-and-chip layout with its own CSS — a band per language, a row per provider, the chip stack and the <code style="font-family:var(--mono)">[pos] &middot; sense</code> gloss it already renders. Take only two things from this mockup:
+      <br><br>
+      <b>1 &middot; the kind dot.</b> A 5px dot in the provider gutter, before the provider name: <b style="color:#8fd2ee">blue</b> for a machine rendering, <b style="color:#e8c07a">yellow</b> for a dictionary entry. No letters, no box, no legend.
+      <br><br>
+      <b>2 &middot; dictionary rows fill the existing gloss</b> with part of speech and gender. That is the gloss line the block already has; nothing new is invented for it.
+      <br><br>
+      <b>Explicitly NOT in scope:</b> no word/IPA header (D4 of <code style="font-family:var(--mono)">capture-and-tooltip-ux</code> says the hovered text is never repeated inside the block), no Capture or Forvo buttons in the tooltip, no change to sizing, bands, chips, colours or spacing. An earlier draft of this mockup showed all of those; they were wrong and are gone.
+      <br><br>
+      <b>One thing the builder must handle:</b> <code style="font-family:var(--mono)">google</code> is registered for <i>both</i> kinds, so a provider row is keyed by (kind, provider) &mdash; not by provider alone, as it is today.
+    </div>
+  </div>
+
+  <h2 class="sec">Forvo — click a pronunciation, get its audio URL</h2>
+
+  <div class="two">
+    <div class="stage" style="padding:24px">
+      <div class="forvo">
+        <div class="forvo-bar">Forvo<span class="url">forvo.com/word/hygge/#no</span></div>
+        <div class="forvo-list">
+          <button class="forvo-item" type="button" data-url="https://audio12.forvo.com/mp3/9381472.mp3">
+            <span class="forvo-play">▶</span>
+            <span><span class="forvo-w">hygge</span><br><span class="forvo-who">Kjell — Oslo, Norway</span></span>
+            <span class="forvo-stars">★★★</span>
+            <span class="toast"><span class="tick">✓</span>audio URL copied<span class="url">audio12.forvo.com/mp3/9381472.mp3</span></span>
+          </button>
+          <button class="forvo-item" type="button" data-url="https://audio07.forvo.com/mp3/4412098.mp3">
+            <span class="forvo-play">▶</span>
+            <span><span class="forvo-w">hygge</span><br><span class="forvo-who">Marit — Bergen, Norway</span></span>
+            <span class="forvo-stars">★★</span>
+            <span class="toast"><span class="tick">✓</span>audio URL copied<span class="url">audio07.forvo.com/mp3/4412098.mp3</span></span>
+          </button>
+          <button class="forvo-item" type="button" data-url="https://audio29.forvo.com/mp3/7730114.mp3">
+            <span class="forvo-play">▶</span>
+            <span><span class="forvo-w">hygge</span><br><span class="forvo-who">Anders — Trondheim, Norway</span></span>
+            <span class="forvo-stars">★</span>
+            <span class="toast"><span class="tick">✓</span>audio URL copied<span class="url">audio29.forvo.com/mp3/7730114.mp3</span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="q" style="margin-top:0">
+      <b>Click any row</b> above to see it. The pronunciation plays as it always does; the extension additionally reads the player's own audio URL off the page and puts it on the clipboard, confirming with a small toast that fades on its own. Nothing is injected into Forvo's layout — no extra buttons, no shifted rows.
+      <br><br>
+      This lives entirely in a Forvo site adapter, alongside the YouTube, Netflix, NRK, Jellyfin and Cineby ones. Nothing is added to the tooltip for it.
+      <br><br>
+      <b>Say if you'd rather</b> it copy a ready-to-paste form instead of the bare URL, or copy only when you hold a modifier so an ordinary listen stays an ordinary listen.
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll(".kind-toggle, .lang-chip").forEach(function (b) {
+    b.addEventListener("click", function () {
+      this.setAttribute("aria-pressed", this.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    });
+  });
+
+  document.querySelectorAll(".prow input[type=checkbox]").forEach(function (cb) {
+    cb.addEventListener("change", function () {
+      this.closest(".prow").classList.toggle("off", !this.checked);
+    });
+  });
+
+  var timers = new WeakMap();
+  document.querySelectorAll(".forvo-item").forEach(function (item) {
+    item.addEventListener("click", function () {
+      var toast = this.querySelector(".toast");
+      if (!toast) return;
+      toast.classList.add("show");
+      clearTimeout(timers.get(toast));
+      timers.set(toast, setTimeout(function () { toast.classList.remove("show"); }, 2000));
+    });
+  });
+})();
+</script>
