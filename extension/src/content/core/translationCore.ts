@@ -4,7 +4,7 @@ import { StorageService } from "../../common/services/storageService.ts";
 import { TranslationCacheData } from "../../common/types/translations.ts";
 import { BaseTranslator } from "../../common/translators/baseTranslator.ts";
 import { SmiaClient } from "../../common/translators/SmiaClient.ts";
-import { SmiaCandidate } from "../../common/types/smia.ts";
+import { SmiaCandidate, SmiaDefinitionCandidate } from "../../common/types/smia.ts";
 import { SmiaNotConfiguredError, SmiaTransportError } from "../../common/types/smia.ts";
 import { toSmiaLanguageCode } from "../../common/consts/languageMapping.ts";
 
@@ -72,7 +72,11 @@ export class TranslationCore {
       return { provider, targetLanguageCode, sourceLanguageCode, originalText: text, candidates: [], isFallback: false };
     }
 
-    const cacheKey = `${normalizedText}_${sourceLanguageCode}_${targetLanguageCode}_${provider}`;
+    // smia-api-realignment SA2/SA8: `google` is registered for both kinds —
+    // this cache is MT-only (translateDictionaryCell below has its own "dict"
+    // namespace), but the prefix is kept anyway so the two can never collide
+    // if either implementation changes.
+    const cacheKey = `mt_${normalizedText}_${sourceLanguageCode}_${targetLanguageCode}_${provider}`;
     const cached = this.translationCache.get(cacheKey);
     if (cached) {
       this.updateCurrentTranslationData(provider, targetLanguageCode, cached);
@@ -86,6 +90,113 @@ export class TranslationCore {
     this.updateCurrentTranslationData(provider, targetLanguageCode, result);
 
     return result;
+  }
+
+  /**
+   * Resolves one dictionary (provider, targetLanguageCode) cell (SA2).
+   * `/definitions` takes a single `lang` (the word's OWN language,
+   * `sourceLanguageCode`) and returns an entry's explanation in every
+   * language the provider holds — `targetLanguageCode` here selects which
+   * explanation language is rendered, not a request parameter (see
+   * `LookupKindSettings`' doc comment). Never feeds `currentTranslationData`
+   * (save-to-dictionary stays scoped to the primary machine-translation cell,
+   * unchanged by this kind's existence).
+   */
+  public async translateDictionaryCell(
+    text: string,
+    provider: string,
+    targetLanguageCode: string,
+    signal?: AbortSignal,
+  ): Promise<TranslationCellResult> {
+    const normalizedText = text.trim();
+    const sourceLanguageCode = state.settings.sourceLanguageCode;
+
+    if (!normalizedText) {
+      return { provider, targetLanguageCode, sourceLanguageCode, originalText: text, candidates: [], isFallback: false };
+    }
+
+    const cacheKey = `dict_${normalizedText}_${sourceLanguageCode}_${targetLanguageCode}_${provider}`;
+    const cached = this.translationCache.get(cacheKey);
+    if (cached) return cached;
+
+    const result = await this.resolveDictionaryCell(normalizedText, text, provider, sourceLanguageCode, targetLanguageCode, signal);
+
+    this.translationCache.set(cacheKey, result);
+    this.saveTranslationCache();
+
+    return result;
+  }
+
+  /** `[pos gender]` → buildGloss's own `[pos] · sense` idiom (SA4/SA-16). */
+  private static dictionaryGloss(pos?: string, gender?: string): string | undefined {
+    const label = [pos, gender].filter(Boolean).join(" ");
+    return label ? `[${label}]` : undefined;
+  }
+
+  // One `/definitions` candidate group (entry/pos/gender/definitions) becomes
+  // one SmiaCandidate PER explanation pill in the requested language — the
+  // same "several candidates stack as sub-chips" presentation machine
+  // translation already uses, reused rather than inventing a second one. A
+  // group with nothing to say in this language contributes no candidate.
+  private static definitionCandidatesFor(
+    candidates: SmiaDefinitionCandidate[],
+    targetLanguageCode: string,
+  ): SmiaCandidate[] {
+    const gloss = (c: SmiaDefinitionCandidate) => TranslationCore.dictionaryGloss(c.pos, c.gender);
+    return candidates.flatMap((candidate) => {
+      const pills = candidate.definitions.flatMap((item) => item.definition?.[targetLanguageCode] ?? []);
+      return pills.map((text) => ({ text, context: gloss(candidate) }));
+    });
+  }
+
+  private async resolveDictionaryCell(
+    normalizedText: string,
+    originalText: string,
+    provider: string,
+    sourceLanguageCode: string,
+    targetLanguageCode: string,
+    signal?: AbortSignal,
+  ): Promise<TranslationCellResult> {
+    try {
+      const result = await this.smiaClient.lookupDefinitions({
+        query: normalizedText,
+        lang: toSmiaLanguageCode(sourceLanguageCode),
+        provider,
+        signal,
+      });
+
+      return {
+        provider,
+        targetLanguageCode,
+        sourceLanguageCode,
+        originalText,
+        candidates: TranslationCore.definitionCandidatesFor(result.candidates, targetLanguageCode),
+        isFallback: false,
+      };
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError") {
+        throw error;
+      }
+
+      if (error instanceof SmiaNotConfiguredError) {
+        return {
+          provider, targetLanguageCode, sourceLanguageCode, originalText,
+          candidates: [], isFallback: false, notConfigured: true,
+        };
+      }
+
+      // Unlike machine translation, the dictionary kind has no local
+      // fallback translator to collapse onto — a transport failure is
+      // reported as an error cell, same as any other failure (SA2's design
+      // note: no equivalent of the google-fallback exists here).
+      return {
+        provider, targetLanguageCode, sourceLanguageCode, originalText,
+        candidates: [], isFallback: false,
+        errorMessage: error instanceof SmiaTransportError
+          ? "smia unreachable"
+          : (error as Error)?.message ?? "lookup failed",
+      };
+    }
   }
 
   private async resolveCell(
@@ -183,7 +294,7 @@ export class TranslationCore {
   // copy-translation actions that used to share this cell were deleted with
   // `leftClickAction` (sizing-and-surface-fixes D5).
   private updateCurrentTranslationData(provider: string, targetLanguageCode: string, result: TranslationCellResult): void {
-    const isPrimaryCell = provider === this.providers[0] && targetLanguageCode === state.settings.targetLanguages[0];
+    const isPrimaryCell = provider === this.providers[0] && targetLanguageCode === state.settings.machineTranslation.targetLanguages[0];
     if (!isPrimaryCell) return;
 
     this.currentTranslationData = {

@@ -59,7 +59,23 @@
   letter-spacing: 0.075em;
   color: rgba(255, 255, 255, 0.44);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5px * var(--tt-scale, 1));
 }
+/* smia-api-realignment SA4/SA-14/SA-15/SA-21: the kind dot — blue for a
+   machine rendering, yellow for a dictionary entry. No letters, no box, no
+   legend; sized against --tt-scale like every other metric here, never a
+   fixed px, so it scales with the configured tooltip text size. */
+.tt-prov .kd {
+  display: inline-block;
+  width: calc(5px * var(--tt-scale, 1));
+  height: calc(5px * var(--tt-scale, 1));
+  border-radius: 50%;
+  flex: none;
+}
+.tt-prov .kd.mt { background: #8fd2ee; }
+.tt-prov .kd.dict { background: #e8c07a; }
 .tt-cand {
   font-size: calc(13px * var(--tt-scale, 1));
   color: #f3f6f9;

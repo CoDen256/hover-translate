@@ -6,7 +6,7 @@ import { isCurrentTooltipThemeShape, normalizeTooltipTheme } from "../../common/
 import languageCatalog from "../../common/consts/languageCatalog.json";
 
 export class SettingsService {
-  static readonly SETTINGS_VERSION = 6;
+  static readonly SETTINGS_VERSION = 7;
 
   constructor(
     private readonly storageService: StorageService = new StorageService(),
@@ -95,9 +95,12 @@ export class SettingsService {
 
     const targetLanguages = availableTargetLanguages.includes(userLanguage)
       ? [userLanguage]
-      : defaultSettings.targetLanguages;
+      : defaultSettings.machineTranslation.targetLanguages;
 
-    return { ...defaultSettings, targetLanguages };
+    return {
+      ...defaultSettings,
+      machineTranslation: { ...defaultSettings.machineTranslation, targetLanguages },
+    };
   }
 
   private async initializeDefaultSettings() {

@@ -1,15 +1,12 @@
-import { FC, useEffect, useMemo } from "react";
+import { FC, useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
-import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import FormControl from "@mui/material/FormControl";
 import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormHelperText from "@mui/material/FormHelperText";
 import Switch from "@mui/material/Switch";
-import TextField from "@mui/material/TextField";
 import Alert from "@mui/material/Alert";
 import Divider from "@mui/material/Divider";
 import Typography from "@mui/material/Typography";
@@ -17,15 +14,16 @@ import Typography from "@mui/material/Typography";
 import { SettingsFormValues } from "../model/types/schema.ts";
 import { SettingsFormSkeleton } from "./skeletons/SettingsFormSkeleton.tsx";
 import { SettingsSelect } from "@/shared/ui/SettingsSelect/SettingsSelect.tsx";
+import { LookupKindFields } from "./LookupKindFields.tsx";
 import { initialFormValues } from "../model/consts/initialValues.ts";
 import { ConfirmationModal } from "@/shared/ui/ConfirmationModal/ConfirmationModal.tsx";
 import { BackendConfigForm } from "./BackendConfigForm.tsx";
 import { useTranslation } from "react-i18next";
+import { SmiaClient } from "@shared/translators/SmiaClient.ts";
 import { MenuItemType } from "@/shared/types/types.ts";
 import languageCatalog from "@shared/consts/languageCatalog.json";
-import { SMIA_PROVIDERS } from "@shared/consts/smiaProviders.ts";
 
-const PROVIDER_OPTIONS: MenuItemType[] = SMIA_PROVIDERS.map((p) => ({ value: p.key, label: p.label }));
+const smiaClient = new SmiaClient();
 
 const getLanguageName = (code: string, locale: string = "en") => {
   const displayNames = new Intl.DisplayNames(locale, { type: "language" });
@@ -57,13 +55,64 @@ export const SettingsForm: FC<SettingsFormProps> = ({
     reset(initialValues);
   }, [initialValues, reset]);
 
-  const watchProviders = watch("providers") ?? [];
-  const watchTargetLanguages = watch("targetLanguages") ?? [];
-  const requestCost = watchProviders.length * watchTargetLanguages.length;
+  // SA1/SA-05: discovered from the service rather than read from a bundled
+  // list — the extension already calls `GET /providers` to test
+  // connectivity; this is that same call, kept. `null` means "not resolved
+  // yet" and also "could not be resolved" (SA-04) — both leave the stored
+  // selection exactly as it is; only a successful fetch can show something
+  // as gone or filter it out on save.
+  const [discoveredProviders, setDiscoveredProviders] = useState<{
+    machineTranslation: string[] | null;
+    dictionary: string[] | null;
+  }>({ machineTranslation: null, dictionary: null });
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    smiaClient.getProviders().then((body) => {
+      if (cancelled) return;
+      setDiscoveredProviders({
+        machineTranslation: body.translations ?? [],
+        dictionary: body.definitions ?? [],
+      });
+      setDiscoveryError(null);
+    }).catch((error) => {
+      if (cancelled) return;
+      setDiscoveryError(error instanceof Error ? error.message : "smia unreachable");
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const watchMachineTranslation = watch("machineTranslation");
+  const watchDictionary = watch("dictionary");
+  const requestCost =
+    (watchMachineTranslation?.enabled ? watchMachineTranslation.providers.length * watchMachineTranslation.targetLanguages.length : 0) +
+    (watchDictionary?.enabled ? watchDictionary.providers.length * watchDictionary.targetLanguages.length : 0);
+
+  // SA-03/SA-04: a provider the service no longer offers is dropped from the
+  // stored selection on save — but only when discovery actually succeeded;
+  // an outage must never be able to wipe configuration.
+  const dropGoneProviders = (values: SettingsFormValues): SettingsFormValues => ({
+    ...values,
+    machineTranslation: {
+      ...values.machineTranslation,
+      providers: discoveredProviders.machineTranslation
+        ? values.machineTranslation.providers.filter((p) => discoveredProviders.machineTranslation!.includes(p))
+        : values.machineTranslation.providers,
+    },
+    dictionary: {
+      ...values.dictionary,
+      providers: discoveredProviders.dictionary
+        ? values.dictionary.providers.filter((p) => discoveredProviders.dictionary!.includes(p))
+        : values.dictionary.providers,
+    },
+  });
+
+  const handleSubmitWithDiscovery = (values: SettingsFormValues) => onSubmit(dropGoneProviders(values));
 
   const handleChangeSwitch = (field: keyof SettingsFormValues, value: boolean) => {
     setValue(field, value, { shouldDirty: true });
-    handleSubmit(onSubmit)();
+    handleSubmit(handleSubmitWithDiscovery)();
   };
 
   const resetFormToDefault = () => {
@@ -83,7 +132,7 @@ export const SettingsForm: FC<SettingsFormProps> = ({
   }
 
   return (
-    <Box component="form" onSubmit={handleSubmit(onSubmit)}>
+    <Box component="form" onSubmit={handleSubmit(handleSubmitWithDiscovery)}>
       <Stack spacing={2}>
         <Typography variant="subtitle2">Backend</Typography>
         <BackendConfigForm />
@@ -102,58 +151,40 @@ export const SettingsForm: FC<SettingsFormProps> = ({
               value={field.value}
               onChange={(value) => {
                 setValue("sourceLanguageCode", value, { shouldDirty: true });
-                handleSubmit(onSubmit)();
+                handleSubmit(handleSubmitWithDiscovery)();
               }}
               options={sourceOptions}
             />
           )}
         />
-        <Controller
-          name="providers"
-          control={control}
-          render={({ field }) => (
-            <Autocomplete
-              multiple
-              options={PROVIDER_OPTIONS}
-              getOptionLabel={(o) => o.label}
-              value={PROVIDER_OPTIONS.filter(o => (field.value ?? []).includes(o.value))}
-              onChange={(_, selected) => {
-                setValue("providers", selected.map(o => o.value), { shouldDirty: true });
-                handleSubmit(onSubmit)();
-              }}
-              renderTags={(values, getTagProps) =>
-                values.map((o, i) => <Chip {...getTagProps({ index: i })} key={o.value} label={o.label} size="small" />)
-              }
-              renderInput={(params) => (
-                <TextField {...params} size="small" label="Providers (display order)" />
-              )}
-            />
-          )}
-        />
-        <Controller
-          name="targetLanguages"
-          control={control}
-          render={({ field }) => (
-            <Autocomplete
-              multiple
-              options={LANGUAGE_OPTIONS}
-              getOptionLabel={(o) => o.label}
-              value={LANGUAGE_OPTIONS.filter(o => (field.value ?? []).includes(o.value))}
-              onChange={(_, selected) => {
-                setValue("targetLanguages", selected.map(o => o.value), { shouldDirty: true });
-                handleSubmit(onSubmit)();
-              }}
-              renderTags={(values, getTagProps) =>
-                values.map((o, i) => <Chip {...getTagProps({ index: i })} key={o.value} label={o.label} size="small" />)
-              }
-              renderInput={(params) => (
-                <TextField {...params} size="small" label="Target languages (display order)" />
-              )}
-            />
-          )}
-        />
+        <Stack spacing={1.5}>
+          <LookupKindFields
+            kindKey="machineTranslation"
+            title="Translation"
+            description="Machine translation — one unlabelled rendering per provider (/translations)."
+            control={control}
+            setValue={setValue}
+            handleSubmit={handleSubmit}
+            onSubmit={handleSubmitWithDiscovery}
+            languageOptions={LANGUAGE_OPTIONS}
+            discoveredProviders={discoveredProviders.machineTranslation}
+            discoveryError={discoveryError}
+          />
+          <LookupKindFields
+            kindKey="dictionary"
+            title="Dictionary"
+            description="Dictionary entries — part of speech, gender and sense items (/definitions). Off restores exactly the pre-dictionary tooltip."
+            control={control}
+            setValue={setValue}
+            handleSubmit={handleSubmit}
+            onSubmit={handleSubmitWithDiscovery}
+            languageOptions={LANGUAGE_OPTIONS}
+            discoveredProviders={discoveredProviders.dictionary}
+            discoveryError={discoveryError}
+          />
+        </Stack>
         <Alert severity={requestCost > 6 ? "warning" : "info"}>
-          {watchProviders.length} provider{watchProviders.length === 1 ? "" : "s"} × {watchTargetLanguages.length} language{watchTargetLanguages.length === 1 ? "" : "s"} = {requestCost} request{requestCost === 1 ? "" : "s"} per hovered word (no prefetch).
+          {requestCost} request{requestCost === 1 ? "" : "s"} per hovered word across both lookups (no prefetch).
         </Alert>
         <Controller
           name="maxCandidatesPerCell"
@@ -166,7 +197,7 @@ export const SettingsForm: FC<SettingsFormProps> = ({
               value={String(field.value ?? 0)}
               onChange={(value) => {
                 setValue("maxCandidatesPerCell", Number(value), { shouldDirty: true });
-                handleSubmit(onSubmit)();
+                handleSubmit(handleSubmitWithDiscovery)();
               }}
               options={[
                 { value: "0", label: "No limit" },
@@ -213,7 +244,7 @@ export const SettingsForm: FC<SettingsFormProps> = ({
               value={String(watch("replaySeconds") ?? 3)}
               onChange={(value) => {
                 setValue("replaySeconds", Number(value), { shouldDirty: true });
-                handleSubmit(onSubmit)();
+                handleSubmit(handleSubmitWithDiscovery)();
               }}
               options={[
                 { value: "0", label: t("fields.replaySeconds.options.disabled") },

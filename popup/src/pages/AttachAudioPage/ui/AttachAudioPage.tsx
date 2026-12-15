@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Page } from "@/shared/ui/Page/Page.tsx";
 import { useNotifications } from "@toolpad/core";
 
@@ -17,6 +17,7 @@ import { toSmiaLanguageCode } from "@shared/consts/languageMapping.ts";
 import {
   createTranslationsBlock,
   TranslationsBlockHandle,
+  uniformRows,
 } from "@shared/ui/translationsBlock/buildTranslationsBlock.ts";
 import { TooltipTheme } from "@shared/types/settings.ts";
 import { defaultTooltipTheme } from "@shared/consts/defaultValues.ts";
@@ -149,17 +150,31 @@ const AudioNoteForm: FC<AudioNoteFormProps> = ({
     if (surfaceRef.current) applyNoteSurfaceSizing(surfaceRef.current, theme);
   }, [theme]);
 
+  // Reference-only (never saved) and machine-translation-only — out of this
+  // change's Impact list, which scopes the two-kind matrix to the hover
+  // tooltip. Memoised so a fallback-array literal (`["google"]`/`["en"]`)
+  // doesn't recreate these every render and defeat the callbacks below.
+  const mtProviders = useMemo(
+    () => (settings.machineTranslation.providers.length ? settings.machineTranslation.providers : ["google"]),
+    [settings.machineTranslation.providers],
+  );
+  const mtLanguages = useMemo(
+    () => (settings.machineTranslation.targetLanguages.length ? settings.machineTranslation.targetLanguages : ["en"]),
+    [settings.machineTranslation.targetLanguages],
+  );
+
   const mountBlock = useCallback(() => {
     if (!blockHostRef.current) return;
-    const providers = settings.providers.length ? settings.providers : ["google"];
-    const targetLanguages = settings.targetLanguages.length ? settings.targetLanguages : ["en"];
-    const handle = createTranslationsBlock({ languages: targetLanguages, providers });
+    const handle = createTranslationsBlock({
+      languages: mtLanguages,
+      rows: uniformRows("machineTranslation", mtProviders, mtLanguages),
+    });
     blockRef.current = handle;
     blockHostRef.current.replaceChildren(handle.root);
     if (!textRef.current.trim()) {
       handle.setWaiting("waiting for text");
     }
-  }, [settings.providers, settings.targetLanguages]);
+  }, [mtProviders, mtLanguages]);
 
   useEffect(() => {
     mountBlock();
@@ -178,11 +193,9 @@ const AudioNoteForm: FC<AudioNoteFormProps> = ({
 
     const abortController = new AbortController();
     translateAbortRef.current = abortController;
-    const providers = settings.providers.length ? settings.providers : ["google"];
-    const targetLanguages = settings.targetLanguages.length ? settings.targetLanguages : ["en"];
 
-    providers.forEach((provider) => {
-      targetLanguages.forEach((lang) => {
+    mtProviders.forEach((provider) => {
+      mtLanguages.forEach((lang) => {
         smiaClient.translate({
           text: text.trim(),
           from: toSmiaLanguageCode(settings.sourceLanguageCode),
@@ -191,24 +204,24 @@ const AudioNoteForm: FC<AudioNoteFormProps> = ({
           signal: abortController.signal,
         }).then((result) => {
           if (abortController.signal.aborted) return;
-          block.setCell(provider, lang, {
+          block.setCell("machineTranslation", provider, lang, {
             status: "ok",
             candidates: result.candidates.map((c) => ({ text: c.text, gloss: c.context })),
           });
         }).catch((error) => {
           if (abortController.signal.aborted) return;
           if (error instanceof SmiaNotConfiguredError) {
-            block.setCell(provider, lang, { status: "not-configured" });
+            block.setCell("machineTranslation", provider, lang, { status: "not-configured" });
             return;
           }
-          block.setCell(provider, lang, {
+          block.setCell("machineTranslation", provider, lang, {
             status: "error",
             message: (error as Error)?.message ?? "translation failed",
           });
         });
       });
     });
-  }, [mountBlock, settings.providers, settings.sourceLanguageCode, settings.targetLanguages, text]);
+  }, [mountBlock, mtProviders, mtLanguages, settings.sourceLanguageCode, text]);
 
   // Same debounce as the other two surfaces — never requested with an empty
   // field, and the Translate control stays available for a re-request.

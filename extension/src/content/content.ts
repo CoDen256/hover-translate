@@ -15,12 +15,14 @@ import { CinebySiteAdapter } from "../common/adapters/CinebySiteAdapter.ts";
 import { NetflixSiteAdapter } from "../common/adapters/NetflixSiteAdapter.ts";
 import { NrkTvSiteAdapter } from "../common/adapters/NrkTvSiteAdapter.ts";
 import { JellyfinSiteAdapter } from "../common/adapters/JellyfinSiteAdapter.ts";
+import { ForvoSiteAdapter } from "../common/adapters/ForvoSiteAdapter.ts";
 
 SiteAdapterRegistry.register(new YouTubeSiteAdapter());
 SiteAdapterRegistry.register(new CinebySiteAdapter());
 SiteAdapterRegistry.register(new NetflixSiteAdapter());
 SiteAdapterRegistry.register(new NrkTvSiteAdapter());
 SiteAdapterRegistry.register(new JellyfinSiteAdapter());
+SiteAdapterRegistry.register(new ForvoSiteAdapter());
 
 function injectAdapterStyles(styles: string, id: string): void {
   document.getElementById(id)?.remove();
@@ -40,6 +42,9 @@ interface ContentGraph {
     subtitleCore: SubtitleCore;
     mutationObserverService: MutationObserverService;
   } | null;
+  // smia-api-realignment SA6: set only on forvo.com — a plain function
+  // disposer, same shape every other graph member's dispose() takes.
+  disposeForvoAudioLinkCapture: (() => void) | null;
 }
 
 let activeGraph: ContentGraph | null = null;
@@ -53,6 +58,7 @@ function disposeActiveGraph(): void {
   activeGraph.recordingPillService.dispose();
   activeGraph.toastService.dispose();
   activeGraph.videoController.dispose();
+  activeGraph.disposeForvoAudioLinkCapture?.();
   activeGraph = null;
 }
 
@@ -78,7 +84,12 @@ const main = async () => {
     if (adapter) {
       const settings = await chrome.storage.sync.get("settings");
 
-      const providers: string[] = settings?.settings?.providers?.length ? settings.settings.providers : ["google"];
+      // TranslationCore's own constructor param is MT-only (it only ever
+      // backs save-to-dictionary's "primary cell" — unrelated to the
+      // dictionary LOOKUP kind — see updateCurrentTranslationData).
+      const providers: string[] = settings?.settings?.machineTranslation?.providers?.length
+        ? settings.settings.machineTranslation.providers
+        : ["google"];
       const googleFallback = TranslatorFactory.create("google");
 
       const translationCore = new TranslationCore(providers, googleFallback);
@@ -92,7 +103,14 @@ const main = async () => {
       subtitles = { tooltipService, subtitleCore, mutationObserverService };
     }
 
-    activeGraph = { videoController, captureService, recordingPillService, toastService, subtitles };
+    const disposeForvoAudioLinkCapture = adapter instanceof ForvoSiteAdapter
+      ? adapter.attachAudioLinkCapture(toastService)
+      : null;
+
+    activeGraph = {
+      videoController, captureService, recordingPillService, toastService, subtitles,
+      disposeForvoAudioLinkCapture,
+    };
   } catch (error) {
     console.error(error);
   }

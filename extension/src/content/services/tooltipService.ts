@@ -16,6 +16,8 @@ import {
   TranslationsBlockCellState,
   TranslationsBlockFallbackHandle,
   TranslationsBlockHandle,
+  TranslationsBlockKind,
+  TranslationsBlockRow,
 } from "../../common/ui/translationsBlock/buildTranslationsBlock.ts";
 import { applyTooltipSizing } from "../../common/ui/surfaceSizing.ts";
 
@@ -97,8 +99,27 @@ export class TooltipService {
     const abortController = new AbortController();
     targetNode.abortController = abortController;
 
-    const providers = state.settings.providers.length ? state.settings.providers : ["google"];
-    const targetLanguages = state.settings.targetLanguages.length ? state.settings.targetLanguages : ["en"];
+    // SA2/SA10-SA13: each kind is requested only when enabled and only for
+    // its own target languages — never the other's, never a cross-product.
+    const mt = state.settings.machineTranslation;
+    const dict = state.settings.dictionary;
+    const rows: TranslationsBlockRow[] = [
+      ...(mt.enabled ? [{ kind: "machineTranslation" as const, providers: mt.providers, languages: mt.targetLanguages }] : []),
+      ...(dict.enabled ? [{ kind: "dictionary" as const, providers: dict.providers, languages: dict.targetLanguages }] : []),
+    ].flatMap(({ kind, providers, languages }) =>
+      (providers.length ? providers : kind === "machineTranslation" ? ["google"] : []).map((provider) => ({
+        kind, provider, languages: languages.length ? languages : ["en"],
+      }))
+    );
+
+    // SA-12: both kinds disabled (or neither has a provider selected) — say
+    // so rather than rendering an empty surface that reads as a failure.
+    if (rows.length === 0) {
+      this.showNothingConfiguredTooltip(targetNode);
+      return;
+    }
+
+    const bandLanguages = Array.from(new Set(rows.flatMap((row) => row.languages)));
 
     this.deleteActiveTooltip();
 
@@ -116,8 +137,8 @@ export class TooltipService {
     // page/caption inheritance anywhere in this block. The hovered text is
     // not repeated inside it (sizing-and-surface-fixes D4).
     const block = createTranslationsBlock({
-      languages: targetLanguages,
-      providers,
+      languages: bandLanguages,
+      rows,
     });
     this.applyTooltipSizing(block.root, textToTranslate.trim().includes(" "));
     tooltip.appendChild(block.root);
@@ -136,10 +157,10 @@ export class TooltipService {
     // the set. Bookkeeping-only Promise.allSettled below does not gate
     // rendering; it only clears the shared abortController once nothing is
     // left in flight and repositions once for the final, settled height.
-    const cellPromises = providers.flatMap((provider) =>
-      targetLanguages.map((targetLanguageCode) =>
+    const cellPromises = rows.flatMap(({ kind, provider, languages }) =>
+      languages.map((targetLanguageCode) =>
         this.resolveMatrixCell(
-          textToTranslate, provider, targetLanguageCode, abortController.signal,
+          textToTranslate, kind, provider, targetLanguageCode, abortController.signal,
           block, fallbackState,
         )
       )
@@ -163,6 +184,7 @@ export class TooltipService {
 
   private async resolveMatrixCell(
     text: string,
+    kind: TranslationsBlockKind,
     provider: string,
     targetLanguageCode: string,
     signal: AbortSignal,
@@ -170,7 +192,11 @@ export class TooltipService {
     fallbackState: FallbackCollapseState,
   ): Promise<void> {
     try {
-      const result = await this.translationCore.translateCell(text, provider, targetLanguageCode, signal);
+      // The dictionary kind has no local fallback translator (SA2) — only a
+      // machine-translation cell can ever report isFallback below.
+      const result = kind === "dictionary"
+        ? await this.translationCore.translateDictionaryCell(text, provider, targetLanguageCode, signal)
+        : await this.translationCore.translateCell(text, provider, targetLanguageCode, signal);
       if (signal.aborted) return;
 
       // Every configured provider calls the same unreachable smia host, so
@@ -182,10 +208,10 @@ export class TooltipService {
         return;
       }
 
-      block.setCell(provider, targetLanguageCode, this.toCellState(result));
+      block.setCell(kind, provider, targetLanguageCode, this.toCellState(result));
     } catch (error) {
       if ((error as Error)?.name === "AbortError") return;
-      block.setCell(provider, targetLanguageCode, {
+      block.setCell(kind, provider, targetLanguageCode, {
         status: "error",
         message: (error as Error)?.message ?? "translation failed",
       });
@@ -217,6 +243,26 @@ export class TooltipService {
       status: "ok",
       candidates: candidates.map(({ text, context }) => ({ text, gloss: context })),
     };
+  }
+
+  // SA-12: both kinds disabled (or neither carries a selected provider) —
+  // told explicitly, rather than mounting a translations block with zero
+  // rows, which would read as a silent failure.
+  private showNothingConfiguredTooltip(targetNode: AbortableElement): void {
+    this.deleteActiveTooltip();
+    if (!document.body.contains(targetNode)) return;
+
+    const subtitlesContainer = document.querySelector<HTMLElement>(this.siteAdapter.captionWindowSelector);
+    if (!subtitlesContainer) return;
+
+    const tooltip = document.createElement("div");
+    tooltip.className = TOOLTIP_CLASS;
+    tooltip.style.visibility = "hidden";
+    tooltip.textContent = "Nothing is configured — enable translation or dictionary in Settings.";
+
+    const container = document.fullscreenElement ? document.fullscreenElement : document.body;
+    container.appendChild(tooltip);
+    this.positionTooltip(targetNode, tooltip, subtitlesContainer);
   }
 
   private async showNotificationTooltip(text: string) {

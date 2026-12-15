@@ -7,6 +7,24 @@ export interface NoteTranslation {
   text: string;
 }
 
+// senses.py's shared shape, also written by stabbur's own
+// `_serialize_public`/`_serialize_authoring` (routes/notes.py): one
+// `{definition?, complement?, labels?, examples?}` per sense, `definition`
+// keyed by language (`{nb?: [str], en?: [str], de?: [str]}`, never a joined
+// string — sense-synonym-lists SY1).
+export interface StabburSense {
+  definition?: Record<string, string[]>;
+  complement?: string;
+  labels?: string[];
+  examples?: Array<Record<string, string>>;
+}
+
+// notes-additional-features NA5/D175: a word note's alternative spellings.
+export interface StabburVariant {
+  headword: string;
+  inflections: Record<string, unknown>;
+}
+
 export interface StabburNote {
   id: string;
   created_at: string;
@@ -18,9 +36,16 @@ export interface StabburNote {
   translations: NoteTranslation[];
   transcription: string | null;
   pos: string | null;
-  lemma: string | null;
+  // stabbur-senses-model SM8: `headword` replaced `lemma`, values kept.
+  headword: string | null;
   inflections: Record<string, unknown>;
-  context_text: string | null;
+  // stabbur-senses-model SM1/SM3: `examples: string[]` was replaced by
+  // `senses[].examples` and `unsorted_examples` — a flat `examples`/`context_text`
+  // field no longer exists on a note (a capture's own `context_text` is
+  // provenance on the CAPTURE, not the note — see StabburCapture below).
+  senses: StabburSense[];
+  variants: StabburVariant[];
+  unsorted_examples: Array<Record<string, string>>;
   audio_blob: string | null;
   audio_sel_ms: [number, number] | null;
   grammar_rule_id: string | null;
@@ -53,10 +78,11 @@ export interface CreateNoteParams {
   source_lang: string;
   text: string;
   translations?: NoteTranslation[];
-  // One hand-authored sentence of context, sent as the note's first (and
-  // only) example — /api/notes has no context_text field of its own
-  // (design D-capture-and-tooltip-ux task 3.2).
-  examples?: string[];
+  // smia-api-realignment: `examples: string[]` is RETIRED — the authoring
+  // API rejects it outright (stabbur-senses-model SM1/SM3). A hand-authored
+  // context sentence now lands in `unsorted_examples`, the same shape
+  // `/api/captures` itself folds a capture's own context_text into.
+  unsorted_examples?: Array<Record<string, string>>;
 }
 
 export interface CreateCaptureParams {

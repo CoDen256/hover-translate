@@ -51,6 +51,42 @@ export class SettingsMigrationsService {
       ...oldSettings,
       maxCandidatesPerCell: 0,
     }),
+    7: (oldSettings) => {
+      // smia-api-realignment SA2: the single providers[]/targetLanguages[]
+      // pair becomes two independently configured lookups. The existing
+      // selection migrates onto the machine-translation block — turning
+      // dictionary on is something the operator now does once in Settings
+      // (BREAKING, operator-facing, per the change's proposal).
+      const legacy = oldSettings as unknown as {
+        providers?: string[];
+        targetLanguages?: string[];
+        machineTranslation?: unknown;
+        dictionary?: unknown;
+      };
+
+      if (legacy.machineTranslation && legacy.dictionary) {
+        // Already migrated (e.g. a settings export re-applied) — leave as is.
+        return oldSettings;
+      }
+
+      const rest = { ...(oldSettings as unknown as Record<string, unknown>) };
+      delete rest.providers;
+      delete rest.targetLanguages;
+
+      return {
+        ...rest,
+        machineTranslation: {
+          enabled: true,
+          providers: legacy.providers?.length ? legacy.providers : ["google"],
+          targetLanguages: legacy.targetLanguages?.length ? legacy.targetLanguages : ["en"],
+        },
+        dictionary: {
+          enabled: false,
+          providers: [],
+          targetLanguages: ["en"],
+        },
+      } as unknown as Settings;
+    },
   };
 
   /*

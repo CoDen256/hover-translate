@@ -25,9 +25,19 @@ export class ToastService {
 
   private handleMessage = (message: ToastMessage): void => {
     if (message?.action === "showToast") {
-      this.show(message.title ?? "", message.message ?? "", !!message.isError);
+      this.showToast(message.title ?? "", message.message ?? "", !!message.isError);
     }
   };
+
+  /**
+   * smia-api-realignment SA6: the Forvo adapter's own confirmation reuses
+   * this exact toast rather than inventing a second on-page confirmation
+   * component — same visual language, same self-fade, one place that owns
+   * "how a toast looks and behaves".
+   */
+  public show(title: string, message: string, isError = false): void {
+    this.showToast(title, message, isError);
+  }
 
   private getContainer(): HTMLElement {
     let container = document.getElementById(TOAST_CONTAINER_ID);
@@ -39,7 +49,7 @@ export class ToastService {
     return container;
   }
 
-  private show(title: string, message: string, isError: boolean): void {
+  private showToast(title: string, message: string, isError: boolean): void {
     const container = this.getContainer();
 
     const toast = document.createElement("div");

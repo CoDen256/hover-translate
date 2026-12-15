@@ -3,8 +3,18 @@ import { SURFACE_TEXT_SIZE, SURFACE_WIDTH } from "../ui/surfaceSizing.ts";
 
 export const defaultSettings: Settings = {
   sourceLanguageCode: "nb",
-  providers: ["google"],
-  targetLanguages: ["en"],
+  machineTranslation: {
+    enabled: true,
+    providers: ["google"],
+    targetLanguages: ["en"],
+  },
+  // Off by default: a fresh install and a migrated one both land on exactly
+  // today's behaviour (smia-api-realignment SA2) until the operator opts in.
+  dictionary: {
+    enabled: false,
+    providers: [],
+    targetLanguages: ["en"],
+  },
   maxCandidatesPerCell: 0,
   autoPause: true,
   replaySeconds: 3,

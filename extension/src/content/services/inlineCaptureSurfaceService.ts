@@ -4,6 +4,7 @@ import noteSurfaceCss from "../../common/ui/noteSurface/noteSurface.css?raw";
 import {
   createTranslationsBlock,
   TranslationsBlockHandle,
+  uniformRows,
 } from "../../common/ui/translationsBlock/buildTranslationsBlock.ts";
 import { CaptureSource, NoteType } from "../../common/types/stabbur.ts";
 // 7.5: one shared note-type list across all three note surfaces.
@@ -229,12 +230,21 @@ export class InlineCaptureSurfaceService {
     ref.appendChild(blockHost);
     body.appendChild(ref);
 
+    // smia-api-realignment: this surface's translations are reference-only
+    // (never sent) and stay machine-translation-only — outside this
+    // change's Impact list, which scopes the two-kind matrix to the hover
+    // tooltip (tooltipService.ts).
+    const mtProviders = () => state.settings.machineTranslation.providers.length
+      ? state.settings.machineTranslation.providers : ["google"];
+    const mtLanguages = () => state.settings.machineTranslation.targetLanguages.length
+      ? state.settings.machineTranslation.targetLanguages : ["en"];
+
     const mountBlock = () => {
-      const providers = state.settings.providers.length ? state.settings.providers : ["google"];
-      const targetLanguages = state.settings.targetLanguages.length ? state.settings.targetLanguages : ["en"];
+      const providers = mtProviders();
+      const targetLanguages = mtLanguages();
       const handle = createTranslationsBlock({
         languages: targetLanguages,
-        providers,
+        rows: uniformRows("machineTranslation", providers, targetLanguages),
       });
       this.block = handle;
       blockHost.replaceChildren(handle.root);
@@ -250,8 +260,8 @@ export class InlineCaptureSurfaceService {
 
       const abortController = new AbortController();
       this.translateAbortController = abortController;
-      const providers = state.settings.providers.length ? state.settings.providers : ["google"];
-      const targetLanguages = state.settings.targetLanguages.length ? state.settings.targetLanguages : ["en"];
+      const providers = mtProviders();
+      const targetLanguages = mtLanguages();
 
       providers.forEach((provider) => {
         targetLanguages.forEach((lang) => {
@@ -263,17 +273,17 @@ export class InlineCaptureSurfaceService {
             signal: abortController.signal,
           }).then((result) => {
             if (abortController.signal.aborted) return;
-            block.setCell(provider, lang, {
+            block.setCell("machineTranslation", provider, lang, {
               status: "ok",
               candidates: result.candidates.map((c) => ({ text: c.text, gloss: c.context })),
             });
           }).catch((error) => {
             if (abortController.signal.aborted) return;
             if (error instanceof SmiaNotConfiguredError) {
-              block.setCell(provider, lang, { status: "not-configured" });
+              block.setCell("machineTranslation", provider, lang, { status: "not-configured" });
               return;
             }
-            block.setCell(provider, lang, {
+            block.setCell("machineTranslation", provider, lang, {
               status: "error",
               message: (error as Error)?.message ?? "translation failed",
             });

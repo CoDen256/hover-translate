@@ -4,6 +4,11 @@
 // mount it: the content script appends it directly, the popup wraps it in a
 // small React component that mounts this root into a ref'd container.
 
+// smia-api-realignment SA2/SA4: `google` is registered for both lookup
+// kinds, so a row is identified by (kind, provider) — not by provider alone
+// — and carries a small coloured dot in the provider gutter (SA-14/SA-15).
+export type TranslationsBlockKind = "machineTranslation" | "dictionary";
+
 export interface TranslationsBlockCandidate {
   text: string;
   gloss?: string;
@@ -16,12 +21,33 @@ export type TranslationsBlockCellState =
   | { status: "empty" }
   | { status: "not-configured" };
 
+// One provider row and the languages it answers for. Every row of the SAME
+// (kind, provider) in the same block must list the same languages — the two
+// kinds can (and SA-13 requires they do) answer for different language sets,
+// which is why this is per-row rather than one flat `providers: string[]` x
+// `languages: string[]` grid: a language with no applicable row for a given
+// (kind, provider) simply never gets a cell for it, instead of showing an
+// eternally-pending placeholder for a lookup that was never requested.
+export interface TranslationsBlockRow {
+  kind: TranslationsBlockKind;
+  provider: string;
+  languages: string[];
+}
+
 export interface TranslationsBlockOptions {
   // D4: the hovered text is NOT repeated inside the block — the cursor is on
   // the word and the note surfaces carry it in their own text field — so the
-  // block is given only what it renders.
+  // block is given only what it renders. The union of every row's own
+  // `languages` defines which bands exist, in this order.
   languages: string[];
-  providers: string[];
+  rows: TranslationsBlockRow[];
+}
+
+/** Convenience for the simple, single-kind callers (note surfaces — SA2's
+ * Impact list scopes the two-kind matrix to the hover tooltip only): every
+ * provider answers for every language, all under one kind. */
+export function uniformRows(kind: TranslationsBlockKind, providers: string[], languages: string[]): TranslationsBlockRow[] {
+  return providers.map((provider) => ({ kind, provider, languages }));
 }
 
 export interface TranslationsBlockFallbackHandle {
@@ -30,7 +56,7 @@ export interface TranslationsBlockFallbackHandle {
 
 export interface TranslationsBlockHandle {
   root: HTMLElement;
-  setCell(provider: string, language: string, state: TranslationsBlockCellState): void;
+  setCell(kind: TranslationsBlockKind, provider: string, language: string, state: TranslationsBlockCellState): void;
   collapseToFallback(label: string): TranslationsBlockFallbackHandle;
   setWaiting(message: string): void;
 }
@@ -42,8 +68,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
-function cellKey(provider: string, language: string): string {
-  return `${provider}|${language}`;
+// smia-api-realignment SA2/SA8: `google` is registered for both kinds, so a
+// cell is keyed by (kind, provider, language) — provider alone is no longer
+// unique.
+function cellKey(kind: TranslationsBlockKind, provider: string, language: string): string {
+  return `${kind}|${provider}|${language}`;
 }
 
 // "[verb] å komme i vei" → tagged part-of-speech + the sense itself, same
@@ -106,7 +135,18 @@ function renderStack(stack: HTMLElement, state: TranslationsBlockCellState): voi
   stack.appendChild(chip);
 }
 
-function buildRows(providers: string[], languages: string[], stacks: Map<string, HTMLElement>): HTMLElement[] {
+// SA4/SA-14/SA-15: a small coloured dot in the provider gutter — blue for a
+// machine rendering, yellow for a dictionary entry. No letters, no box, no
+// legend; sized via the same calc()-against-`--tt-scale` idiom as every
+// other metric (translationsBlock.css), never a fixed px.
+function buildProviderLabel(kind: TranslationsBlockKind, provider: string): HTMLSpanElement {
+  const label = el("span", "tt-prov");
+  label.appendChild(el("span", `kd ${kind === "dictionary" ? "dict" : "mt"}`));
+  label.appendChild(document.createTextNode(provider));
+  return label;
+}
+
+function buildRows(rows: TranslationsBlockRow[], languages: string[], stacks: Map<string, HTMLElement>): HTMLElement[] {
   return languages.map((language) => {
     const band = el("div", "tt-band");
 
@@ -114,20 +154,25 @@ function buildRows(providers: string[], languages: string[], stacks: Map<string,
     bl.appendChild(el("span", "tt-lang", language));
     band.appendChild(bl);
 
-    const rows = el("div", "tt-rows");
-    providers.forEach((provider) => {
+    const bandRows = el("div", "tt-rows");
+    // A row only exists in bands for the languages it was configured to
+    // answer for (TranslationsBlockRow.languages) — so turning dictionary
+    // off, or giving the two kinds different target languages (SA-13),
+    // never leaves an eternally-pending placeholder for a lookup that was
+    // never requested.
+    rows.filter((row) => row.languages.includes(language)).forEach(({ kind, provider }) => {
       const row = el("div", "tt-prow");
-      row.appendChild(el("span", "tt-prov", provider));
+      row.appendChild(buildProviderLabel(kind, provider));
 
       const stack = el("div", "tt-stack");
       renderStack(stack, { status: "pending" });
-      stacks.set(cellKey(provider, language), stack);
+      stacks.set(cellKey(kind, provider, language), stack);
 
       row.appendChild(stack);
-      rows.appendChild(row);
+      bandRows.appendChild(row);
     });
 
-    band.appendChild(rows);
+    band.appendChild(bandRows);
     return band;
   });
 }
@@ -146,18 +191,18 @@ export function createTranslationsBlock(options: TranslationsBlockOptions): Tran
   const stacks = new Map<string, HTMLElement>();
   let fallbackStacks: Map<string, HTMLElement> | null = null;
 
-  function mountBands(providers: string[]) {
+  function mountBands(rows: TranslationsBlockRow[]) {
     bandsHost.replaceChildren();
     stacks.clear();
-    buildRows(providers, options.languages, stacks).forEach((band) => bandsHost.appendChild(band));
+    buildRows(rows, options.languages, stacks).forEach((band) => bandsHost.appendChild(band));
   }
 
-  mountBands(options.providers);
+  mountBands(options.rows);
 
   return {
     root,
-    setCell(provider, language, state) {
-      const stack = stacks.get(cellKey(provider, language));
+    setCell(kind, provider, language, state) {
+      const stack = stacks.get(cellKey(kind, provider, language));
       if (stack) renderStack(stack, state);
     },
     collapseToFallback(label: string): TranslationsBlockFallbackHandle {
@@ -171,14 +216,18 @@ export function createTranslationsBlock(options: TranslationsBlockOptions): Tran
         foot.appendChild(el("span", "tt-fb", "smia unreachable"));
         root.appendChild(foot);
 
+        // The fallback only ever replaces machine translation (D5's local
+        // google fallback has no dictionary equivalent — see
+        // TranslationCore.resolveDictionaryCell).
         fallbackStacks = new Map<string, HTMLElement>();
         bandsHost.replaceChildren();
-        buildRows([label], options.languages, fallbackStacks).forEach((band) => bandsHost.appendChild(band));
+        buildRows(uniformRows("machineTranslation", [label], options.languages), options.languages, fallbackStacks)
+          .forEach((band) => bandsHost.appendChild(band));
       }
       const fallback = fallbackStacks;
       return {
         setCell(language: string, state: TranslationsBlockCellState) {
-          const stack = fallback.get(cellKey(label, language));
+          const stack = fallback.get(cellKey("machineTranslation", label, language));
           if (stack) renderStack(stack, state);
         },
       };
