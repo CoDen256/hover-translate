@@ -112,6 +112,16 @@ Nothing else about sizing, bands, chips, colours or spacing changes.
 the authoring API now rejects outright (`RETIRED_FIELDS`), and `StabburNote`
 still declares `lemma` with no `senses`, `headword` or `variants`.
 
+**Correction (implementation, 2026-12-16): this premise was wrong.** Grepping
+usages before deleting found live callers in `AttachAudioPage.tsx` (all five
+methods, for the attach-audio flow) and `QuickNotePage.tsx` (`createNote`).
+None of the five methods was deleted. `QuickNotePage`'s `createNote` call was
+itself sending the retired `examples` field — a live bug, now fixed to send
+`unsorted_examples: [{ nb: trimmedContext }]` matching the realigned
+`CreateNoteParams`/`StabburNote` shape below. Both call sites were updated
+for the new field names (`headword`, `senses`, `variants`,
+`unsorted_examples`) so they stay consistent with the realigned types.
+
 Deleting them is the point: they are a loaded gun for whoever calls one next,
 and keeping them means keeping a type that describes a note shape that no
 longer exists. The types that the live capture path *does* use stay and are

@@ -54,6 +54,11 @@ It was designed with the operator on 2026-12-15 against
   have no callers; `createNote` would 400 on `examples`, a field the authoring
   API retired. The note type is brought in line with the current note shape
   (`headword`, `senses`, `variants`).
+  **Correction (implementation, 2026-12-16):** these are not dead — grepping
+  usages found live callers in `AttachAudioPage.tsx` and `QuickNotePage.tsx`.
+  All five methods were kept; only the type realignment happened, plus a
+  fix to `QuickNotePage`'s create-note call, which was sending the retired
+  `examples` field and would have 400ed. See SA5 in design.md.
 - **Clicking a pronunciation on Forvo puts its audio URL on the clipboard**,
   via a site adapter alongside the existing YouTube, Netflix, NRK, Jellyfin and
   Cineby ones.
