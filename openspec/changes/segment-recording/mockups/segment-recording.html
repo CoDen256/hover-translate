@@ -1,0 +1,1540 @@
+<title>Record this segment — hover-translate × stabbur</title>
+
+<style>
+/* ──────────────────────────────────────────────────────────────
+   PAGE TOKENS. Lifted verbatim from the accepted
+   capture-and-tooltip-ux/mockups/inline-popup.html so this page
+   reads as the next chapter of the same document, not a new one.
+   ────────────────────────────────────────────────────────────── */
+:root {
+  --ground:      #eef1f1;
+  --ground-deep: #e2e7e7;
+  --surface:     #ffffff;
+  --ink:         #0f1618;
+  --ink-2:       #3c4b4e;
+  --muted:       #64777a;
+  --line:        #d3dcdc;
+  --line-soft:   #e4ebeb;
+  --brand:       #136a7c;
+  --brand-ink:   #0d4f5d;
+  --brand-wash:  #e0eef1;
+  --ok:          #2b6f4c;
+  --warn:        #8a5c08;
+  --crit:        #a9332b;
+
+  --f-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --f-ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --t-xs: 11px; --t-sm: 13px; --t-base: 15.5px; --t-md: 17px;
+  --t-lg: 21px; --t-xl: 27px; --t-2xl: 34px;
+
+  --shadow-pop: 0 1px 2px rgba(10,30,34,.10), 0 10px 28px -8px rgba(10,30,34,.30);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground:      #0d1315;
+    --ground-deep: #080d0e;
+    --surface:     #141d1f;
+    --ink:         #e6eeef;
+    --ink-2:       #bcccce;
+    --muted:       #8ba0a3;
+    --line:        #27383b;
+    --line-soft:   #1d2b2d;
+    --brand:       #4fbdd4;
+    --brand-ink:   #8ad8e8;
+    --brand-wash:  #11292f;
+    --ok:          #63c391;
+    --warn:        #dba63f;
+    --crit:        #ef8278;
+    --shadow-pop: 0 1px 2px rgba(0,0,0,.5), 0 14px 32px -10px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"] {
+  --ground:      #0d1315;
+  --ground-deep: #080d0e;
+  --surface:     #141d1f;
+  --ink:         #e6eeef;
+  --ink-2:       #bcccce;
+  --muted:       #8ba0a3;
+  --line:        #27383b;
+  --line-soft:   #1d2b2d;
+  --brand:       #4fbdd4;
+  --brand-ink:   #8ad8e8;
+  --brand-wash:  #11292f;
+  --ok:          #63c391;
+  --warn:        #dba63f;
+  --crit:        #ef8278;
+  --shadow-pop: 0 1px 2px rgba(0,0,0,.5), 0 14px 32px -10px rgba(0,0,0,.7);
+}
+:root[data-theme="light"] {
+  --ground:      #eef1f1;
+  --ground-deep: #e2e7e7;
+  --surface:     #ffffff;
+  --ink:         #0f1618;
+  --ink-2:       #3c4b4e;
+  --muted:       #64777a;
+  --line:        #d3dcdc;
+  --line-soft:   #e4ebeb;
+  --brand:       #136a7c;
+  --brand-ink:   #0d4f5d;
+  --brand-wash:  #e0eef1;
+  --ok:          #2b6f4c;
+  --warn:        #8a5c08;
+  --crit:        #a9332b;
+  --shadow-pop: 0 1px 2px rgba(10,30,34,.10), 0 10px 28px -8px rgba(10,30,34,.30);
+}
+
+* { box-sizing: border-box; }
+
+.page {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 var(--t-base)/1.62 var(--f-ui);
+  -webkit-font-smoothing: antialiased;
+  padding: 0 0 96px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.wrap { width: min(1080px, calc(100% - 40px)); margin-inline: auto; }
+.measure { max-width: 64ch; }
+
+/* ── masthead ─────────────────────────────────────────────── */
+.masthead {
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface), transparent 72%), var(--ground);
+  padding: 46px 0 32px;
+  margin-bottom: 42px;
+  position: relative;
+}
+.eyebrow {
+  font: 500 var(--t-xs)/1 var(--f-mono);
+  letter-spacing: .13em; text-transform: uppercase; color: var(--brand);
+  display: flex; align-items: center; gap: 10px; margin: 0;
+}
+.eyebrow::after { content: ""; height: 1px; flex: 1; background: var(--line); min-width: 24px; }
+.masthead h1 {
+  font: 400 var(--t-2xl)/1.1 var(--f-display);
+  letter-spacing: -.012em; margin: 18px 0 0; text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--brand-ink); }
+.deck { color: var(--ink-2); margin: 14px 0 0; font-size: var(--t-md); text-wrap: pretty; }
+.specs { list-style: none; padding: 0; margin: 26px 0 0; display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.specs li {
+  font: 500 var(--t-xs)/1 var(--f-mono); letter-spacing: .02em;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  padding: 7px 10px; border-radius: 2px;
+}
+.specs li b { color: var(--brand-ink); font-weight: 600; }
+
+.themebar { position: absolute; top: 14px; right: max(20px, calc((100% - 1080px)/2)); display: flex; gap: 4px; }
+.themebar button {
+  font: 600 10px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  padding: 6px 8px; border-radius: 3px; cursor: pointer;
+}
+.themebar button[aria-pressed="true"] { color: #fff; background: var(--brand); border-color: var(--brand); }
+:root[data-theme="dark"] .themebar button[aria-pressed="true"] { color: #06171b; }
+
+/* ── section rhythm ───────────────────────────────────────── */
+.sect { margin-top: 62px; }
+.sect > .shead { margin-bottom: 22px; }
+.shead h2 { font: 400 var(--t-xl)/1.18 var(--f-display); margin: 12px 0 0; letter-spacing: -.01em; text-wrap: balance; }
+.shead p { color: var(--muted); margin: 9px 0 0; font-size: var(--t-sm); max-width: 66ch; }
+
+h3.fig-title { font: 600 var(--t-base)/1.3 var(--f-ui); margin: 0; }
+.fig-no { font: 600 var(--t-xs)/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--brand); }
+.fig-cap { color: var(--muted); font-size: var(--t-sm); margin: 6px 0 0; max-width: 66ch; }
+.fig-cap b { color: var(--ink-2); font-weight: 600; }
+.fig-head { margin-bottom: 16px; display: flex; flex-direction: column; gap: 5px; }
+
+.scrollx { overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; }
+.scrollx::-webkit-scrollbar { height: 9px; }
+.scrollx::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; }
+
+.note {
+  margin: 16px 0 0; border-left: 2px solid var(--brand); padding: 2px 0 2px 14px;
+  font-size: var(--t-sm); color: var(--ink-2); max-width: 70ch;
+}
+.note b { color: var(--ink); font-weight: 600; }
+code.m { font: 400 12px/1 var(--f-mono); background: var(--brand-wash); color: var(--brand-ink); padding: 2px 4px; border-radius: 2px; }
+
+footer.colophon { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--muted); }
+footer.colophon b { color: var(--ink-2); }
+
+/* ── the stage: abstract browser + abstract YouTube ───────── */
+.stage { position: relative; width: 880px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.chrome { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--ground-deep); border-bottom: 1px solid var(--line); }
+.chrome i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); display: block; }
+.chrome .url {
+  flex: 1; font: 400 11px/1 var(--f-mono); color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 11px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chrome .ext { font: 600 10px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--brand); border: 1px solid var(--brand); border-radius: 3px; padding: 5px 7px; }
+
+.doc--yt { background: #0a0a0b; height: calc(100% - 37px); position: relative; overflow: hidden; }
+.yt-img {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 90% at 22% 12%, #2f4f63 0%, transparent 55%),
+    radial-gradient(90% 70% at 82% 78%, #5d4433 0%, transparent 60%),
+    linear-gradient(190deg, #16222b 0%, #0d1317 60%, #070a0c 100%);
+}
+.yt-img::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(0deg, rgba(0,0,0,.72), transparent); }
+.yt-cap {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 56px; max-width: 74%;
+  text-align: center; font: 500 19px/1.4 var(--f-ui); color: #fff;
+  background: rgba(8,8,8,.74); padding: 5px 12px; border-radius: 3px; margin: 0;
+}
+.yt-cap .sel { background: #2e7d93; color: #fff; border-radius: 1px; padding: 1px 0; }
+.yt-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 14px 10px; }
+.yt-bar .track { height: 3px; background: rgba(255,255,255,.28); border-radius: 2px; position: relative; }
+.yt-bar .track i { position: absolute; top: 0; bottom: 0; left: 0; background: #e8403a; border-radius: 2px; display: block; }
+.yt-bar .track i::after { content:""; position:absolute; right:-5px; top:-3.5px; width:10px; height:10px; border-radius:50%; background:#e8403a; }
+/* the segment the extension is about to replay, drawn on the player's own track */
+.yt-bar .track u { position: absolute; top: -3px; bottom: -3px; display: block; text-decoration: none; background: rgba(143,210,238,.30); box-shadow: inset 0 0 0 1px rgba(143,210,238,.75); border-radius: 2px; }
+.yt-bar .time { font: 500 11px/1 var(--f-mono); color: rgba(255,255,255,.8); margin-top: 8px; font-variant-numeric: tabular-nums; display: flex; gap: 14px; }
+.yt-bar .time em { font-style: normal; color: #8fd2ee; }
+
+.anchored { position: absolute; z-index: 5; }
+.cursor { position: absolute; z-index: 7; pointer-events: none; }
+.cursor svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.offset-tag {
+  position: absolute; z-index: 8; font: 500 9.5px/1 var(--f-mono); letter-spacing: .06em;
+  color: #8fdcea; background: rgba(16,42,48,.92); border: 1px solid rgba(88,195,217,.45);
+  border-radius: 3px; padding: 4px 6px; white-space: nowrap;
+}
+.lead-line { position: absolute; z-index: 6; pointer-events: none; border-left: 1px dashed rgba(88,195,217,.6); }
+
+/* plate for context-free figures */
+.plate { border: 1px solid var(--line); border-radius: 8px; padding: 22px; display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+.plate--light { background: repeating-linear-gradient(45deg, #f6f8f8 0 10px, #f1f4f4 10px 20px); }
+.plate--dark  { background: repeating-linear-gradient(45deg, #11191b 0 10px, #0d1416 10px 20px); }
+.gallery { display: flex; flex-direction: column; gap: 46px; }
+
+/* ──────────────────────────────────────────────────────────────
+   THE CAPTURE SURFACE. Its own token set (--p-*) so the same
+   markup renders light or dark independently of the page — the
+   real surface lives in a shadow root on a page it does not own.
+   Values are the shipped noteSurface.css values, not re-derived.
+   ────────────────────────────────────────────────────────────── */
+.pop {
+  --p-bg:      #ffffff;
+  --p-bg-sub:  #f4f7f7;
+  --p-ink:     #10191b;
+  --p-ink-2:   #46585b;
+  --p-muted:   #6c7f82;
+  --p-line:    #dae3e3;
+  --p-line-2:  #eaf0f0;
+  --p-brand:   #136a7c;
+  --p-brand-2: #0d4f5d;
+  --p-wash:    #e3f0f3;
+  --p-field:   #ffffff;
+  --p-ok:      #26694a;
+  --p-ok-bg:   #e7f3ec;
+  --p-warn:    #8a5c08;
+  --p-warn-bg: #fbf1dd;
+  --p-crit:    #a9332b;
+  --p-crit-bg: #fcecea;
+  --p-rec:     #c23b2e;
+  --p-rec-bg:  #fbeae8;
+  --p-shadow:  0 0 0 1px rgba(13,79,93,.10), 0 2px 5px rgba(10,30,34,.10), 0 18px 40px -14px rgba(10,30,34,.45);
+
+  width: 400px; flex: none;
+  background: var(--p-bg); color: var(--p-ink);
+  font: 400 13px/1.5 var(--f-ui);
+  border-radius: 7px; box-shadow: var(--p-shadow);
+  overflow: hidden; position: relative; text-align: left;
+}
+.pop--dark {
+  --p-bg:      #151e21;
+  --p-bg-sub:  #1b2629;
+  --p-ink:     #e8f0f1;
+  --p-ink-2:   #c0d0d2;
+  --p-muted:   #8ca0a3;
+  --p-line:    #2b3c40;
+  --p-line-2:  #212f32;
+  --p-brand:   #58c3d9;
+  --p-brand-2: #8fdcea;
+  --p-wash:    #102a30;
+  --p-field:   #0f1719;
+  --p-ok:      #6cc996;
+  --p-ok-bg:   #12271d;
+  --p-warn:    #e0ab45;
+  --p-warn-bg: #2a2110;
+  --p-crit:    #f08a80;
+  --p-crit-bg: #2d1514;
+  --p-rec:     #ff6b5e;
+  --p-rec-bg:  #2d1514;
+  --p-shadow:  0 0 0 1px rgba(88,195,217,.16), 0 2px 6px rgba(0,0,0,.45), 0 20px 46px -14px rgba(0,0,0,.8);
+}
+
+.pop__bar { display: flex; align-items: center; gap: 8px; padding: 8px 9px 8px 11px; background: var(--p-wash); border-bottom: 1px solid var(--p-line); }
+.pop__mark { display: block; width: 13px; height: 13px; flex: none; color: var(--p-brand); }
+.pop__name { font: 600 10.5px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--p-brand-2); }
+.pop__rule { flex: 1; height: 1px; background: color-mix(in srgb, var(--p-brand) 28%, transparent); }
+.pop__lang { font: 600 10px/1 var(--f-mono); letter-spacing: .08em; color: var(--p-muted); border: 1px solid var(--p-line); border-radius: 999px; padding: 3px 7px; background: var(--p-bg); }
+.pop__x { appearance: none; border: 1px solid transparent; background: transparent; color: var(--p-muted); font: 600 10px/1 var(--f-mono); letter-spacing: .06em; padding: 4px 5px; border-radius: 3px; cursor: pointer; }
+.pop__x:hover { color: var(--p-ink); background: var(--p-bg); }
+.pop__body { padding: 11px 11px 2px; display: flex; flex-direction: column; gap: 10px; }
+
+.fl { font: 600 9.5px/1 var(--f-mono); letter-spacing: .13em; text-transform: uppercase; color: var(--p-muted); display: flex; align-items: baseline; gap: 7px; margin-bottom: 5px; }
+.fl i { font: 400 10px/1 var(--f-ui); letter-spacing: 0; text-transform: none; color: var(--p-muted); opacity: .85; }
+.inp, .pop textarea {
+  display: block; width: 100%; font: 400 13.5px/1.45 var(--f-ui); color: var(--p-ink);
+  background: var(--p-field); border: 1px solid var(--p-line); border-radius: 4px; padding: 7px 9px; resize: none;
+}
+.pop textarea { font-size: 14px; overflow: hidden; }
+.inp:focus, .pop textarea:focus { outline: none; border-color: var(--p-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-brand) 18%, transparent); }
+.ta-text { min-height: 34px; font-weight: 500 !important; }
+.ta-ctx { min-height: 42px; color: var(--p-ink-2) !important; font-size: 12.5px !important; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips input { position: absolute; opacity: 0; pointer-events: none; }
+.chips label { font: 500 11.5px/1 var(--f-ui); color: var(--p-ink-2); border: 1px solid var(--p-line); background: var(--p-bg-sub); padding: 5px 8px; border-radius: 999px; cursor: pointer; user-select: none; }
+.chips label:hover { border-color: var(--p-brand); color: var(--p-ink); }
+.chips input:checked + label { background: var(--p-brand); border-color: var(--p-brand); color: #fff; font-weight: 600; }
+.pop--dark .chips input:checked + label { color: #06171b; }
+
+.src { border: 1px solid var(--p-line); border-radius: 4px; background: var(--p-bg-sub); }
+.src__line { appearance: none; width: 100%; background: transparent; border: 0; display: flex; align-items: center; gap: 7px; padding: 7px 9px; cursor: pointer; text-align: left; font: 400 12px/1.35 var(--f-ui); color: var(--p-ink-2); }
+.src__caret { flex: none; color: var(--p-muted); transition: transform .14s ease; }
+.src.is-open .src__caret { transform: rotate(90deg); }
+.src__key { font: 600 9.5px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--p-muted); }
+.src__val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src__val b { font-weight: 600; color: var(--p-ink); }
+.src__panel { display: none; padding: 2px 9px 10px; border-top: 1px solid var(--p-line-2); }
+.src.is-open .src__panel { display: block; }
+.src__grid { display: flex; flex-direction: column; gap: 8px; padding-top: 9px; }
+.src__cue { display: flex; align-items: center; gap: 8px; font: 500 12px/1 var(--f-mono); background: var(--p-bg); border: 1px dashed var(--p-line); border-radius: 4px; padding: 7px 9px; color: var(--p-ink-2); font-variant-numeric: tabular-nums; }
+.src__cue span.ro { font: 600 9px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--p-muted); margin-left: auto; }
+
+.pop__foot { display: flex; align-items: center; gap: 8px; padding: 10px 11px; border-top: 1px solid var(--p-line-2); background: var(--p-bg); flex-wrap: wrap; }
+.btn { appearance: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--p-line); background: var(--p-bg-sub); color: var(--p-ink); font: 600 12.5px/1 var(--f-ui); padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+.btn:hover { border-color: var(--p-brand); }
+.btn.primary { background: var(--p-brand); border-color: var(--p-brand); color: #fff; }
+.pop--dark .btn.primary { color: #06171b; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--p-muted); font-weight: 500; }
+.btn.ghost:hover { color: var(--p-ink); }
+.btn.danger { color: var(--p-crit); border-color: color-mix(in srgb, var(--p-crit) 40%, transparent); background: var(--p-crit-bg); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.btn svg { flex: none; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 11px/1.5 var(--f-ui); color: var(--p-muted); padding: 8px 11px 10px; border-top: 1px solid var(--p-line-2); }
+.keys kbd { font: 400 10px/1.4 var(--f-mono); border: 1px solid var(--p-line); border-radius: 3px; padding: 1px 4px; background: var(--p-bg-sub); }
+
+/* ──────────────────────────────────────────────────────────────
+   THE SEGMENT BLOCK — everything new lives here. It is a panel
+   on the capture surface, in the same register as `.src`: a
+   bordered sub-card on --p-bg-sub, never a second popup.
+   ────────────────────────────────────────────────────────────── */
+.seg { border: 1px solid var(--p-line); border-radius: 5px; background: var(--p-bg-sub); padding: 9px 9px 10px; display: flex; flex-direction: column; gap: 8px; }
+.seg--armed { border-color: color-mix(in srgb, var(--p-rec) 55%, transparent); background: var(--p-rec-bg); }
+.seg--done { border-color: color-mix(in srgb, var(--p-brand) 45%, transparent); }
+.seg--fail { border-color: color-mix(in srgb, var(--p-crit) 45%, transparent); background: var(--p-crit-bg); }
+
+.seg__head { display: flex; align-items: center; gap: 8px; }
+.seg__key { font: 600 9.5px/1 var(--f-mono); letter-spacing: .13em; text-transform: uppercase; color: var(--p-muted); }
+.seg__span { font: 500 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--p-ink-2); }
+.seg__cost {
+  margin-left: auto; font: 600 11px/1 var(--f-mono); font-variant-numeric: tabular-nums;
+  color: var(--p-brand-2); background: var(--p-bg); border: 1px solid color-mix(in srgb, var(--p-brand) 35%, transparent);
+  border-radius: 999px; padding: 4px 8px; white-space: nowrap;
+}
+.seg--armed .seg__cost { color: var(--p-rec); border-color: color-mix(in srgb, var(--p-rec) 45%, transparent); }
+
+/* the strip: the cue neighbourhood, drawn to scale */
+.strip { position: relative; height: 62px; border-radius: 4px; background: var(--p-bg); border: 1px solid var(--p-line); overflow: hidden; touch-action: none; user-select: none; }
+.strip__lane { position: absolute; left: 0; right: 0; top: 10px; height: 30px; }
+.strip__nb {
+  position: absolute; top: 4px; height: 22px; border-radius: 3px;
+  background: color-mix(in srgb, var(--p-muted) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-muted) 26%, transparent);
+  font: 400 9.5px/22px var(--f-ui); color: var(--p-muted);
+  padding: 0 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
+}
+.strip__nb:hover { background: color-mix(in srgb, var(--p-brand) 16%, transparent); color: var(--p-ink-2); }
+.strip__pad {
+  position: absolute; top: 0; height: 30px; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(45deg,
+    color-mix(in srgb, var(--p-brand) 7%, transparent) 0 4px,
+    color-mix(in srgb, var(--p-brand) 18%, transparent) 4px 8px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-brand) 25%, transparent);
+}
+.strip__core {
+  position: absolute; top: 0; height: 30px; z-index: 3; pointer-events: none;
+  background: color-mix(in srgb, var(--p-brand) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--p-brand);
+  border-radius: 2px;
+}
+.strip__coretxt {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 600 10px/1 var(--f-ui); color: var(--p-brand-2); white-space: nowrap; overflow: hidden; padding: 0 4px;
+}
+.strip__h {
+  position: absolute; top: 0; height: 30px; width: 11px; margin-left: -5.5px; z-index: 5;
+  background: var(--p-brand); border-radius: 3px; cursor: ew-resize; display: grid; place-items: center;
+}
+.strip__h::before { content: ""; width: 1px; height: 13px; background: rgba(255,255,255,.8); box-shadow: 3px 0 0 rgba(255,255,255,.8), -3px 0 0 rgba(255,255,255,.8); }
+.strip__h::after { content: ""; position: absolute; left: -7px; right: -7px; top: -8px; bottom: -8px; }
+.strip__h:focus-visible { outline: 2px solid var(--p-ink); outline-offset: 1px; }
+.strip__axis { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; font: 500 9px/14px var(--f-mono); color: var(--p-muted); pointer-events: none; }
+.strip__axis u { position: absolute; text-decoration: none; transform: translateX(-50%); white-space: nowrap; }
+.strip__axis u::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 4px; background: color-mix(in srgb, var(--p-muted) 45%, transparent); }
+.strip__now { position: absolute; top: 6px; bottom: 14px; width: 2px; background: var(--p-rec); z-index: 6; pointer-events: none; }
+.strip__now::after { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; background: var(--p-rec); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+
+/* numeric row — handles get you close, the fields land it */
+.tcrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 12px; }
+.tcfield { display: flex; align-items: stretch; border: 1px solid var(--p-line); border-radius: 5px; overflow: hidden; background: var(--p-bg); }
+.tcfield > span.lb { font: 600 9px/1 var(--f-ui); letter-spacing: .09em; text-transform: uppercase; color: var(--p-muted); padding: 0 6px; border-right: 1px solid var(--p-line-2); display: flex; align-items: center; background: var(--p-bg-sub); }
+.tcfield input { width: 56px; border: 0; background: none; color: var(--p-ink); font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 12px; padding: 5px 4px; text-align: right; }
+.tcfield input:focus { outline: none; background: color-mix(in srgb, var(--p-brand) 12%, transparent); }
+.tcfield .nudge { display: flex; flex-direction: column; border-left: 1px solid var(--p-line-2); }
+.tcfield .nudge button { border: 0; background: var(--p-bg-sub); color: var(--p-muted); font-size: 7px; line-height: 1; padding: 0 6px; flex: 1; cursor: pointer; }
+.tcfield .nudge button:hover { background: var(--p-brand); color: #fff; }
+.tcfield .nudge button:first-child { border-bottom: 1px solid var(--p-line-2); }
+
+.minibtns { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.mini {
+  appearance: none; font: 500 10.5px/1 var(--f-ui); color: var(--p-ink-2);
+  border: 1px solid var(--p-line); background: var(--p-bg); border-radius: 4px;
+  padding: 5px 7px; cursor: pointer; white-space: nowrap;
+}
+.mini:hover { border-color: var(--p-brand); color: var(--p-ink); }
+.mini[aria-pressed="true"] { background: var(--p-brand); border-color: var(--p-brand); color: #fff; font-weight: 600; }
+.pop--dark .mini[aria-pressed="true"] { color: #06171b; }
+.mini[disabled] { opacity: .45; cursor: default; }
+.mini b { font: 600 10.5px/1 var(--f-mono); }
+.minilbl { font: 600 9px/1 var(--f-mono); letter-spacing: .11em; text-transform: uppercase; color: var(--p-muted); margin-right: 2px; }
+.segnote { font: 400 10.5px/1.45 var(--f-ui); color: var(--p-muted); }
+.segnote b { color: var(--p-ink-2); font-weight: 600; }
+
+.recbtn {
+  appearance: none; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 12.5px/1 var(--f-ui); color: #fff; background: var(--p-rec);
+  border: 1px solid var(--p-rec); border-radius: 6px; padding: 9px 12px; cursor: pointer;
+}
+.pop--dark .recbtn { color: #1a0a08; }
+.recbtn:hover { filter: brightness(1.06); }
+.recbtn .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.recbtn .cost { margin-left: auto; font: 500 11px/1 var(--f-mono); opacity: .82; }
+.recbtn .lead { margin-right: auto; }
+
+/* recording progress */
+.prog { position: relative; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--p-rec) 16%, transparent); overflow: hidden; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-rec) 30%, transparent); }
+.prog i { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--p-rec); display: block; }
+.prog u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--p-bg); opacity: .85; display: block; }
+.recstate { display: flex; align-items: center; gap: 8px; font: 500 12px/1 var(--f-ui); color: var(--p-ink-2); }
+.recstate .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--p-rec); flex: none; animation: pulse 1.3s ease-in-out infinite; }
+.recstate .clock { margin-left: auto; font: 600 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--p-rec); }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .recstate .dot { animation: none; } }
+.steps { display: flex; flex-direction: column; gap: 3px; font: 400 10.5px/1.4 var(--f-mono); color: var(--p-muted); }
+.steps div { display: flex; gap: 7px; align-items: baseline; }
+.steps .mk { width: 10px; flex: none; text-align: center; }
+.steps .on { color: var(--p-ink); }
+.steps .ok { color: var(--p-ok); }
+.dimmed { opacity: .38; pointer-events: none; filter: saturate(.4); }
+
+/* the trim bar for the recorded clip */
+.wf { position: relative; height: 72px; border-radius: 4px; background: var(--p-bg); border: 1px solid var(--p-line); overflow: hidden; touch-action: none; user-select: none; }
+.wf__bars { position: absolute; left: 0; right: 0; top: 8px; height: 38px; display: flex; align-items: center; gap: 1px; padding: 0 1px; }
+.wf__bars b { flex: 1; background: var(--p-muted); opacity: .4; border-radius: 1px; display: block; }
+.wf__selbars { position: absolute; top: 8px; height: 38px; overflow: hidden; z-index: 3; pointer-events: none; }
+.wf__selbars .wf__bars { top: 0; right: auto; }
+.wf__selbars .wf__bars b { background: var(--p-brand); opacity: .95; }
+.wf__pad {
+  position: absolute; top: 8px; height: 38px; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(45deg,
+    color-mix(in srgb, var(--p-bg) 72%, transparent) 0 5px,
+    color-mix(in srgb, var(--p-warn) 16%, transparent) 5px 10px);
+}
+.wf__sel { position: absolute; top: 8px; height: 38px; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--p-brand) 11%, transparent); }
+.wf__h { position: absolute; top: 8px; height: 38px; width: 11px; margin-left: -5.5px; z-index: 6; background: var(--p-brand); border-radius: 3px; cursor: ew-resize; display: grid; place-items: center; }
+.wf__h::before { content: ""; width: 1px; height: 15px; background: rgba(255,255,255,.8); box-shadow: 3px 0 0 rgba(255,255,255,.8), -3px 0 0 rgba(255,255,255,.8); }
+.wf__h::after { content: ""; position: absolute; left: -8px; right: -8px; top: -8px; bottom: -8px; }
+.wf__h:focus-visible { outline: 2px solid var(--p-ink); outline-offset: 1px; }
+/* the ORIGINAL CUE BOUNDARIES — a different mark entirely from the trim handles */
+.wf__cue { position: absolute; top: 0; bottom: 18px; width: 0; z-index: 5; border-left: 1.5px dashed var(--p-warn); pointer-events: none; }
+.wf__cue span {
+  position: absolute; top: 0; font: 600 8px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--p-warn); background: var(--p-warn-bg); border: 1px solid color-mix(in srgb, var(--p-warn) 35%, transparent);
+  border-radius: 2px; padding: 2px 3px; white-space: nowrap;
+}
+.wf__cue.l span { left: 1px; } .wf__cue.r span { right: 1px; }
+.wf__head { position: absolute; top: 4px; bottom: 18px; width: 2px; background: var(--p-rec); z-index: 7; pointer-events: none; display: none; }
+.wf.is-playing .wf__head { display: block; }
+.wf__axis { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; font: 500 9px/15px var(--f-mono); color: var(--p-muted); pointer-events: none; }
+.wf__axis u { position: absolute; text-decoration: none; transform: translateX(-50%); white-space: nowrap; }
+
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font: 400 10px/1.3 var(--f-ui); color: var(--p-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 11px; height: 9px; border-radius: 2px; display: block; flex: none; }
+.legend i.core { background: color-mix(in srgb, var(--p-brand) 40%, transparent); box-shadow: inset 0 0 0 1px var(--p-brand); }
+.legend i.pad { background: repeating-linear-gradient(45deg, transparent 0 3px, color-mix(in srgb, var(--p-warn) 45%, transparent) 3px 6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-warn) 40%, transparent); }
+.legend i.cuemark { width: 0; height: 11px; border-left: 1.5px dashed var(--p-warn); border-radius: 0; }
+
+.callout { display: flex; gap: 8px; align-items: flex-start; font: 400 11.5px/1.45 var(--f-ui); border-radius: 5px; padding: 8px 9px; }
+.callout b { font-weight: 600; }
+.callout svg { flex: none; margin-top: 1px; }
+.callout--warn { color: var(--p-ink-2); background: var(--p-warn-bg); border: 1px solid color-mix(in srgb, var(--p-warn) 32%, transparent); }
+.callout--warn svg { color: var(--p-warn); }
+.callout--crit { color: var(--p-ink-2); background: var(--p-crit-bg); border: 1px solid color-mix(in srgb, var(--p-crit) 35%, transparent); }
+.callout--crit svg { color: var(--p-crit); }
+.callout--ok { color: var(--p-ink-2); background: var(--p-ok-bg); border: 1px solid color-mix(in srgb, var(--p-ok) 32%, transparent); }
+.callout--ok svg { color: var(--p-ok); }
+.callout--info { color: var(--p-ink-2); background: var(--p-bg); border: 1px dashed var(--p-line); }
+
+/* settings fragment */
+.set { width: 520px; flex: none; }
+.set__card { border: 1px solid var(--p-line); border-radius: 6px; background: var(--p-bg); overflow: hidden; }
+.set__grp { padding: 12px 13px; border-bottom: 1px solid var(--p-line-2); display: flex; flex-direction: column; gap: 9px; }
+.set__grp:last-child { border-bottom: 0; }
+.set__t { font: 600 9.5px/1 var(--f-mono); letter-spacing: .13em; text-transform: uppercase; color: var(--p-muted); }
+.set__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.set__row > .lbl { font: 500 12.5px/1.35 var(--f-ui); color: var(--p-ink); min-width: 158px; }
+.set__row > .lbl i { display: block; font: 400 11px/1.4 var(--f-ui); color: var(--p-muted); font-style: normal; }
+.set__row .ctl { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.sw { appearance: none; width: 34px; height: 19px; border-radius: 999px; background: var(--p-line); border: 0; position: relative; cursor: pointer; flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--p-bg); transition: transform .15s ease; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.sw[aria-pressed="true"] { background: var(--p-brand); }
+.sw[aria-pressed="true"]::after { transform: translateX(15px); }
+
+/* contract table */
+.tbl { width: 100%; border-collapse: collapse; font-size: var(--t-sm); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tbl th, .tbl td { text-align: left; padding: 10px 13px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+.tbl th { font: 600 var(--t-xs)/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: var(--ground-deep); }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td.k { font: 500 12px/1.5 var(--f-mono); color: var(--brand-ink); white-space: nowrap; }
+
+@media (max-width: 680px) {
+  .masthead { padding-top: 54px; }
+  .masthead h1 { font-size: var(--t-xl); }
+  .sect { margin-top: 46px; }
+  .plate { padding: 12px; }
+  .themebar { right: 20px; }
+}
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <div class="themebar" role="group" aria-label="Theme">
+      <button type="button" data-set-theme="auto" aria-pressed="true">auto</button>
+      <button type="button" data-set-theme="light" aria-pressed="false">light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">dark</button>
+    </div>
+    <div class="wrap">
+      <p class="eyebrow">hover-translate · in-page surface · tab audio</p>
+      <h1>Record <em>this segment</em>, in the time it takes to play it</h1>
+      <p class="deck measure">No <code class="m">yt-dlp</code>, no bot check, no server round trip: the
+        extension records the tab while the player replays the cue you captured, then puts the player
+        back exactly where it found it. Because that costs real seconds, the surface never asks you to
+        pay them twice — it records your cue <em>plus a pad</em>, and trimming down afterwards is free.</p>
+      <ul class="specs">
+        <li>default span = <b>the hovered cue</b></li>
+        <li>+ <b>1.0 s</b> pad each side</li>
+        <li>cost shown <b>before</b> you commit</li>
+        <li>adjust by <b>cue</b>, by <b>0.1 s</b>, or by <b>drag</b></li>
+        <li>player position <b>restored</b></li>
+        <li>one capture, <b>one send</b></li>
+        <li>widening after the fact: <b>free inside the pad</b></li>
+      </ul>
+    </div>
+  </header>
+
+  <div class="wrap">
+
+    <!-- ══════════════ 1 · IDLE ══════════════ -->
+    <section class="sect" id="idle">
+      <div class="shead">
+        <p class="eyebrow">State 1 · idle</p>
+        <h2>The capture surface, with the segment it would record</h2>
+        <p>The surface is the one that ships today — text, type, context, source disclosure. The new
+          panel sits directly above the action row, because it is the one control whose cost you must
+          read before pressing. Everything in it is adjustable before a single second is spent.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 1 · in situ</span>
+        <h3 class="fig-title">Captured off a subtitle on YouTube, nothing recorded yet</h3>
+        <p class="fig-cap">The strip is the cue <b>neighbourhood</b>, drawn to scale: the solid block is the
+          cue you captured, the hatched shoulders are the pad, and the flat grey blocks on either side are the
+          adjacent subtitle cues the adapter already knows about. <b>Click a neighbour and the segment swallows
+          it whole</b> — the one adjustment that is almost always what you meant. The player's own scrub bar
+          is marked with the same span, so the surface and the page agree on what is about to happen.</p>
+      </div>
+
+      <div class="scrollx">
+        <div class="stage" style="height:720px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://www.youtube.com/watch?v=8kQ2rTfXm1A&amp;t=135s</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="doc--yt">
+            <div class="yt-img"></div>
+            <p class="yt-cap">Han sa at vi måtte <span class="sel">ta en avgjørelse</span> før fristen gikk ut.</p>
+            <div class="yt-bar">
+              <div class="track">
+                <i style="width:42%"></i>
+                <u id="yt-seg" style="left:40.2%;width:4.1%"></u>
+              </div>
+              <div class="time">
+                <span>2:15 / 5:22 · Lille Norge, ep 4</span>
+                <em id="yt-seg-label">segment 2:14.0 – 2:19.8</em>
+              </div>
+            </div>
+
+            <div class="cursor" style="left:300px; top:448px;">
+              <svg width="17" height="25" viewBox="0 0 17 25" aria-hidden="true"><path d="M1.5 1.2 15 14.3H8.6l3.1 7.4-2.9 1.2-3-7.3-4.3 4.2z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="offset-tag" style="left:312px; top:414px;">anchored to the selection · flipped up</span>
+            <div class="lead-line" style="left:302px; top:436px; height:12px;"></div>
+
+            <div class="anchored" style="left:312px; top:24px;">
+              <div class="pop pop--dark" id="pop1">
+                <div class="pop__bar">
+                  <svg class="pop__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                  <span class="pop__name">Stabbur&nbsp;note</span><span class="pop__rule"></span>
+                  <span class="pop__lang">no</span><button type="button" class="pop__x">esc</button>
+                </div>
+                <div class="pop__body">
+                  <div><div class="fl">Text</div><textarea class="inp ta-text" rows="1">ta en avgjørelse</textarea></div>
+                  <div><div class="fl">Type</div>
+                    <div class="chips">
+                      <input type="radio" name="t1" id="t1a"><label for="t1a">word</label>
+                      <input type="radio" name="t1" id="t1b" checked><label for="t1b">expression</label>
+                      <input type="radio" name="t1" id="t1c"><label for="t1c">listening</label>
+                      <input type="radio" name="t1" id="t1d"><label for="t1d">pronunciation</label>
+                    </div>
+                  </div>
+                  <div><div class="fl">Context <i>subtitle cue</i></div><textarea class="inp ta-ctx" rows="2">Han sa at vi måtte ta en avgjørelse før fristen gikk ut.</textarea></div>
+
+                  <!-- ░░ THE SEGMENT PANEL ░░ -->
+                  <div class="seg" data-seg="1">
+                    <div class="seg__head">
+                      <span class="seg__key">segment</span>
+                      <span class="seg__span" data-out-span>2:14.0 – 2:19.8</span>
+                      <span class="seg__cost" data-out-cost>5.8s</span>
+                    </div>
+
+                    <div class="strip" data-strip>
+                      <div class="strip__lane">
+                        <div class="strip__nb" data-nb="prev" title="Extend the segment back over this cue">…men ingen svarte.</div>
+                        <div class="strip__nb" data-nb="next" title="Extend the segment forward over this cue">Og da var det for sent.</div>
+                        <div class="strip__pad" data-padl></div>
+                        <div class="strip__pad" data-padr></div>
+                        <div class="strip__core" data-core><span class="strip__coretxt" data-coretxt>cue · 3.8s</span></div>
+                        <div class="strip__h" data-h="in" tabindex="0" role="slider" aria-label="Segment in point" aria-valuetext="2:15.0"></div>
+                        <div class="strip__h" data-h="out" tabindex="0" role="slider" aria-label="Segment out point" aria-valuetext="2:18.8"></div>
+                      </div>
+                      <div class="strip__axis" data-axis></div>
+                    </div>
+
+                    <div class="tcrow">
+                      <span class="tcfield">
+                        <span class="lb">in</span>
+                        <input data-f="in" value="2:15.0" size="6" spellcheck="false">
+                        <span class="nudge"><button type="button" data-nudge="in" data-d="0.1">▲</button><button type="button" data-nudge="in" data-d="-0.1">▼</button></span>
+                      </span>
+                      <span class="tcfield">
+                        <span class="lb">out</span>
+                        <input data-f="out" value="2:18.8" size="6" spellcheck="false">
+                        <span class="nudge"><button type="button" data-nudge="out" data-d="0.1">▲</button><button type="button" data-nudge="out" data-d="-0.1">▼</button></span>
+                      </span>
+                      <button type="button" class="mini" data-reset style="margin-left:auto">Reset to cue</button>
+                    </div>
+
+                    <div class="minibtns">
+                      <span class="minilbl">± cue</span>
+                      <button type="button" class="mini" data-cue="prev">⟨ add prev</button>
+                      <button type="button" class="mini" data-cue="next">add next ⟩</button>
+                      <span class="minilbl" style="margin-left:6px">pad</span>
+                      <button type="button" class="mini" data-pad="0.5">0.5s</button>
+                      <button type="button" class="mini" data-pad="1" aria-pressed="true">1s</button>
+                      <button type="button" class="mini" data-pad="2">2s</button>
+                    </div>
+
+                    <p class="segnote" style="margin:0">Pad is recorded but <b>not sent</b> — it is room to widen
+                      into later without paying for a second take. <span data-out-padnote>1.0s each side</span>.</p>
+
+                    <button type="button" class="recbtn" data-rec>
+                      <span class="dot"></span><span class="lead">Record segment</span>
+                      <span class="cost" data-out-cost2>5.8s of playback</span>
+                    </button>
+                  </div>
+
+                  <div class="src" data-src>
+                    <button type="button" class="src__line" data-src-toggle>
+                      <svg class="src__caret" width="8" height="10" viewBox="0 0 8 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span class="src__key">from</span><span class="src__val">youtube.com — <b>Lille Norge, ep 4</b></span>
+                    </button>
+                    <div class="src__panel"><div class="src__grid">
+                      <div><div class="fl">Cue <i>read-only</i></div>
+                        <div class="src__cue">2:15.000 → 2:18.800 <span class="ro">from player</span></div></div>
+                    </div></div>
+                  </div>
+                </div>
+                <div class="pop__foot">
+                  <button type="button" class="btn primary">Send capture</button>
+                  <button type="button" class="btn ghost">Dismiss</button>
+                </div>
+                <div class="keys">
+                  <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> send</span>
+                  <span><kbd>Ctrl</kbd>+<kbd>R</kbd> record segment</span>
+                  <span><kbd>[</kbd> <kbd>]</kbd> nudge in/out 0.1s</span>
+                  <span><kbd>Esc</kbd> dismiss</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="note"><b>Four ways to adjust, one model.</b> The segment is always <code class="m">[in, out]</code>
+        in page time plus a symmetric pad; nothing else is stored. Drag the handles for a coarse move, the
+        <code class="m">▲▼</code> fields for 0.1&nbsp;s, a neighbour block (or <em>add prev / add next</em>) to
+        swallow a whole cue, and the pad chips for the shoulders. The three readouts — strip, fields, and the
+        cost on the record button — are one value rendered three times, so they cannot disagree.</p>
+
+      <div class="fig-head" style="margin-top:38px">
+        <span class="fig-no">Fig. 1b · the panel alone, both treatments</span>
+        <h3 class="fig-title">Light and dark, at 1:1</h3>
+        <p class="fig-cap">Live in both copies — drag, nudge, click a neighbour. The surface picks its treatment
+          from the page it sits on, exactly as the shipped popup does; the panel never assumes a background.</p>
+      </div>
+      <div class="scrollx">
+        <div class="plate plate--light" style="min-width:860px">
+          <div class="pop" style="width:400px"><div class="pop__body" style="padding-bottom:11px" data-clone-target="light"></div></div>
+          <div class="pop pop--dark" style="width:400px"><div class="pop__body" style="padding-bottom:11px" data-clone-target="dark"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 2 · RECORDING ══════════════ -->
+    <section class="sect" id="recording">
+      <div class="shead">
+        <p class="eyebrow">State 2 · in flight</p>
+        <h2>Six seconds, and you can watch them go</h2>
+        <p>This is the one state in the extension that is honestly slow, so it is the one state that
+          refuses to look instantaneous. The rest of the form greys out — nothing else is editable while
+          the player is being driven — and the panel becomes a progress readout against a length that is
+          already known, not a spinner.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 2 · recording</span>
+        <h3 class="fig-title">Seek → record → restore, each step named as it happens</h3>
+        <p class="fig-cap">The bar is filled against the <b>known</b> segment length, so there is a true
+          remaining time, not a guess — <code class="m">3.1s left</code> is a promise the extension can keep.
+          Two white ticks on the bar mark where the cue itself starts and ends inside the take, so you can see
+          the pad being paid for. <b>Cancel</b> is always present and always does the same two things: throw the
+          partial clip away and restore the player. Press <em>Run it</em> to watch a take.</p>
+      </div>
+
+      <div class="scrollx">
+        <div class="plate plate--dark" style="min-width:860px; align-items:flex-start">
+          <div class="pop pop--dark" style="width:400px">
+            <div class="pop__bar">
+              <svg class="pop__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+              <span class="pop__name">Stabbur&nbsp;note</span><span class="pop__rule"></span>
+              <span class="pop__lang">no</span><button type="button" class="pop__x">esc</button>
+            </div>
+            <div class="pop__body" style="padding-bottom:11px">
+              <div class="dimmed">
+                <div class="fl">Text</div><textarea class="inp ta-text" rows="1" readonly>ta en avgjørelse</textarea>
+              </div>
+
+              <div class="seg seg--armed" id="rec-panel">
+                <div class="seg__head">
+                  <span class="seg__key">recording</span>
+                  <span class="seg__span">2:14.0 – 2:19.8</span>
+                  <span class="seg__cost" id="rec-remain">5.8s left</span>
+                </div>
+
+                <div class="recstate">
+                  <span class="dot"></span>
+                  <span id="rec-phase">Seeking to 2:14.0…</span>
+                  <span class="clock" id="rec-clock">0.0 / 5.8s</span>
+                </div>
+
+                <div class="prog"><i id="rec-fill"></i><u style="left:17.2%"></u><u style="left:82.8%"></u></div>
+
+                <div class="steps" id="rec-steps">
+                  <div data-step="0"><span class="mk">→</span><span>remember position 2:15.4, state <b>playing</b></span></div>
+                  <div data-step="1"><span class="mk">·</span><span>seek to 2:14.0 and play</span></div>
+                  <div data-step="2"><span class="mk">·</span><span>capture tab audio through 2:19.8</span></div>
+                  <div data-step="3"><span class="mk">·</span><span>restore 2:15.4, resume <b>playing</b></span></div>
+                </div>
+
+                <div class="callout callout--warn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
+                  <span>The tab is playing the segment out loud right now. Leaving this tab is fine —
+                    the capture follows the tab, not the window.</span>
+                </div>
+
+                <div style="display:flex;gap:6px">
+                  <button type="button" class="btn danger" style="flex:1;justify-content:center" id="rec-cancel">Cancel &amp; restore</button>
+                  <button type="button" class="btn ghost" id="rec-run">Run it</button>
+                </div>
+              </div>
+
+              <div class="dimmed">
+                <div class="src"><button type="button" class="src__line"><svg class="src__caret" width="8" height="10" viewBox="0 0 8 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="src__key">from</span><span class="src__val">youtube.com — <b>Lille Norge, ep 4</b></span></button></div>
+              </div>
+            </div>
+            <div class="pop__foot dimmed">
+              <button type="button" class="btn primary" disabled>Send capture</button>
+              <span class="segnote">waiting for the take</span>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:300px; max-width:380px; color:#c0d0d2; font:400 12.5px/1.6 var(--f-ui)">
+            <p style="margin:0 0 10px"><b style="color:#8fdcea">Why no pill here.</b> The recording pill is the
+              free-running control — press start, press stop, ten minutes later go find the file. This is the
+              opposite: a bounded, automated take whose length was agreed before it started. It lives on the
+              surface that owns the capture, and it ends on its own.</p>
+            <p style="margin:0 0 10px"><b style="color:#8fdcea">Cancel has no second meaning.</b> It never
+              "stops and saves" the way the pill's close button does. A partial segment is a trap, not a
+              feature — half a word is worse than no audio.</p>
+            <p style="margin:0"><b style="color:#8fdcea">The surface stays open and anchored.</b> The player
+              seeking under it does not move it; the cue text in the Context field is already yours.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 3 · RECORDED ══════════════ -->
+    <section class="sect" id="recorded">
+      <div class="shead">
+        <p class="eyebrow">State 3 · recorded</p>
+        <h2>What the pad bought you, drawn so you can spend it</h2>
+        <p>The clip is 5.8&nbsp;s long and the selection is the 3.8&nbsp;s cue: the pad is on the bar,
+          hatched, with the original cue boundaries marked in a notation that is deliberately nothing
+          like the trim handles. Dragging a handle outward into the hatching is free and instant.
+          Dragging it past the hatching is the expensive case — and the bar simply ends there, so you
+          can see the cost of a re-record before you consider one.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 3 · trim</span>
+        <h3 class="fig-title">Attached to the capture, trimmed to the cue by default</h3>
+        <p class="fig-cap">Drag the teal handles, or nudge with the fields. The amber dashed lines are
+          <b>where the cue was</b> — they never move. <code class="m">Snap to cue</code> puts a strayed handle
+          back on its boundary in one click. The send button carries the final duration, so the last thing you
+          read before sending is what you are actually sending.</p>
+      </div>
+
+      <div class="scrollx">
+        <div class="plate plate--light" style="min-width:860px; align-items:flex-start">
+          <div class="pop" style="width:400px">
+            <div class="pop__bar">
+              <svg class="pop__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+              <span class="pop__name">Stabbur&nbsp;note</span><span class="pop__rule"></span>
+              <span class="pop__lang">no</span><button type="button" class="pop__x">esc</button>
+            </div>
+            <div class="pop__body" style="padding-bottom:11px">
+              <div><div class="fl">Text</div><textarea class="inp ta-text" rows="1">ta en avgjørelse</textarea></div>
+
+              <div class="seg seg--done" data-trim="1">
+                <div class="seg__head">
+                  <span class="seg__key">audio</span>
+                  <span class="seg__span" data-t-span>0.0 – 3.8 of 5.8s</span>
+                  <span class="seg__cost" data-t-dur>3.8s</span>
+                </div>
+
+                <div class="wf" data-wf>
+                  <div class="wf__bars" data-wf-bars></div>
+                  <div class="wf__pad" data-wf-padl></div>
+                  <div class="wf__pad" data-wf-padr></div>
+                  <div class="wf__sel" data-wf-sel></div>
+                  <div class="wf__selbars" data-wf-selbars><div class="wf__bars" data-wf-bars2></div></div>
+                  <div class="wf__cue l" data-wf-cuel><span>cue in</span></div>
+                  <div class="wf__cue r" data-wf-cuer><span>cue out</span></div>
+                  <div class="wf__head" data-wf-head></div>
+                  <div class="wf__h" data-wh="in" tabindex="0" role="slider" aria-label="Trim in"></div>
+                  <div class="wf__h" data-wh="out" tabindex="0" role="slider" aria-label="Trim out"></div>
+                  <div class="wf__axis" data-wf-axis></div>
+                </div>
+
+                <div class="legend">
+                  <span><i class="core"></i>sent</span>
+                  <span><i class="pad"></i>pad — recorded, free to widen into</span>
+                  <span><i class="cuemark"></i>original cue boundary</span>
+                </div>
+
+                <div class="tcrow">
+                  <span class="tcfield">
+                    <span class="lb">in</span>
+                    <input data-tf="in" value="1.00" size="5" spellcheck="false">
+                    <span class="nudge"><button type="button" data-tnudge="in" data-d="0.05">▲</button><button type="button" data-tnudge="in" data-d="-0.05">▼</button></span>
+                  </span>
+                  <span class="tcfield">
+                    <span class="lb">out</span>
+                    <input data-tf="out" value="4.80" size="5" spellcheck="false">
+                    <span class="nudge"><button type="button" data-tnudge="out" data-d="0.05">▲</button><button type="button" data-tnudge="out" data-d="-0.05">▼</button></span>
+                  </span>
+                  <button type="button" class="mini" data-snap style="margin-left:auto">Snap to cue</button>
+                </div>
+
+                <div class="minibtns">
+                  <button type="button" class="mini" data-play><b>▶</b> Play selection</button>
+                  <button type="button" class="mini" data-playall>▶ With pad</button>
+                  <button type="button" class="mini" data-loop>Loop</button>
+                  <button type="button" class="mini" data-rerec style="margin-left:auto" title="Costs another 5.8s of playback">⟳ Re-record…</button>
+                </div>
+
+                <div class="callout callout--info" data-t-msg>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 16v-5M12 8h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                  <span><b>Exactly the cue.</b> 2.0s of pad is on hand either side — pull a handle outward
+                    and it is yours with no second take.</span>
+                </div>
+              </div>
+
+              <div class="src"><button type="button" class="src__line"><svg class="src__caret" width="8" height="10" viewBox="0 0 8 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="src__key">from</span><span class="src__val">youtube.com — <b>Lille Norge, ep 4</b></span></button></div>
+            </div>
+            <div class="pop__foot">
+              <button type="button" class="btn primary" data-t-send>Send capture + 3.8s</button>
+              <button type="button" class="btn ghost" data-t-drop>Drop audio</button>
+            </div>
+            <div class="keys">
+              <span><kbd>Space</kbd> play selection</span>
+              <span><kbd>[</kbd> <kbd>]</kbd> trim 0.05s</span>
+              <span><kbd>0</kbd> snap to cue</span>
+              <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> send</span>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:300px; max-width:380px; font:400 12.5px/1.6 var(--f-ui); color:var(--ink-2)">
+            <p style="margin:0 0 10px"><b>Why the default selection is the cue and not the whole clip.</b>
+              The pad exists to be <em>available</em>, not to be sent. Subtitle cues routinely clip the last
+              consonant or start a beat late, and the common repair is "give me 300&nbsp;ms more at the end" —
+              one drag, inside the hatching, no re-record. If the pad were selected by default you would be
+              trimming <em>down</em> on every single capture instead of on the rare one.</p>
+            <p style="margin:0 0 10px"><b>The cue marks are not handles.</b> Dashed, amber, labelled, no grab
+              area. They are the only thing on this bar that cannot be moved, because they are the one fact
+              the page proved.</p>
+            <p style="margin:0"><b>Re-record is a submenu, not a button.</b> It reopens the Fig. 1 panel with
+              the current trim as the new cue span, so a re-record is always a deliberate widening — and it
+              restates the cost first.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 4 · SETTINGS ══════════════ -->
+    <section class="sect" id="settings">
+      <div class="shead">
+        <p class="eyebrow">State 4 · settings fragment</p>
+        <h2>The defaults that keep the panel out of your way</h2>
+        <p>A new group in the extension's Settings tab. Everything here has a working default; the
+          operator requirement is that the pad in particular is theirs to set, and that whatever they
+          set in the panel can be promoted to the default without hunting for this page.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 4 · options</span>
+        <h3 class="fig-title">Segment recording</h3>
+        <p class="fig-cap">Asymmetric pad is split into two fields, because the end of a cue is where
+          audio gets clipped and the start rarely is — a 0.5&nbsp;s / 1.5&nbsp;s pad is a reasonable
+          setting and a symmetric-only control cannot express it. The <b>hard cap</b> is the only safety
+          rail: it is what stops "add next cue" five times from committing you to a 40-second wait.</p>
+      </div>
+
+      <div class="scrollx">
+        <div class="plate plate--light" style="min-width:600px">
+          <div class="pop set">
+            <div class="pop__bar">
+              <svg class="pop__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+              <span class="pop__name">Settings · segment recording</span><span class="pop__rule"></span>
+            </div>
+            <div class="pop__body" style="padding-bottom:11px">
+              <div class="set__card">
+
+                <div class="set__grp">
+                  <div class="set__t">Pad</div>
+                  <div class="set__row">
+                    <span class="lbl">Before the cue<i>recorded, never selected by default</i></span>
+                    <span class="ctl"><span class="tcfield"><input value="1.0" size="4"><span class="lb" style="border:0;border-left:1px solid var(--p-line-2)">s</span><span class="nudge"><button type="button">▲</button><button type="button">▼</button></span></span></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">After the cue<i>where clipped endings live — consider more</i></span>
+                    <span class="ctl"><span class="tcfield"><input value="1.0" size="4"><span class="lb" style="border:0;border-left:1px solid var(--p-line-2)">s</span><span class="nudge"><button type="button">▲</button><button type="button">▼</button></span></span></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">Quick pad chips<i>offered in the capture panel</i></span>
+                    <span class="ctl"><input class="inp" value="0.5, 1, 2" style="width:140px;font-family:var(--f-mono);font-size:12px"></span>
+                  </div>
+                </div>
+
+                <div class="set__grp">
+                  <div class="set__t">Segment</div>
+                  <div class="set__row">
+                    <span class="lbl">Default selection after a take</span>
+                    <span class="ctl"><span class="minibtns">
+                      <button type="button" class="mini" aria-pressed="true">cue exactly</button>
+                      <button type="button" class="mini">cue + pad</button>
+                    </span></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">Hard cap on one take<i>refuses to start above this</i></span>
+                    <span class="ctl"><span class="tcfield"><input value="20" size="4"><span class="lb" style="border:0;border-left:1px solid var(--p-line-2)">s</span><span class="nudge"><button type="button">▲</button><button type="button">▼</button></span></span></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">When no cue is known<i>no subtitles, or a non-video page</i></span>
+                    <span class="ctl"><span class="minibtns">
+                      <button type="button" class="mini" aria-pressed="true">hide the panel</button>
+                      <button type="button" class="mini">offer 5s from here</button>
+                    </span></span>
+                  </div>
+                </div>
+
+                <div class="set__grp">
+                  <div class="set__t">Playback</div>
+                  <div class="set__row">
+                    <span class="lbl">Restore position and play state<i>off means the player is left at the segment end</i></span>
+                    <span class="ctl"><button type="button" class="sw" aria-pressed="true" aria-label="Restore position"></button></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">Mute the tab while recording<i>captures the stream, not the speakers — silent to you</i></span>
+                    <span class="ctl"><button type="button" class="sw" aria-pressed="false" aria-label="Mute while recording"></button></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">Play the selection once a take lands</span>
+                    <span class="ctl"><button type="button" class="sw" aria-pressed="true" aria-label="Autoplay after take"></button></span>
+                  </div>
+                  <div class="set__row">
+                    <span class="lbl">Record at<i>a faster rate shortens the wall clock and the pitch</i></span>
+                    <span class="ctl"><span class="minibtns">
+                      <button type="button" class="mini" aria-pressed="true">1.0×</button>
+                      <button type="button" class="mini">1.5×</button>
+                      <button type="button" class="mini">2.0×</button>
+                    </span></span>
+                  </div>
+                </div>
+
+              </div>
+              <p class="segnote" style="margin:4px 2px 0">The capture panel's pad chips write back here with
+                <b>“make this the default”</b>, so a pad you discover mid-session never has to be re-found.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="note"><b>Record at 1.5× / 2.0× is the one genuinely novel control, and the one to argue about.</b>
+        It halves the wall clock — a 6&nbsp;s segment in 3&nbsp;s — and tab capture records whatever the element
+        plays, so the clip lands pitch-shifted and fast unless the extension resamples it back. For a
+        <em>listening</em> note that is wrong; for a <em>pronunciation</em> note it is unusable. It is off by
+        default and arguably should not ship at all. See the pushback list.</p>
+    </section>
+
+    <!-- ══════════════ 5 · FAILURE ══════════════ -->
+    <section class="sect" id="failure">
+      <div class="shead">
+        <p class="eyebrow">State 5 · refused</p>
+        <h2>No audio, and the note is still intact</h2>
+        <p>Tab capture fails for ordinary, un-fixable reasons: a DRM-protected stream, a tab Chrome will
+          not let the extension capture, another extension already holding the stream, or no sound
+          playing at all. The failure is confined to the panel — the capture itself has lost nothing,
+          and the primary action stays live.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 5 · refusal</span>
+        <h3 class="fig-title">The segment panel fails; Send capture does not</h3>
+        <p class="fig-cap">The failure names the reason in the extension's own words and offers exactly the
+          actions that could change the outcome. <b>The player has already been restored</b> — that line is
+          there because a failed take that silently left the video 40 seconds back would be the worse bug.
+          Retry is cheap to offer and often works (a muted tab, a stream that had not started).</p>
+      </div>
+
+      <div class="scrollx">
+        <div class="plate plate--dark" style="min-width:860px; align-items:flex-start">
+          <div class="pop pop--dark" style="width:400px">
+            <div class="pop__bar">
+              <svg class="pop__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+              <span class="pop__name">Stabbur&nbsp;note</span><span class="pop__rule"></span>
+              <span class="pop__lang">no</span><button type="button" class="pop__x">esc</button>
+            </div>
+            <div class="pop__body" style="padding-bottom:11px">
+              <div><div class="fl">Text</div><textarea class="inp ta-text" rows="1">ta en avgjørelse</textarea></div>
+              <div><div class="fl">Context <i>subtitle cue</i></div><textarea class="inp ta-ctx" rows="2">Han sa at vi måtte ta en avgjørelse før fristen gikk ut.</textarea></div>
+
+              <div class="seg seg--fail">
+                <div class="seg__head">
+                  <span class="seg__key" style="color:var(--p-crit)">segment · failed</span>
+                  <span class="seg__span">2:14.0 – 2:19.8</span>
+                </div>
+                <div class="callout callout--crit">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                  <span><b>Chrome would not hand over this tab's audio.</b>
+                    <span style="display:block;margin-top:4px;font:400 11px/1.45 var(--f-mono);color:var(--p-muted)">NotAllowedError · tabCapture · after 0.4s</span></span>
+                </div>
+                <ul style="margin:0;padding-left:16px;font:400 11.5px/1.5 var(--f-ui);color:var(--p-ink-2)">
+                  <li>The stream may be DRM-protected — Netflix and friends never work.</li>
+                  <li>Another extension (or another hover-translate tab) may hold the capture.</li>
+                  <li>The tab may have produced no sound yet — press play once and retry.</li>
+                </ul>
+                <div class="callout callout--ok">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span><b>Your player is back at 2:15.4, still playing.</b> Nothing was left seeked, and no
+                    partial clip was kept.</span>
+                </div>
+                <div class="minibtns">
+                  <button type="button" class="mini">⟳ Retry</button>
+                  <button type="button" class="mini">Open the recording pill instead</button>
+                  <button type="button" class="mini" style="margin-left:auto">Dismiss</button>
+                </div>
+              </div>
+
+              <div class="src"><button type="button" class="src__line"><svg class="src__caret" width="8" height="10" viewBox="0 0 8 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="src__key">from</span><span class="src__val">youtube.com — <b>Lille Norge, ep 4</b></span></button></div>
+            </div>
+            <div class="pop__foot">
+              <button type="button" class="btn primary">Send capture</button>
+              <span class="segnote">without audio — the note is unchanged</span>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:300px; max-width:380px; color:#c0d0d2; font:400 12.5px/1.6 var(--f-ui)">
+            <p style="margin:0 0 10px"><b style="color:#8fdcea">The escape hatch is the pill.</b> Manual tab
+              recording already exists and already works on pages where the automation refuses — offering it
+              here turns a dead end into a one-click fallback, and it is the control the operator already knows.</p>
+            <p style="margin:0 0 10px"><b style="color:#8fdcea">The primary action never degrades.</b> A capture
+              with no audio is the behaviour that shipped; audio is strictly additive. The failure must not be
+              able to cost a note.</p>
+            <p style="margin:0"><b style="color:#8fdcea">A second failure collapses the panel.</b> After two
+              refusals on the same page the panel renders as a single muted line — <em>tab audio unavailable
+              here</em> — for the rest of the page's life, instead of re-offering a button that will not work.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ CONTRACT ══════════════ -->
+    <section class="sect" id="contract">
+      <div class="shead">
+        <p class="eyebrow">Contract</p>
+        <h2>What the panel owns, and what it only borrows</h2>
+      </div>
+      <div class="scrollx">
+        <table class="tbl">
+          <thead><tr><th style="width:190px">Thing</th><th>Rule</th></tr></thead>
+          <tbody>
+            <tr><td class="k">[in, out]</td><td>Page time, seconds. Seeded from the subtitle adapter's cue. The only state the panel owns before a take.</td></tr>
+            <tr><td class="k">pad_before / pad_after</td><td>Settings, overridable per-take by the chips. Recorded always, selected never (unless the default is flipped).</td></tr>
+            <tr><td class="k">recorded span</td><td><code class="m">[in − pad_before, out + pad_after]</code>, clamped to the media duration and to the hard cap.</td></tr>
+            <tr><td class="k">sent span</td><td>The trim selection, in clip time. Only these bytes are uploaded; the rest of the take is discarded on send, as the existing trim already does.</td></tr>
+            <tr><td class="k">player restore</td><td><code class="m">currentTime</code> and paused/playing, both read before the seek and reasserted on every exit path — success, cancel, failure.</td></tr>
+            <tr><td class="k">audio_sel_ms</td><td>Unchanged payload shape: <code class="m">[0, sliceDurationMs]</code> against the trimmed blob, as the Audio tab sends today.</td></tr>
+            <tr><td class="k">outbox</td><td>Unchanged. A segment is an ordinary audio blob and goes through the existing retrying outbox; offline is not a new case.</td></tr>
+            <tr><td class="k">cue timecode</td><td>Still read-only, still from the player, still the un-adjusted cue — adjusting the segment must not rewrite the provenance the page proved.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <b>segment-recording.html</b> — mockup for the <em>record this segment</em> design session.
+      Tokens, popup shell and waveform primitives lifted from the accepted
+      <b>inline-popup.html</b> and <b>audio-ux.html</b>. Self-contained, no external assets.
+      Everything on this page is a drawing: the drags, nudges and the take in Fig. 2 are real, the audio is not.
+    </footer>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── theme ─────────────────────────────────────────────── */
+  var tb = document.querySelectorAll("[data-set-theme]");
+  tb.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var v = b.getAttribute("data-set-theme");
+      if (v === "auto") document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", v);
+      tb.forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+    });
+  });
+
+  /* ── helpers ───────────────────────────────────────────── */
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function fmt(t) {
+    var m = Math.floor(t / 60), s = t - m * 60;
+    return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1);
+  }
+  function parseTc(str, fallback) {
+    str = String(str).trim();
+    var m = str.match(/^(\d+):(\d+(?:\.\d+)?)$/);
+    if (m) return parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+    var n = parseFloat(str);
+    return isNaN(n) ? fallback : n;
+  }
+  function drag(el, onMove) {
+    el.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      var move = function (ev) { onMove(ev.clientX); };
+      var up = function (ev) {
+        el.releasePointerCapture(e.pointerId);
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      onMove(e.clientX);
+    });
+  }
+
+  /* ══ SECTION 1 — the pre-record segment panel ══════════ */
+  // One model, rendered into every .seg[data-seg] copy. Window is the cue
+  // neighbourhood; the pad is derived, never stored twice.
+  var WIN0 = 130, WIN1 = 144;                 // 2:10 → 2:24
+  var PREV = { s: 130.6, e: 133.6, t: "…men ingen svarte." };
+  var NEXT = { s: 140.2, e: 143.4, t: "Og da var det for sent." };
+  var CUE = { s: 135.0, e: 138.8 };
+
+  function makeSegPanel(root) {
+    var st = { in: CUE.s, out: CUE.e, pad: 1.0 };
+    var strip = root.querySelector("[data-strip]");
+    var lane = strip.querySelector(".strip__lane");
+    var core = root.querySelector("[data-core]");
+    var coretxt = root.querySelector("[data-coretxt]");
+    var padl = root.querySelector("[data-padl]");
+    var padr = root.querySelector("[data-padr]");
+    var hIn = root.querySelector('[data-h="in"]');
+    var hOut = root.querySelector('[data-h="out"]');
+    var axis = root.querySelector("[data-axis]");
+    var nbPrev = root.querySelector('[data-nb="prev"]');
+    var nbNext = root.querySelector('[data-nb="next"]');
+
+    // axis ticks every 2s
+    var ax = "";
+    for (var t = Math.ceil(WIN0 / 2) * 2; t <= WIN1; t += 2) {
+      ax += '<u style="left:' + pct(t) + '%">' + fmt(t).replace(/\.0$/, "") + "</u>";
+    }
+    axis.innerHTML = ax;
+
+    function pct(t) { return ((t - WIN0) / (WIN1 - WIN0)) * 100; }
+    function unpct(p) { return WIN0 + (p / 100) * (WIN1 - WIN0); }
+
+    function place(el, a, b) { el.style.left = pct(a) + "%"; el.style.width = (pct(b) - pct(a)) + "%"; }
+
+    place(nbPrev, PREV.s, PREV.e);
+    nbPrev.textContent = PREV.t;
+    place(nbNext, NEXT.s, NEXT.e);
+    nbNext.textContent = NEXT.t;
+
+    function render() {
+      var a = st.in - st.pad, b = st.out + st.pad;
+      place(padl, a, st.in);
+      place(padr, st.out, b);
+      place(core, st.in, st.out);
+      hIn.style.left = pct(st.in) + "%";
+      hOut.style.left = pct(st.out) + "%";
+      var cue = st.out - st.in, total = b - a;
+      coretxt.textContent = cue >= 1.2 ? "cue · " + cue.toFixed(1) + "s" : "";
+      hIn.setAttribute("aria-valuetext", fmt(st.in));
+      hOut.setAttribute("aria-valuetext", fmt(st.out));
+
+      root.querySelectorAll("[data-out-span]").forEach(function (e) { e.textContent = fmt(a) + " – " + fmt(b); });
+      root.querySelectorAll("[data-out-cost]").forEach(function (e) { e.textContent = total.toFixed(1) + "s"; });
+      root.querySelectorAll("[data-out-cost2]").forEach(function (e) { e.textContent = total.toFixed(1) + "s of playback"; });
+      root.querySelectorAll("[data-out-padnote]").forEach(function (e) { e.textContent = st.pad.toFixed(1) + "s each side"; });
+      var fi = root.querySelector('[data-f="in"]'), fo = root.querySelector('[data-f="out"]');
+      if (document.activeElement !== fi) fi.value = fmt(st.in);
+      if (document.activeElement !== fo) fo.value = fmt(st.out);
+      root.querySelectorAll("[data-pad]").forEach(function (e) {
+        e.setAttribute("aria-pressed", String(parseFloat(e.getAttribute("data-pad")) === st.pad));
+      });
+      root.querySelector('[data-cue="prev"]').disabled = st.in <= PREV.s + 0.01;
+      root.querySelector('[data-cue="next"]').disabled = st.out >= NEXT.e - 0.01;
+
+      // the player's own scrub mark, only for the in-situ copy
+      var seg = document.getElementById("yt-seg");
+      if (seg && root.closest("#pop1")) {
+        var V0 = 0, V1 = 322;                        // 5:22 of video
+        seg.style.left = ((a - V0) / (V1 - V0)) * 100 + "%";
+        seg.style.width = ((b - a) / (V1 - V0)) * 100 + "%";
+        document.getElementById("yt-seg-label").textContent = "segment " + fmt(a) + " – " + fmt(b);
+      }
+    }
+
+    function setIn(v) { st.in = clamp(r1(v), WIN0 + st.pad, st.out - 0.4); render(); }
+    function setOut(v) { st.out = clamp(r1(v), st.in + 0.4, WIN1 - st.pad); render(); }
+
+    function xToT(clientX) {
+      var r = lane.getBoundingClientRect();
+      return unpct(clamp(((clientX - r.left) / r.width) * 100, 0, 100));
+    }
+    drag(hIn, function (x) { setIn(xToT(x)); });
+    drag(hOut, function (x) { setOut(xToT(x)); });
+    [[hIn, setIn, function () { return st.in; }], [hOut, setOut, function () { return st.out; }]].forEach(function (p) {
+      p[0].addEventListener("keydown", function (e) {
+        var d = e.key === "ArrowLeft" ? -0.1 : e.key === "ArrowRight" ? 0.1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        p[1](p[2]() + d * (e.shiftKey ? 5 : 1));
+      });
+    });
+
+    root.querySelectorAll("[data-nudge]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var d = parseFloat(b.getAttribute("data-d"));
+        if (b.getAttribute("data-nudge") === "in") setIn(st.in + d); else setOut(st.out + d);
+      });
+    });
+    root.querySelectorAll("[data-f]").forEach(function (f) {
+      var commit = function () {
+        if (f.getAttribute("data-f") === "in") setIn(parseTc(f.value, st.in)); else setOut(parseTc(f.value, st.out));
+      };
+      f.addEventListener("change", commit);
+      f.addEventListener("blur", commit);
+      f.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); commit(); f.blur(); } });
+    });
+    root.querySelectorAll("[data-pad]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        st.pad = parseFloat(b.getAttribute("data-pad"));
+        st.in = clamp(st.in, WIN0 + st.pad, WIN1 - st.pad);
+        st.out = clamp(st.out, st.in + 0.4, WIN1 - st.pad);
+        render();
+      });
+    });
+    function addPrev() { setIn(PREV.s); }
+    function addNext() { setOut(NEXT.e); }
+    root.querySelector('[data-cue="prev"]').addEventListener("click", addPrev);
+    root.querySelector('[data-cue="next"]').addEventListener("click", addNext);
+    nbPrev.addEventListener("click", addPrev);
+    nbNext.addEventListener("click", addNext);
+    root.querySelector("[data-reset]").addEventListener("click", function () {
+      st.in = CUE.s; st.out = CUE.e; render();
+    });
+    root.querySelector("[data-rec]").addEventListener("click", function () {
+      var el = document.getElementById("recording");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    render();
+  }
+
+  // the authored panel, then two clones for the 1:1 light/dark plate
+  var source = document.querySelector('[data-seg="1"]');
+  document.querySelectorAll("[data-clone-target]").forEach(function (host) {
+    var c = source.cloneNode(true);
+    c.removeAttribute("data-seg");
+    c.setAttribute("data-seg", "clone");
+    host.appendChild(c);
+  });
+  document.querySelectorAll("[data-seg]").forEach(makeSegPanel);
+
+  /* ══ SECTION 2 — the fake take ═════════════════════════ */
+  (function () {
+    var TOTAL = 5.8, PRE = 0.7;
+    var fill = document.getElementById("rec-fill");
+    var clock = document.getElementById("rec-clock");
+    var phase = document.getElementById("rec-phase");
+    var remain = document.getElementById("rec-remain");
+    var steps = document.getElementById("rec-steps").querySelectorAll("[data-step]");
+    var run = document.getElementById("rec-run");
+    var cancel = document.getElementById("rec-cancel");
+    var raf = null, t0 = 0;
+
+    function mark(i) {
+      steps.forEach(function (s, n) {
+        s.classList.toggle("on", n === i);
+        s.classList.toggle("ok", n < i);
+        s.querySelector(".mk").textContent = n < i ? "✓" : n === i ? "→" : "·";
+      });
+    }
+    function paint(elapsed) {
+      var rec = clamp(elapsed - PRE, 0, TOTAL);
+      fill.style.width = (rec / TOTAL) * 100 + "%";
+      clock.textContent = rec.toFixed(1) + " / " + TOTAL.toFixed(1) + "s";
+      remain.textContent = (TOTAL - rec).toFixed(1) + "s left";
+      if (elapsed < PRE) { phase.textContent = "Seeking to 2:14.0…"; mark(1); }
+      else if (rec < TOTAL) { phase.textContent = "Recording the tab — 2:14.0 → 2:19.8"; mark(2); }
+      else { phase.textContent = "Restoring 2:15.4…"; mark(3); }
+    }
+    function stop() { if (raf) cancelAnimationFrame(raf); raf = null; }
+    function reset() {
+      stop(); paint(0); mark(0);
+      phase.textContent = "Ready — press Run it";
+      clock.textContent = "0.0 / 5.8s"; remain.textContent = "5.8s left";
+    }
+    function tick(ts) {
+      if (!t0) t0 = ts;
+      var e = (ts - t0) / 1000;
+      paint(e);
+      if (e < TOTAL + PRE + 0.9) raf = requestAnimationFrame(tick);
+      else { phase.textContent = "Done — 5.8s captured, player back at 2:15.4"; mark(4); stop(); }
+    }
+    run.addEventListener("click", function () { stop(); t0 = 0; raf = requestAnimationFrame(tick); });
+    cancel.addEventListener("click", reset);
+    paint(PRE + 2.7); mark(2);   // the figure's resting pose: mid-take
+  })();
+
+  /* ══ SECTION 3 — the trim bar ══════════════════════════ */
+  (function () {
+    var root = document.querySelector('[data-trim="1"]');
+    if (!root) return;
+    var CLIP = 5.80, CUE_IN = 1.00, CUE_OUT = 4.80;
+    var st = { in: CUE_IN, out: CUE_OUT };
+
+    var wf = root.querySelector("[data-wf]");
+    var sel = root.querySelector("[data-wf-sel]");
+    var selbars = root.querySelector("[data-wf-selbars]");
+    var padl = root.querySelector("[data-wf-padl]");
+    var padr = root.querySelector("[data-wf-padr]");
+    var cuel = root.querySelector("[data-wf-cuel]");
+    var cuer = root.querySelector("[data-wf-cuer]");
+    var hIn = root.querySelector('[data-wh="in"]');
+    var hOut = root.querySelector('[data-wh="out"]');
+    var head = root.querySelector("[data-wf-head]");
+    var msg = root.querySelector("[data-t-msg]");
+
+    // deterministic pseudo-waveform: quiet in the pad, speech in the cue
+    var N = 92, bars = "";
+    for (var i = 0; i < N; i++) {
+      var t = (i / N) * CLIP;
+      var inCue = t > CUE_IN && t < CUE_OUT;
+      var n = Math.abs(Math.sin(i * 1.713) * Math.cos(i * 0.511) * Math.sin(i * 0.233 + 1));
+      var env = inCue ? 0.35 + 0.65 * Math.sin(((t - CUE_IN) / (CUE_OUT - CUE_IN)) * Math.PI) : 0.10;
+      var h = Math.max(6, Math.round((0.18 + n * 0.82) * env * 100));
+      bars += '<b style="height:' + h + '%"></b>';
+    }
+    root.querySelector("[data-wf-bars]").innerHTML = bars;
+    root.querySelector("[data-wf-bars2]").innerHTML = bars;
+
+    var ax = "";
+    for (var k = 0; k <= 5; k++) ax += '<u style="left:' + (k / CLIP) * 100 + '%">' + k.toFixed(1) + "</u>";
+    root.querySelector("[data-wf-axis]").innerHTML = ax;
+
+    function p(t) { return (t / CLIP) * 100; }
+    cuel.style.left = p(CUE_IN) + "%";
+    cuer.style.left = p(CUE_OUT) + "%";
+
+    function render() {
+      sel.style.left = p(st.in) + "%"; sel.style.width = (p(st.out) - p(st.in)) + "%";
+      selbars.style.left = p(st.in) + "%"; selbars.style.width = (p(st.out) - p(st.in)) + "%";
+      selbars.firstElementChild.style.width = (100 / (p(st.out) - p(st.in))) * 100 + "%";
+      selbars.firstElementChild.style.marginLeft = "-" + (p(st.in) / (p(st.out) - p(st.in))) * 100 + "%";
+      padl.style.left = "0%"; padl.style.width = p(st.in) + "%";
+      padr.style.left = p(st.out) + "%"; padr.style.width = (100 - p(st.out)) + "%";
+      hIn.style.left = p(st.in) + "%"; hOut.style.left = p(st.out) + "%";
+
+      var dur = st.out - st.in;
+      root.querySelector("[data-t-span]").textContent = st.in.toFixed(1) + " – " + st.out.toFixed(1) + " of " + CLIP.toFixed(1) + "s";
+      root.querySelector("[data-t-dur]").textContent = dur.toFixed(1) + "s";
+      root.querySelector("[data-t-send]").textContent = "Send capture + " + dur.toFixed(1) + "s";
+      var fi = root.querySelector('[data-tf="in"]'), fo = root.querySelector('[data-tf="out"]');
+      if (document.activeElement !== fi) fi.value = st.in.toFixed(2);
+      if (document.activeElement !== fo) fo.value = st.out.toFixed(2);
+
+      var atCue = Math.abs(st.in - CUE_IN) < 0.005 && Math.abs(st.out - CUE_OUT) < 0.005;
+      var wider = st.in < CUE_IN - 0.005 || st.out > CUE_OUT + 0.005;
+      var span = msg.querySelector("span");
+      msg.className = "callout " + (wider ? "callout--warn" : atCue ? "callout--info" : "callout--info");
+      if (atCue) {
+        span.innerHTML = "<b>Exactly the cue.</b> " + (CUE_IN + (CLIP - CUE_OUT)).toFixed(1) +
+          "s of pad is on hand either side — pull a handle outward and it is yours with no second take.";
+      } else if (wider) {
+        var used = Math.max(0, CUE_IN - st.in) + Math.max(0, st.out - CUE_OUT);
+        var left = (CLIP - (CUE_OUT - CUE_IN)) - used;
+        span.innerHTML = "<b>Into the pad: +" + used.toFixed(2) + "s past the cue.</b> " +
+          left.toFixed(2) + "s of pad still unspent. Beyond that the bar ends — widening further costs a re-record.";
+      } else {
+        span.innerHTML = "<b>Trimmed inside the cue.</b> " + ((CUE_OUT - CUE_IN) - (st.out - st.in)).toFixed(2) +
+          "s of the cue dropped; only the selection is uploaded.";
+      }
+    }
+    function setIn(v) { st.in = clamp(Math.round(v * 100) / 100, 0, st.out - 0.2); render(); }
+    function setOut(v) { st.out = clamp(Math.round(v * 100) / 100, st.in + 0.2, CLIP); render(); }
+    function xToT(x) { var r = wf.getBoundingClientRect(); return clamp((x - r.left) / r.width, 0, 1) * CLIP; }
+
+    drag(hIn, function (x) { setIn(xToT(x)); });
+    drag(hOut, function (x) { setOut(xToT(x)); });
+    [[hIn, setIn, function () { return st.in; }], [hOut, setOut, function () { return st.out; }]].forEach(function (pr) {
+      pr[0].addEventListener("keydown", function (e) {
+        var d = e.key === "ArrowLeft" ? -0.05 : e.key === "ArrowRight" ? 0.05 : 0;
+        if (!d) return; e.preventDefault(); pr[1](pr[2]() + d * (e.shiftKey ? 4 : 1));
+      });
+    });
+    root.querySelectorAll("[data-tnudge]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var d = parseFloat(b.getAttribute("data-d"));
+        if (b.getAttribute("data-tnudge") === "in") setIn(st.in + d); else setOut(st.out + d);
+      });
+    });
+    root.querySelectorAll("[data-tf]").forEach(function (f) {
+      var commit = function () {
+        var v = parseFloat(f.value);
+        if (isNaN(v)) { render(); return; }
+        if (f.getAttribute("data-tf") === "in") setIn(v); else setOut(v);
+      };
+      f.addEventListener("change", commit);
+      f.addEventListener("blur", commit);
+      f.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); commit(); f.blur(); } });
+    });
+    root.querySelector("[data-snap]").addEventListener("click", function () { st.in = CUE_IN; st.out = CUE_OUT; render(); });
+
+    // fake playback of the selection
+    var playing = null;
+    function play(from, to, loop) {
+      stopPlay();
+      var start = performance.now();
+      wf.classList.add("is-playing");
+      (function step(ts) {
+        var e = (ts - start) / 1000;
+        var t = from + e;
+        if (t >= to) {
+          if (loop) { start = ts; t = from; }
+          else { stopPlay(); return; }
+        }
+        head.style.left = p(t) + "%";
+        playing = requestAnimationFrame(step);
+      })(start);
+    }
+    function stopPlay() {
+      if (playing) cancelAnimationFrame(playing);
+      playing = null; wf.classList.remove("is-playing");
+      root.querySelectorAll("[data-play],[data-playall],[data-loop]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+    }
+    root.querySelector("[data-play]").addEventListener("click", function () {
+      this.setAttribute("aria-pressed", "true"); play(st.in, st.out, false);
+    });
+    root.querySelector("[data-playall]").addEventListener("click", function () {
+      this.setAttribute("aria-pressed", "true"); play(0, CLIP, false);
+    });
+    root.querySelector("[data-loop]").addEventListener("click", function () {
+      if (this.getAttribute("aria-pressed") === "true") { stopPlay(); return; }
+      this.setAttribute("aria-pressed", "true"); play(st.in, st.out, true);
+    });
+    root.querySelector("[data-rerec]").addEventListener("click", function () {
+      document.getElementById("idle").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    render();
+  })();
+
+  /* ── misc affordances on the static figures ────────────── */
+  document.querySelectorAll("[data-src-toggle]").forEach(function (b) {
+    b.addEventListener("click", function () { b.closest(".src").classList.toggle("is-open"); });
+  });
+  document.querySelectorAll(".sw").forEach(function (s) {
+    s.addEventListener("click", function () {
+      s.setAttribute("aria-pressed", s.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    });
+  });
+  document.querySelectorAll(".set .minibtns").forEach(function (g) {
+    g.querySelectorAll(".mini").forEach(function (b) {
+      b.addEventListener("click", function () {
+        g.querySelectorAll(".mini").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      });
+    });
+  });
+})();
+</script>
