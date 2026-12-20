@@ -1,0 +1,1319 @@
+<title>Forvo audio surface — hover-translate × stabbur</title>
+<style>
+/* ──────────────────────────────────────────────────────────────
+   TOKENS — page shell. Lifted from the accepted inline-popup
+   mockup so this page reads as the same document series.
+   ────────────────────────────────────────────────────────────── */
+:root {
+  --ground:      #eef1f1;
+  --ground-deep: #e2e7e7;
+  --surface:     #ffffff;
+  --ink:         #0f1618;
+  --ink-2:       #3c4b4e;
+  --muted:       #64777a;
+  --line:        #d3dcdc;
+  --line-soft:   #e4ebeb;
+  --brand:       #136a7c;
+  --brand-ink:   #0d4f5d;
+  --brand-wash:  #e0eef1;
+  --ok:          #2b6f4c;
+  --warn:        #8a5c08;
+  --crit:        #a9332b;
+
+  --f-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --f-ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --t-xs: 11px; --t-sm: 13px; --t-base: 15.5px; --t-md: 17px;
+  --t-lg: 21px; --t-xl: 27px; --t-2xl: 34px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground:      #0d1315;
+    --ground-deep: #080d0e;
+    --surface:     #141d1f;
+    --ink:         #e6eeef;
+    --ink-2:       #bcccce;
+    --muted:       #8ba0a3;
+    --line:        #27383b;
+    --line-soft:   #1d2b2d;
+    --brand:       #4fbdd4;
+    --brand-ink:   #8ad8e8;
+    --brand-wash:  #11292f;
+    --ok:          #63c391;
+    --warn:        #dba63f;
+    --crit:        #ef8278;
+  }
+}
+/* data-theme wins in BOTH directions over the media query above */
+:root[data-theme="dark"] {
+  --ground:      #0d1315;
+  --ground-deep: #080d0e;
+  --surface:     #141d1f;
+  --ink:         #e6eeef;
+  --ink-2:       #bcccce;
+  --muted:       #8ba0a3;
+  --line:        #27383b;
+  --line-soft:   #1d2b2d;
+  --brand:       #4fbdd4;
+  --brand-ink:   #8ad8e8;
+  --brand-wash:  #11292f;
+  --ok:          #63c391;
+  --warn:        #dba63f;
+  --crit:        #ef8278;
+}
+:root[data-theme="light"] {
+  --ground:      #eef1f1;
+  --ground-deep: #e2e7e7;
+  --surface:     #ffffff;
+  --ink:         #0f1618;
+  --ink-2:       #3c4b4e;
+  --muted:       #64777a;
+  --line:        #d3dcdc;
+  --line-soft:   #e4ebeb;
+  --brand:       #136a7c;
+  --brand-ink:   #0d4f5d;
+  --brand-wash:  #e0eef1;
+  --ok:          #2b6f4c;
+  --warn:        #8a5c08;
+  --crit:        #a9332b;
+}
+
+* { box-sizing: border-box; }
+
+.page {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 var(--t-base)/1.62 var(--f-ui);
+  -webkit-font-smoothing: antialiased;
+  padding: 0 0 90px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.wrap { width: min(1080px, calc(100% - 40px)); margin-inline: auto; }
+.measure { max-width: 64ch; }
+
+/* ── masthead ─────────────────────────────────────────────── */
+.masthead {
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface), transparent 72%), var(--ground);
+  padding: 50px 0 32px;
+  margin-bottom: 42px;
+}
+.eyebrow {
+  font: 500 var(--t-xs)/1 var(--f-mono);
+  letter-spacing: .13em; text-transform: uppercase; color: var(--brand);
+  display: flex; align-items: center; gap: 10px; margin: 0;
+}
+.eyebrow::after { content: ""; height: 1px; flex: 1; background: var(--line); min-width: 24px; }
+.masthead h1 {
+  font: 400 var(--t-2xl)/1.1 var(--f-display);
+  letter-spacing: -.012em; margin: 18px 0 0; text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--brand-ink); }
+.deck { color: var(--ink-2); margin: 14px 0 0; font-size: var(--t-md); text-wrap: pretty; }
+.specs { list-style: none; padding: 0; margin: 26px 0 0; display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.specs li {
+  font: 500 var(--t-xs)/1 var(--f-mono); letter-spacing: .02em;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  padding: 7px 10px; border-radius: 2px;
+}
+.specs li b { color: var(--brand-ink); font-weight: 600; }
+
+.themebar { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
+.themebar button {
+  appearance: none; cursor: pointer;
+  font: 500 var(--t-xs)/1 var(--f-mono); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-2); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px;
+}
+.themebar button[aria-pressed="true"] { color: #fff; background: var(--brand); border-color: var(--brand); }
+@media (prefers-color-scheme: dark) {
+  .themebar button[aria-pressed="true"] { color: #06171b; }
+}
+:root[data-theme="dark"] .themebar button[aria-pressed="true"] { color: #06171b; }
+:root[data-theme="light"] .themebar button[aria-pressed="true"] { color: #fff; }
+
+/* ── section rhythm ───────────────────────────────────────── */
+.sect { margin-top: 62px; }
+.sect > .shead { margin-bottom: 22px; }
+.shead h2 { font: 400 var(--t-xl)/1.18 var(--f-display); margin: 12px 0 0; letter-spacing: -.01em; text-wrap: balance; }
+.shead p { color: var(--muted); margin: 9px 0 0; font-size: var(--t-sm); max-width: 62ch; }
+h3.fig-title { font: 600 var(--t-base)/1.3 var(--f-ui); margin: 0; }
+.fig-no { font: 600 var(--t-xs)/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--brand); }
+.fig-cap { color: var(--muted); font-size: var(--t-sm); margin: 6px 0 0; max-width: 64ch; }
+.fig-head { margin-bottom: 16px; display: flex; flex-direction: column; gap: 5px; }
+code.m { font-family: var(--f-mono); font-size: 12.5px; }
+
+.scrollx { overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.scrollx::-webkit-scrollbar { height: 9px; }
+.scrollx::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; }
+
+/* ──────────────────────────────────────────────────────────────
+   THE SURFACE. Token names and values are noteSurface.css's
+   `--ns-*` set verbatim; the extra outcome colours follow the
+   accepted mockup's --p-ok / --p-crit pairs. `.ns--dark` renders
+   the same markup dark INDEPENDENTLY of this page's theme —
+   on forvo.com the host document decides nothing.
+   ────────────────────────────────────────────────────────────── */
+.ns {
+  --ns-bg: #ffffff;
+  --ns-bg-sub: #f4f7f7;
+  --ns-ink: #10191b;
+  --ns-ink-2: #46585b;
+  --ns-muted: #6c7f82;
+  --ns-line: #dae3e3;
+  --ns-line-2: #eaf0f0;
+  --ns-brand: #136a7c;
+  --ns-brand-2: #0d4f5d;
+  --ns-wash: #e3f0f3;
+  --ns-field: #ffffff;
+  --ns-crit: #a9332b;
+  --ns-crit-bg: #fcecea;
+  --ns-ok: #26694a;
+  --ns-ok-bg: #e7f3ec;
+  --ns-warn: #8a5c08;
+  --ns-warn-bg: #fbf1dd;
+  --ns-shadow: 0 0 0 1px rgba(13,79,93,.10), 0 2px 5px rgba(10,30,34,.10), 0 18px 40px -14px rgba(10,30,34,.45);
+  --ns-fs: 13px;
+  --ns-scale: 1;
+  --ns-w: 332px;
+
+  font-family: var(--f-ui);
+  font-size: var(--ns-fs);
+  line-height: 1.5;
+  color: var(--ns-ink);
+  text-align: left;
+}
+.ns--dark {
+  --ns-bg: #151e21;
+  --ns-bg-sub: #1b2629;
+  --ns-ink: #e8f0f1;
+  --ns-ink-2: #c0d0d2;
+  --ns-muted: #8ca0a3;
+  --ns-line: #2b3c40;
+  --ns-line-2: #212f32;
+  --ns-brand: #58c3d9;
+  --ns-brand-2: #8fdcea;
+  --ns-wash: #102a30;
+  --ns-field: #0f1719;
+  --ns-crit: #f08a80;
+  --ns-crit-bg: #2d1514;
+  --ns-ok: #6cc996;
+  --ns-ok-bg: #12271d;
+  --ns-warn: #e0ab45;
+  --ns-warn-bg: #2a2110;
+  --ns-shadow: 0 0 0 1px rgba(88,195,217,.16), 0 2px 6px rgba(0,0,0,.45), 0 20px 46px -14px rgba(0,0,0,.8);
+}
+
+.ns-popover {
+  width: var(--ns-w);
+  max-width: calc(100% - 24px);
+  background: var(--ns-bg);
+  border-radius: 7px;
+  box-shadow: var(--ns-shadow);
+  overflow: hidden;
+  position: relative;
+}
+
+.ns-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 9px 8px 11px;
+  background: var(--ns-wash);
+  border-bottom: 1px solid var(--ns-line);
+}
+.ns-bar__mark { display: block; width: 13px; height: 13px; flex: none; color: var(--ns-brand); }
+.ns-bar__name {
+  font: 600 10.5px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ns-brand-2); white-space: nowrap;
+}
+.ns-bar__rule { flex: 1; height: 1px; background: color-mix(in srgb, var(--ns-brand) 28%, transparent); }
+.ns-bar__lang {
+  font: 600 10px/1 var(--f-mono); letter-spacing: .08em; color: var(--ns-muted);
+  border: 1px solid var(--ns-line); border-radius: 999px; padding: 3px 7px; background: var(--ns-bg);
+}
+.ns-bar__x {
+  appearance: none; border: 1px solid transparent; background: transparent;
+  color: var(--ns-muted); font: 600 10px/1 var(--f-mono); letter-spacing: .06em;
+  padding: 4px 5px; border-radius: 3px; cursor: pointer;
+}
+.ns-bar__x:hover { color: var(--ns-ink); background: var(--ns-bg); }
+.ns-bar__x:focus-visible { outline: 2px solid var(--ns-brand); outline-offset: 1px; }
+
+.ns-body { padding: 10px 11px 11px; display: flex; flex-direction: column; gap: 9px; }
+
+/* which recording this is — the surface must never be ambiguous about that */
+.ns-who { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.ns-who b { font: 600 15px/1.25 var(--f-ui); color: var(--ns-ink); }
+.ns-who span {
+  font: 400 11.5px/1.3 var(--f-ui); color: var(--ns-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.ns-label {
+  font: 600 9.5px/1 var(--f-mono); letter-spacing: .13em; text-transform: uppercase;
+  color: var(--ns-muted); display: flex; align-items: baseline; gap: 7px; margin-bottom: 5px;
+}
+.ns-label i { font: 400 10px/1 var(--f-ui); letter-spacing: 0; text-transform: none; font-style: normal; opacity: .85; }
+.ns-label button {
+  margin-left: auto; appearance: none; background: transparent; border: 0; cursor: pointer;
+  font: 600 9.5px/1 var(--f-mono); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ns-brand); text-decoration: underline; text-underline-offset: 2px; padding: 0;
+}
+
+/* the URL. Clamped to two lines with a fade; `overflow-wrap:anywhere` so a
+   path with no spaces still breaks. The clamp is cosmetic only — the full
+   string is in the DOM and is what Copy writes. */
+.ns-url {
+  position: relative;
+  font: 400 11.5px/1.5 var(--f-mono);
+  color: var(--ns-ink-2);
+  background: var(--ns-bg-sub);
+  border: 1px solid var(--ns-line);
+  border-radius: 4px;
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+  max-height: 37px;
+  overflow: hidden;
+  user-select: all;
+}
+.ns-url::after {
+  content: ""; position: absolute; left: 1px; right: 1px; bottom: 1px; height: 14px;
+  background: linear-gradient(0deg, var(--ns-bg-sub) 35%, transparent);
+  pointer-events: none;
+}
+.ns-url.is-open { max-height: none; }
+.ns-url.is-open::after { display: none; }
+
+.ns-empty {
+  display: flex; gap: 8px; align-items: flex-start;
+  font: 400 12px/1.45 var(--f-ui); color: var(--ns-ink-2);
+  background: var(--ns-bg-sub); border: 1px dashed var(--ns-line);
+  border-radius: 4px; padding: 9px 10px;
+}
+.ns-empty svg { flex: none; margin-top: 2px; color: var(--ns-muted); }
+
+.ns-actions { display: flex; gap: 8px; align-items: center; }
+.ns-btn {
+  appearance: none; cursor: pointer;
+  font: 600 12.5px/1 var(--f-ui);
+  border-radius: 6px; padding: 8px 12px;
+  border: 1px solid var(--ns-line); background: var(--ns-bg-sub); color: var(--ns-ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  white-space: nowrap;
+}
+.ns-btn:hover { border-color: var(--ns-brand); }
+.ns-btn:focus-visible { outline: 2px solid var(--ns-brand); outline-offset: 2px; }
+.ns-btn:disabled { cursor: default; opacity: .55; border-color: var(--ns-line); }
+.ns-btn--primary { background: var(--ns-brand); border-color: var(--ns-brand); color: #fff; flex: 1; }
+.ns--dark .ns-btn--primary { color: #06171b; }
+.ns-btn--primary:hover { background: var(--ns-brand-2); border-color: var(--ns-brand-2); }
+.ns-btn--primary:disabled { background: var(--ns-muted); border-color: var(--ns-muted); opacity: 1; }
+.ns--dark .ns-btn--primary:disabled { color: #0f1719; }
+.ns-btn--busy { cursor: progress; }
+/* Copy keeps its width across the label swap, so the row never reflows */
+.ns-btn--copy { min-width: 86px; }
+.ns-btn--copy.is-done { color: var(--ns-ok); border-color: color-mix(in srgb, var(--ns-ok) 45%, transparent); background: var(--ns-ok-bg); }
+
+.spin {
+  width: 11px; height: 11px; border-radius: 50%; flex: none;
+  border: 2px solid rgba(255,255,255,.35); border-top-color: #fff;
+  animation: spin .7s linear infinite;
+}
+.ns--dark .spin { border-color: rgba(0,0,0,.3); border-top-color: #06171b; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+
+/* status line — ALWAYS present, always the same height, so a confirmation
+   never grows the surface and never moves a button out from under the
+   pointer. Empty is the default state, not a missing element. */
+.ns-status {
+  min-height: 15px;
+  font: 400 11.5px/1.3 var(--f-ui);
+  color: var(--ns-muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.ns-status b { font-weight: 600; }
+.ns-status--ok { color: var(--ns-ok); }
+.ns-status--crit { color: var(--ns-crit); }
+.ns-status .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+
+.ns-hint { margin: 0; font: italic 400 11.5px/1.35 var(--f-ui); color: var(--ns-muted); }
+
+/* outcome strips — below the URL, which stays visible and copyable */
+.ns-out {
+  border-radius: 5px; padding: 9px 10px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.ns-out__head { display: flex; align-items: center; gap: 7px; font: 600 12px/1.3 var(--f-ui); }
+.ns-out__head svg { flex: none; }
+.ns-out p { margin: 0; font: 400 11.5px/1.4 var(--f-ui); color: var(--ns-ink-2); }
+.ns-out--ok { background: var(--ns-ok-bg); border: 1px solid color-mix(in srgb, var(--ns-ok) 30%, transparent); }
+.ns-out--ok .ns-out__head { color: var(--ns-ok); }
+.ns-out--crit { background: var(--ns-crit-bg); border: 1px solid color-mix(in srgb, var(--ns-crit) 30%, transparent); }
+.ns-out--crit .ns-out__head { color: var(--ns-crit); }
+.ns-sha {
+  display: flex; align-items: center; gap: 7px;
+  font: 500 11px/1 var(--f-mono); letter-spacing: .02em;
+  background: var(--ns-bg); border: 1px solid var(--ns-line); border-radius: 4px;
+  padding: 6px 8px; color: var(--ns-ink-2); min-width: 0;
+}
+.ns-sha span.k { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--ns-muted); flex: none; }
+.ns-sha code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-sha button {
+  margin-left: auto; flex: none; appearance: none; background: transparent; border: 0; cursor: pointer;
+  font: 600 9.5px/1 var(--f-mono); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ns-brand); text-decoration: underline; text-underline-offset: 2px; padding: 0;
+}
+.ns-reason {
+  font: 400 10.5px/1.4 var(--f-mono); color: var(--ns-ink-2);
+  background: var(--ns-bg); border: 1px dashed var(--ns-line); border-radius: 4px;
+  padding: 6px 8px; overflow-wrap: anywhere;
+}
+
+/* pointer notch, aimed at the row that was clicked */
+.ns-notch {
+  position: absolute; width: 11px; height: 11px; transform: rotate(45deg);
+  background: var(--ns-wash); border-left: 1px solid var(--ns-line); border-top: 1px solid var(--ns-line);
+  left: -6px; top: 15px; z-index: 2;
+}
+.ns--notch-top .ns-notch { left: 26px; top: -6px; }
+
+/* ──────────────────────────────────────────────────────────────
+   THE FORVO MOCK — abstract, CSS only, deliberately light in both
+   themes: a third-party page does not follow the operator's theme.
+   ────────────────────────────────────────────────────────────── */
+.stage {
+  position: relative; width: 880px;
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface);
+}
+.chrome {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; background: var(--ground-deep); border-bottom: 1px solid var(--line);
+}
+.chrome i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); display: block; flex: none; }
+.chrome .url {
+  flex: 1; font: 400 11px/1 var(--f-mono); color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 11px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chrome .ext {
+  font: 600 10px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--brand); border: 1px solid var(--brand); border-radius: 3px; padding: 5px 7px;
+}
+
+.fv {
+  background: #ffffff; color: #20262c;
+  font: 400 14px/1.5 Arial, Helvetica, sans-serif;
+  padding: 20px 26px 26px; height: calc(100% - 37px); overflow: hidden;
+}
+.fv__crumb { font-size: 11px; color: #8b949c; letter-spacing: .02em; }
+.fv__word { font: 700 30px/1.15 Arial, Helvetica, sans-serif; margin: 7px 0 2px; color: #16304a; }
+.fv__sub { font-size: 12.5px; color: #6f7a83; margin-bottom: 16px; }
+.fv__sub b { color: #2a6496; font-weight: 700; }
+.fv__list { border-top: 1px solid #e3e7ea; }
+.fv__row {
+  display: flex; align-items: center; gap: 13px;
+  padding: 11px 10px; border-bottom: 1px solid #eceff1;
+  height: 58px;
+}
+.fv__row--hit { background: #f2f8fb; box-shadow: inset 3px 0 0 #2a6496; }
+.fv__play {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  background: #eef3f6; border: 1px solid #ccd8e0; display: grid; place-items: center;
+}
+.fv__play::after {
+  content: ""; width: 0; height: 0; margin-left: 2px;
+  border-left: 8px solid #2a6496; border-top: 5.5px solid transparent; border-bottom: 5.5px solid transparent;
+}
+.fv__row--hit .fv__play { background: #2a6496; border-color: #1f4e78; }
+.fv__row--hit .fv__play::after { border-left-color: #fff; }
+.fv__term { font-weight: 700; font-size: 15px; color: #16304a; flex: none; width: 108px; }
+.fv__meta { flex: 1; min-width: 0; font-size: 12px; color: #6f7a83; }
+.fv__meta b { color: #2a6496; font-weight: 700; }
+.fv__flag { width: 18px; height: 12px; border-radius: 2px; display: inline-block; vertical-align: -1px; margin-right: 5px; background: linear-gradient(90deg, #ba0c2f 0 36%, #fff 36% 46%, #00205b 46% 56%, #fff 56% 66%, #ba0c2f 66%); }
+.fv__votes {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  font: 700 12px/1 Arial, Helvetica, sans-serif; color: #6f7a83;
+}
+.fv__votes i { display: block; width: 22px; height: 22px; border-radius: 4px; background: #f1f4f6; border: 1px solid #e0e5e9; }
+.fv__dl { flex: none; width: 54px; height: 10px; border-radius: 2px; background: #eef1f3; }
+
+.cursor { position: absolute; z-index: 9; pointer-events: none; }
+.cursor svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.anchored { position: absolute; z-index: 7; }
+.lead-line { position: absolute; z-index: 6; pointer-events: none; border-top: 1px dashed rgba(19,106,124,.65); }
+.tag {
+  position: absolute; z-index: 8;
+  font: 500 9.5px/1 var(--f-mono); letter-spacing: .06em;
+  color: #0d4f5d; background: #e3f0f3; border: 1px solid rgba(19,106,124,.35);
+  border-radius: 2px; padding: 3px 5px; white-space: nowrap;
+}
+
+/* ── notes grid ───────────────────────────────────────────── */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(258px, 1fr)); gap: 18px; margin-top: 8px; }
+.note {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 15px 16px 16px;
+}
+.note h4 { margin: 0 0 5px; font: 600 var(--t-sm)/1.35 var(--f-ui); color: var(--brand-ink); }
+.note p { margin: 0; font-size: 12.8px; line-height: 1.55; color: var(--ink-2); }
+.note p + p { margin-top: 7px; }
+
+.callout {
+  border-left: 3px solid var(--warn); background: var(--surface);
+  padding: 13px 16px; border-radius: 0 6px 6px 0; margin-top: 20px;
+}
+.callout h4 { margin: 0 0 4px; font: 600 var(--t-sm)/1.3 var(--f-ui); color: var(--warn); }
+.callout p { margin: 0; font-size: 12.8px; color: var(--ink-2); }
+
+.sandbox-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+  margin-bottom: 14px; font-size: 12.5px; color: var(--muted);
+}
+.sandbox-bar label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.sandbox-bar button {
+  appearance: none; background: transparent; border: 0; cursor: pointer;
+  font: 500 12.5px var(--f-ui); color: var(--brand-ink);
+  text-decoration: underline; text-underline-offset: 3px; padding: 0;
+}
+
+.colophon { margin-top: 70px; padding-top: 22px; border-top: 1px solid var(--line); }
+.colophon p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); max-width: 78ch; }
+
+@media (max-width: 640px) {
+  .masthead { padding: 34px 0 24px; }
+  .masthead h1 { font-size: var(--t-xl); }
+}
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <div class="wrap">
+      <p class="eyebrow">hover-translate · forvo.com · audio address</p>
+      <h1>The recording you clicked, <em>handed to you as an address</em></h1>
+      <p class="deck measure">Today the Forvo adapter writes to the clipboard from a
+        <code class="m">play</code> handler — no user gesture, so Chrome drops it and nothing
+        happens. The fix is not a quieter failure: it is a small surface beside the row you
+        clicked, where <em>your</em> click on <em>Copy</em> is the gesture that makes the write
+        legal, and where a failure has somewhere to be said out loud.</p>
+      <ul class="specs">
+        <li><b>332&nbsp;px</b> wide</li>
+        <li>anchored to the <b>clicked row</b></li>
+        <li><b>Shadow DOM</b>, Forvo's CSS cannot reach in</li>
+        <li>the button press <b>is</b> the gesture</li>
+        <li>send → <b>unattached blob</b>, no note</li>
+        <li>never auto-dismisses</li>
+        <li>one surface at a time</li>
+      </ul>
+      <div class="themebar">
+        <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+        <button type="button" data-theme-set="" aria-pressed="true">Follow OS</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+
+    <!-- ══════════════ 1 · RESOLVED ══════════════ -->
+    <section class="sect" id="resolved">
+      <div class="shead">
+        <p class="eyebrow">State 1 · resolved</p>
+        <h2>A row is clicked, the address is known</h2>
+        <p>The adapter still does what it does today — it listens for the <code class="m">&lt;audio&gt;</code>
+          element Forvo itself creates and correlates it to the most recent click. What changes is
+          where the answer goes. Instead of a clipboard write nobody authorised, the resolved
+          address is shown next to the row it belongs to, with two things you can do about it.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 1 · live — try the buttons</span>
+        <h3 class="fig-title">Beside the clicked pronunciation, both actions armed</h3>
+        <p class="fig-cap">The surface names the word <em>and</em> the contributor, because a Forvo
+          page is a list of near-identical rows and "which one did I just copy" is the only question
+          this surface exists to answer. The address is clamped to two lines with a fade;
+          <em>show all</em> unclamps it, and Copy writes the whole string either way.
+          Copy and Send both work below — the Copy button really writes to your clipboard.</p>
+      </div>
+      <div class="sandbox-bar">
+        <label><input type="checkbox" id="sb-fail"> make the next send fail</label>
+        <button type="button" id="sb-reset">Reset the surface</button>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:430px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv">
+            <p class="fv__crumb">Pronunciation › Norwegian › uvanlig</p>
+            <h2 class="fv__word">uvanlig</h2>
+            <p class="fv__sub">Pronunciation of <b>uvanlig</b> in Norwegian · 4 recordings</p>
+            <div class="fv__list">
+              <div class="fv__row">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Kristoffer_B</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>3</span><span class="fv__dl"></span>
+              </div>
+              <div class="fv__row fv__row--hit" id="row-hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Bjørn_Nesheim</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>11</span><span class="fv__dl"></span>
+              </div>
+              <div class="fv__row">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>ingridh</b> (Female from Norway)</span>
+                <span class="fv__votes"><i></i>2</span><span class="fv__dl"></span>
+              </div>
+              <div class="fv__row">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>talemaal</b> (Female from Norway)</span>
+                <span class="fv__votes"><i></i>0</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cursor" style="left:60px; top:233px;">
+            <svg width="17" height="25" viewBox="0 0 17 25" aria-hidden="true"><path d="M1.5 1.2 15 14.3H8.6l3.1 7.4-2.9 1.2-3-7.3-4.3 4.2z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="lead-line" style="left:76px; top:239px; width:434px;"></div>
+          <span class="tag" style="left:300px; top:216px;">row right edge + 10 px</span>
+
+          <!-- the live surface -->
+          <div class="ns anchored" id="sb-host" style="left:510px; top:224px;"></div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note">
+          <h4>Why a surface and not a toast</h4>
+          <p>A toast cannot hold an address. It fades after 3.5&nbsp;s, it is not selectable, and
+            it cannot carry a button — and a button is exactly what the clipboard API requires.
+            The toast stays for the fire-and-forget things it is good at; this is not one.</p>
+        </div>
+        <div class="note">
+          <h4>Two lines, then a fade</h4>
+          <p>Forvo's addresses run past 120 characters. Wrapping them freely would make the
+            surface taller than the row it is anchored to. The clamp is cosmetic only — the full
+            string is in the DOM, selectable with a triple-click, and <em>show all</em> opens it.</p>
+        </div>
+        <div class="note">
+          <h4>The gesture is the point</h4>
+          <p>Chrome allows <code class="m">navigator.clipboard.writeText</code> only inside a
+            handler the user caused. A <code class="m">play</code> event is not that. Your click
+            on <em>Copy</em> is. This is the whole fix; everything else here is the packaging.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 2 · COPIED ══════════════ -->
+    <section class="sect" id="copied">
+      <div class="shead">
+        <p class="eyebrow">State 2 · copied</p>
+        <h2>Confirmation that does not move anything</h2>
+        <p>The confirmation lands in two places that were already occupied: the Copy button's own
+          label, and a status line that is present and empty from the moment the surface opens.
+          Nothing is inserted, nothing is removed, the surface does not grow by a pixel, and
+          <em>Send to stabbur</em> stays exactly under the pointer.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 2 · static</span>
+        <h3 class="fig-title">Copy pressed — same geometry, two swapped strings</h3>
+        <p class="fig-cap">The Copy button carries a <code class="m">min-width</code> wide enough
+          for the longer of its two labels, so even the button does not resize. The confirmation
+          decays back to <em>Copy</em> after a few seconds; the surface itself stays until you
+          dismiss it.</p>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:300px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv" style="padding-top:14px;">
+            <div class="fv__list" style="border-top:0;">
+              <div class="fv__row fv__row--hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Bjørn_Nesheim</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>11</span><span class="fv__dl"></span>
+              </div>
+              <div class="fv__row">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>ingridh</b> (Female from Norway)</span>
+                <span class="fv__votes"><i></i>2</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+          <div class="ns anchored" style="left:510px; top:60px;">
+            <div class="ns-popover">
+              <div class="ns-notch"></div>
+              <div class="ns-bar">
+                <svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                <span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>
+                <span class="ns-bar__lang">no</span>
+                <button type="button" class="ns-bar__x" title="Dismiss (Esc)">esc</button>
+              </div>
+              <div class="ns-body">
+                <div class="ns-who"><b>uvanlig</b><span>· Bjørn_Nesheim</span></div>
+                <div>
+                  <div class="ns-label">Audio address <i>mp3</i><button type="button">show all</button></div>
+                  <div class="ns-url">https://audio12.forvo.com/mp3/9f3a0b7c41e2/no/uvanlig_no_bjorn_nesheim_1762931004.mp3?t=1766210400&amp;sig=6c1f</div>
+                </div>
+                <div class="ns-actions">
+                  <button type="button" class="ns-btn ns-btn--copy is-done">Copied ✓</button>
+                  <button type="button" class="ns-btn ns-btn--primary">Send to stabbur</button>
+                </div>
+                <div class="ns-status ns-status--ok"><span class="dot"></span>Address on the clipboard.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 3 · SENDING / SENT ══════════════ -->
+    <section class="sect" id="sent">
+      <div class="shead">
+        <p class="eyebrow">State 3 · sending, then sent</p>
+        <h2>Two network hops, one button, one honest result</h2>
+        <p>Send does two things the UI should not pretend are one: the extension fetches the mp3
+          from Forvo, then uploads those bytes to stabbur's <code class="m">POST /blobs</code>.
+          Stabbur stores the file under the SHA-256 of its contents and returns that hash. That
+          is the entire result — <b>a file in the pool and a hash</b>. No capture row, no note,
+          nothing in a list, nothing in triage until you attach it yourself.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 3a · static</span>
+        <h3 class="fig-title">In flight</h3>
+        <p class="fig-cap">The primary button holds the progress — it is disabled, it keeps its
+          box, it names which of the two hops is running. Copy stays live throughout: a slow
+          upload is no reason to withhold the address.</p>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:270px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv" style="padding-top:14px;">
+            <div class="fv__list" style="border-top:0;">
+              <div class="fv__row fv__row--hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Bjørn_Nesheim</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>11</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+          <div class="ns anchored" style="left:510px; top:60px;">
+            <div class="ns-popover">
+              <div class="ns-notch"></div>
+              <div class="ns-bar">
+                <svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                <span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>
+                <span class="ns-bar__lang">no</span>
+                <button type="button" class="ns-bar__x" title="Dismiss (Esc)">esc</button>
+              </div>
+              <div class="ns-body">
+                <div class="ns-who"><b>uvanlig</b><span>· Bjørn_Nesheim</span></div>
+                <div>
+                  <div class="ns-label">Audio address <i>mp3</i><button type="button">show all</button></div>
+                  <div class="ns-url">https://audio12.forvo.com/mp3/9f3a0b7c41e2/no/uvanlig_no_bjorn_nesheim_1762931004.mp3?t=1766210400&amp;sig=6c1f</div>
+                </div>
+                <div class="ns-actions">
+                  <button type="button" class="ns-btn ns-btn--copy">Copy</button>
+                  <button type="button" class="ns-btn ns-btn--primary ns-btn--busy" disabled><span class="spin"></span>Sending…</button>
+                </div>
+                <div class="ns-status"><span class="dot"></span>Fetching the mp3 from Forvo…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fig-head" style="margin-top:36px;">
+        <span class="fig-no">Fig. 3b · static · dark treatment</span>
+        <h3 class="fig-title">Sent — and what the blob actually is</h3>
+        <p class="fig-cap">Drawn dark to show the surface follows the operator's OS theme while
+          forvo.com stays its own light self. The result strip gives the only identity the blob
+          has: its hash, copyable on its own, and the path it is served from. The copy is
+          deliberately blunt about the blob being unattached — nothing in stabbur points at it yet,
+          and nothing will until you attach it to a note by hand.</p>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:340px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv" style="padding-top:14px;">
+            <div class="fv__list" style="border-top:0;">
+              <div class="fv__row fv__row--hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Bjørn_Nesheim</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>11</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+          <div class="ns ns--dark anchored" style="left:510px; top:60px;">
+            <div class="ns-popover">
+              <div class="ns-notch"></div>
+              <div class="ns-bar">
+                <svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                <span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>
+                <span class="ns-bar__lang">no</span>
+                <button type="button" class="ns-bar__x" title="Dismiss (Esc)">esc</button>
+              </div>
+              <div class="ns-body">
+                <div class="ns-who"><b>uvanlig</b><span>· Bjørn_Nesheim</span></div>
+                <div>
+                  <div class="ns-label">Audio address <i>mp3</i><button type="button">show all</button></div>
+                  <div class="ns-url">https://audio12.forvo.com/mp3/9f3a0b7c41e2/no/uvanlig_no_bjorn_nesheim_1762931004.mp3?t=1766210400&amp;sig=6c1f</div>
+                </div>
+                <div class="ns-out ns-out--ok">
+                  <div class="ns-out__head">
+                    <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.4 5.4 11 12 3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Stored in stabbur · 184 KB
+                  </div>
+                  <div class="ns-sha">
+                    <span class="k">sha256</span><code>b41c0e9d7a2f58…c3e1</code>
+                    <button type="button">copy hash</button>
+                  </div>
+                  <p>An unattached blob at <code style="font-family:var(--f-mono)">/blob/b41c0e…</code>.
+                    It belongs to no note — attach it from stabbur's note editor with this hash.</p>
+                </div>
+                <div class="ns-actions">
+                  <button type="button" class="ns-btn ns-btn--copy">Copy</button>
+                  <button type="button" class="ns-btn" style="flex:1;">Send again</button>
+                </div>
+                <div class="ns-status ns-status--ok"><span class="dot"></span>Sent. The address is still copyable.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <h4>The honest bit that may annoy you</h4>
+        <p><code class="m">POST /blobs</code> writes a file and returns a hash — it creates no
+          database row (<code class="m">stabbur/routes/blobs.py</code>, and
+          <code class="m">scripts/bootstrap.py</code> says so in as many words). So an unattached
+          blob is not <em>in a queue</em> or <em>in triage</em>; it is a file nothing lists. If you
+          lose the hash, the blob is effectively lost. That is why the hash is shown with its own
+          copy control rather than buried in a toast — and it is the strongest argument for the
+          alternative noted at the bottom of this page.</p>
+      </div>
+    </section>
+
+    <!-- ══════════════ 4 · SEND FAILED ══════════════ -->
+    <section class="sect" id="failed">
+      <div class="shead">
+        <p class="eyebrow">State 4 · send failed</p>
+        <h2>Nothing was stored, and the surface says which hop broke</h2>
+        <p>Two hops means two failure families, and they want different words: Forvo refused to
+          hand over the bytes, or stabbur refused to take them. The strip names which, quotes the
+          raw reason in mono, and leaves both the address and Copy untouched — a failed upload
+          must never cost you the thing you could have pasted.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 4 · static</span>
+        <h3 class="fig-title">stabbur unreachable — retry, or just take the address</h3>
+        <p class="fig-cap">The primary action becomes <em>Retry</em> in place. Nothing is queued
+          for later: unlike a recording made in the browser, this audio has a stable remote
+          address that can be re-fetched any time, so an outbox would be storing megabytes to
+          avoid re-reading a URL. If the retry is hopeless, Copy still works, and the address
+          pasted into a note is a complete recovery.</p>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:330px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv" style="padding-top:14px;">
+            <div class="fv__list" style="border-top:0;">
+              <div class="fv__row fv__row--hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Bjørn_Nesheim</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>11</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+          <div class="ns anchored" style="left:510px; top:60px;">
+            <div class="ns-popover">
+              <div class="ns-notch"></div>
+              <div class="ns-bar">
+                <svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                <span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>
+                <span class="ns-bar__lang">no</span>
+                <button type="button" class="ns-bar__x" title="Dismiss (Esc)">esc</button>
+              </div>
+              <div class="ns-body">
+                <div class="ns-who"><b>uvanlig</b><span>· Bjørn_Nesheim</span></div>
+                <div>
+                  <div class="ns-label">Audio address <i>mp3</i><button type="button">show all</button></div>
+                  <div class="ns-url">https://audio12.forvo.com/mp3/9f3a0b7c41e2/no/uvanlig_no_bjorn_nesheim_1762931004.mp3?t=1766210400&amp;sig=6c1f</div>
+                </div>
+                <div class="ns-out ns-out--crit">
+                  <div class="ns-out__head">
+                    <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 4v3.6M7 9.8v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    stabbur did not take it
+                  </div>
+                  <div class="ns-reason">POST /blobs → failed to fetch (stabbur unreachable)</div>
+                  <p>Nothing was stored and nothing was queued. The address below is unaffected.</p>
+                </div>
+                <div class="ns-actions">
+                  <button type="button" class="ns-btn ns-btn--copy">Copy</button>
+                  <button type="button" class="ns-btn ns-btn--primary">Retry</button>
+                </div>
+                <div class="ns-status ns-status--crit"><span class="dot"></span>Send failed.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note">
+          <h4>The other hop</h4>
+          <p>When Forvo is the one refusing, the head reads <b>Forvo would not serve the file</b>
+            and the reason line quotes the status — <code class="m">GET audio12.forvo.com → 403</code>.
+            Same strip, same two buttons; only the subject of the sentence changes.</p>
+        </div>
+        <div class="note">
+          <h4>Rejected, not unreachable</h4>
+          <p>A 413 from stabbur (<em>audio exceeds max size</em>) is a refusal, not an outage, so
+            Retry is pointless and is rendered disabled with the reason carrying the explanation
+            stabbur itself returned. The copy path remains the recovery.</p>
+        </div>
+        <div class="note">
+          <h4>Why no outbox</h4>
+          <p>The extension <em>has</em> an audio outbox (IndexedDB, for recordings whose bytes
+            exist nowhere else). This audio exists on Forvo's servers. Queuing it would duplicate
+            megabytes to save one HTTP GET. Worth arguing about — see below.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 5 · NOT DETERMINED ══════════════ -->
+    <section class="sect" id="unknown">
+      <div class="shead">
+        <p class="eyebrow">State 5 · no address</p>
+        <h2>When the click produces nothing to copy</h2>
+        <p>The adapter reads <code class="m">currentSrc || src</code> off the element Forvo
+          created. A blob URL, a MediaSource stream, a player built some way we have not seen —
+          any of these leave nothing usable. The old code posted an error toast and moved on. The
+          surface still opens, because silence is the failure mode we are fixing.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 5 · static</span>
+        <h3 class="fig-title">Opened, honest, and offering nothing it cannot do</h3>
+        <p class="fig-cap">There is no Copy button and no Send button here. Both would be lies.
+          The one action is to try again — clicking the row a second time re-arms the correlation
+          window, which is genuinely worth a shot when the first play was served from a stream and
+          the second from a file. The surface says what it looked for, so a bug report writes
+          itself.</p>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:290px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv" style="padding-top:14px;">
+            <div class="fv__list" style="border-top:0;">
+              <div class="fv__row fv__row--hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>talemaal</b> (Female from Norway)</span>
+                <span class="fv__votes"><i></i>0</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+          <div class="ns anchored" style="left:510px; top:60px;">
+            <div class="ns-popover">
+              <div class="ns-notch"></div>
+              <div class="ns-bar">
+                <svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                <span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>
+                <span class="ns-bar__lang">no</span>
+                <button type="button" class="ns-bar__x" title="Dismiss (Esc)">esc</button>
+              </div>
+              <div class="ns-body">
+                <div class="ns-who"><b>uvanlig</b><span>· talemaal</span></div>
+                <div>
+                  <div class="ns-label">Audio address <i>mp3</i></div>
+                  <div class="ns-empty">
+                    <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.4 7h5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    <span>No address. Forvo played this recording without exposing a file URL
+                      — the player reported neither <code style="font-family:var(--f-mono)">currentSrc</code>
+                      nor <code style="font-family:var(--f-mono)">src</code>.</span>
+                  </div>
+                </div>
+                <div class="ns-actions">
+                  <button type="button" class="ns-btn" style="flex:1;">Play it again and retry</button>
+                </div>
+                <div class="ns-status"><span class="dot"></span>Nothing to copy or send.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 6 · DISMISSAL & SECOND CLICK ══════════════ -->
+    <section class="sect" id="lifecycle">
+      <div class="shead">
+        <p class="eyebrow">Lifecycle</p>
+        <h2>How it leaves, and what a second click does</h2>
+        <p>The surface is a workbench, not a notification. It has no timer. It goes away when you
+          say so — and the one thing it must never do is stack, because a Forvo page is twenty
+          near-identical rows and two open surfaces would make "which address is this" unanswerable.</p>
+      </div>
+
+      <div class="fig-head">
+        <span class="fig-no">Fig. 6 · static</span>
+        <h3 class="fig-title">Second pronunciation clicked — the surface moves, it does not multiply</h3>
+        <p class="fig-cap">Exactly the rule the inline capture popup already follows: opening while
+          one is open moves the existing instance and refills it. The previous row's highlight is
+          released, any in-flight send is aborted, and every state above resets to <em>resolved</em>.
+          A send that already reached stabbur is not undone — the blob is stored and the hash is
+          gone from view, which is the one reason the hash must be copyable the moment it appears.</p>
+      </div>
+      <div class="scrollx">
+        <div class="stage" style="height:360px;">
+          <div class="chrome">
+            <i></i><i></i><i></i>
+            <span class="url">https://forvo.com/word/uvanlig/#no</span>
+            <span class="ext">◈ ht</span>
+          </div>
+          <div class="fv" style="padding-top:14px;">
+            <div class="fv__list" style="border-top:0;">
+              <div class="fv__row" style="opacity:.55;">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>Bjørn_Nesheim</b> (Male from Norway)</span>
+                <span class="fv__votes"><i></i>11</span><span class="fv__dl"></span>
+              </div>
+              <div class="fv__row fv__row--hit">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>ingridh</b> (Female from Norway)</span>
+                <span class="fv__votes"><i></i>2</span><span class="fv__dl"></span>
+              </div>
+              <div class="fv__row">
+                <span class="fv__play"></span>
+                <span class="fv__term">uvanlig</span>
+                <span class="fv__meta"><span class="fv__flag"></span>Pronunciation by <b>talemaal</b> (Female from Norway)</span>
+                <span class="fv__votes"><i></i>0</span><span class="fv__dl"></span>
+              </div>
+            </div>
+          </div>
+          <span class="tag" style="left:310px; top:62px;">released — was here</span>
+          <div class="lead-line" style="left:300px; top:130px; width:210px;"></div>
+          <div class="cursor" style="left:60px; top:124px;">
+            <svg width="17" height="25" viewBox="0 0 17 25" aria-hidden="true"><path d="M1.5 1.2 15 14.3H8.6l3.1 7.4-2.9 1.2-3-7.3-4.3 4.2z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="ns anchored" style="left:510px; top:116px;">
+            <div class="ns-popover">
+              <div class="ns-notch"></div>
+              <div class="ns-bar">
+                <svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>
+                <span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>
+                <span class="ns-bar__lang">no</span>
+                <button type="button" class="ns-bar__x" title="Dismiss (Esc)">esc</button>
+              </div>
+              <div class="ns-body">
+                <div class="ns-who"><b>uvanlig</b><span>· ingridh</span></div>
+                <div>
+                  <div class="ns-label">Audio address <i>mp3</i><button type="button">show all</button></div>
+                  <div class="ns-url">https://audio07.forvo.com/mp3/1d88af4b0c93/no/uvanlig_no_ingridh_1741120887.mp3?t=1766210400&amp;sig=a0e9</div>
+                </div>
+                <div class="ns-actions">
+                  <button type="button" class="ns-btn ns-btn--copy">Copy</button>
+                  <button type="button" class="ns-btn ns-btn--primary">Send to stabbur</button>
+                </div>
+                <div class="ns-status"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note">
+          <h4>Four ways out</h4>
+          <p><b>Esc</b>, the <code class="m">esc</code> control in the bar, a click anywhere else
+            on the page, or scrolling the row far out of view. No timer — an address you have not
+            copied yet must not evaporate while you read it.</p>
+        </div>
+        <div class="note">
+          <h4>Dismiss cancels, it does not send</h4>
+          <p>Dismissing mid-send aborts the upload. Stabbur's store is content-addressed and
+            idempotent, so a request that landed anyway produces the same hash on a later retry —
+            no duplicate file, no half-written blob.</p>
+        </div>
+        <div class="note">
+          <h4>Shadow DOM, as everywhere else</h4>
+          <p>Same host pattern as the inline capture surface: <code class="m">position:absolute</code>,
+            <code class="m">all:initial</code>, max z-index, stylesheet injected into the shadow
+            root. Forvo's CSS cannot reach in and the extension's cannot leak out.</p>
+        </div>
+        <div class="note">
+          <h4>It replaces nothing else</h4>
+          <p>The toast service stays exactly as it is for keyboard-shortcut captures and recording
+            start/stop. This surface is additive and lives only behind the Forvo adapter.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════ PUSH BACK ══════════════ -->
+    <section class="sect" id="pushback">
+      <div class="shead">
+        <p class="eyebrow">Decide</p>
+        <h2>Three places this mockup took a position</h2>
+      </div>
+      <div class="notes">
+        <div class="note">
+          <h4>1 · A hash is a thin receipt</h4>
+          <p>"Unattached blob" was locked, and <code class="m">POST /blobs</code> genuinely writes
+            no row — so the only trace is a hash shown once. If that is too thin, the alternative
+            is creating an unattached <em>capture</em> (<code class="m">POST /api/captures</code>,
+            which stabbur already lists at <code class="m">?unattached=true</code>) carrying the
+            word and the Forvo URL. That is a bigger change and edges toward the note this feature
+            said it would not create.</p>
+        </div>
+        <div class="note">
+          <h4>2 · No outbox on failure</h4>
+          <p>Every other audio path in this extension queues to IndexedDB when stabbur is down.
+            This one refuses to, because the bytes are re-fetchable from a stable URL. The cost is
+            that a send attempted offline is simply lost work. Say the word and failure queues the
+            <em>URL</em> (not the bytes) for a later flush — cheap, and more consistent.</p>
+        </div>
+        <div class="note">
+          <h4>3 · The surface knows the contributor</h4>
+          <p>Showing "· Bjørn_Nesheim" means reading Forvo's row markup — precisely what the
+            current adapter's comment refuses to do, on the grounds that a third party's DOM will
+            change. The mitigation drawn here: the name is decoration only, read best-effort from
+            the clicked element's ancestry, and its absence leaves just the word. Nothing
+            functional depends on it.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <p><b>Mockup</b> · the Forvo audio-address surface for the hover-translate content script.
+        Tokens, primitives and the <code class="m">ns-*</code> class language are
+        <code class="m">common/ui/noteSurface/noteSurface.css</code>'s, not re-derived; page
+        furniture follows the accepted
+        <code class="m">capture-and-tooltip-ux/mockups/inline-popup.html</code>. The Forvo list is
+        an abstract CSS simulation at true scale, not a screenshot; contributor names, addresses
+        and hashes are invented. Copy writes to your real clipboard; Send is simulated.</p>
+    </footer>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── theme toggle ──────────────────────────────────────── */
+  var buttons = document.querySelectorAll("[data-theme-set]");
+  buttons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var val = btn.getAttribute("data-theme-set");
+      if (val) document.documentElement.setAttribute("data-theme", val);
+      else document.documentElement.removeAttribute("data-theme");
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+    });
+  });
+
+  /* ── the "show all" clamp toggle, on every figure ──────── */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var lbl = t.closest(".ns-label button");
+    if (!lbl) return;
+    var field = lbl.closest("div").parentNode;
+    var url = field.querySelector(".ns-url");
+    if (!url) return;
+    var open = url.classList.toggle("is-open");
+    lbl.textContent = open ? "clamp" : "show all";
+  });
+
+  /* ── clipboard, with a file:// safe fallback ───────────── */
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      ta.remove();
+      ok ? resolve() : reject(new Error("copy blocked"));
+    });
+  }
+
+  /* Static figures: their Copy buttons still really copy. */
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".ns-btn--copy") : null;
+    if (!btn || btn.closest("#sb-host")) return;
+    var body = btn.closest(".ns-body");
+    var url = body ? body.querySelector(".ns-url") : null;
+    if (!url) return;
+    copyText(url.textContent.trim());
+    btn.classList.add("is-done");
+    btn.textContent = "Copied ✓";
+    setTimeout(function () { btn.classList.remove("is-done"); btn.textContent = "Copy"; }, 2200);
+  });
+
+  /* ── the live surface in Fig. 1 ────────────────────────── */
+  var host = document.getElementById("sb-host");
+  if (!host) return;
+
+  var URL_TEXT = "https://audio12.forvo.com/mp3/9f3a0b7c41e2/no/uvanlig_no_bjorn_nesheim_1762931004.mp3?t=1766210400&sig=6c1f";
+  var SHA = "b41c0e9d7a2f58d6109b7e3348aa21f07c5be4d093188a0cf6b22ad57d41c3e1";
+  var MARK = '<svg class="ns-bar__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.2 8 8 15.2.8 8 8 .8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.6 11.4 8 8 11.4 4.6 8 8 4.6Z" fill="currentColor"/></svg>';
+
+  var copyTimer = null, sendTimer = null, hopTimer = null;
+
+  function shell(inner) {
+    return '<div class="ns-popover">' +
+      '<div class="ns-notch"></div>' +
+      '<div class="ns-bar">' + MARK +
+        '<span class="ns-bar__name">Forvo&nbsp;audio</span><span class="ns-bar__rule"></span>' +
+        '<span class="ns-bar__lang">no</span>' +
+        '<button type="button" class="ns-bar__x" id="sb-esc" title="Dismiss (Esc)">esc</button>' +
+      '</div>' +
+      '<div class="ns-body">' +
+        '<div class="ns-who"><b>uvanlig</b><span>· Bjørn_Nesheim</span></div>' +
+        '<div>' +
+          '<div class="ns-label">Audio address <i>mp3</i><button type="button">show all</button></div>' +
+          '<div class="ns-url" id="sb-url">' + URL_TEXT.replace(/&/g, "&amp;") + '</div>' +
+        '</div>' + inner +
+      '</div></div>';
+  }
+
+  function actions(primary) {
+    return '<div class="ns-actions">' +
+      '<button type="button" class="ns-btn ns-btn--copy" id="sb-copy">Copy</button>' + primary +
+      '</div><div class="ns-status" id="sb-status"></div>';
+  }
+
+  function render(state) {
+    if (state === "resolved") {
+      host.innerHTML = shell(actions('<button type="button" class="ns-btn ns-btn--primary" id="sb-send">Send to stabbur</button>'));
+    } else if (state === "sending") {
+      host.innerHTML = shell(actions('<button type="button" class="ns-btn ns-btn--primary ns-btn--busy" disabled><span class="spin"></span>Sending…</button>'));
+      setStatus("Fetching the mp3 from Forvo…", "");
+    } else if (state === "sent") {
+      host.innerHTML = shell(
+        '<div class="ns-out ns-out--ok">' +
+          '<div class="ns-out__head"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.4 5.4 11 12 3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Stored in stabbur · 184 KB</div>' +
+          '<div class="ns-sha"><span class="k">sha256</span><code>' + SHA.slice(0, 14) + '…' + SHA.slice(-4) + '</code>' +
+            '<button type="button" id="sb-hash">copy hash</button></div>' +
+          '<p>An unattached blob at <code style="font-family:var(--f-mono)">/blob/' + SHA.slice(0, 6) + '…</code>. ' +
+          'It belongs to no note — attach it from stabbur\'s note editor with this hash.</p>' +
+        '</div>' +
+        actions('<button type="button" class="ns-btn" id="sb-send" style="flex:1;">Send again</button>'));
+      setStatus("Sent. The address is still copyable.", "ok");
+    } else if (state === "failed") {
+      host.innerHTML = shell(
+        '<div class="ns-out ns-out--crit">' +
+          '<div class="ns-out__head"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 4v3.6M7 9.8v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>stabbur did not take it</div>' +
+          '<div class="ns-reason">POST /blobs → failed to fetch (stabbur unreachable)</div>' +
+          '<p>Nothing was stored and nothing was queued. The address below is unaffected.</p>' +
+        '</div>' +
+        actions('<button type="button" class="ns-btn ns-btn--primary" id="sb-send">Retry</button>'));
+      setStatus("Send failed.", "crit");
+    } else if (state === "dismissed") {
+      host.innerHTML = '';
+    }
+    wire();
+  }
+
+  function setStatus(text, kind) {
+    var el = document.getElementById("sb-status");
+    if (!el) return;
+    el.className = "ns-status" + (kind ? " ns-status--" + kind : "");
+    el.innerHTML = text ? '<span class="dot"></span>' + text : "";
+  }
+
+  function wire() {
+    var copy = document.getElementById("sb-copy");
+    if (copy) {
+      copy.addEventListener("click", function () {
+        copyText(URL_TEXT).then(function () {
+          copy.classList.add("is-done");
+          copy.textContent = "Copied ✓";
+          setStatus("Address on the clipboard.", "ok");
+        }, function () {
+          setStatus("Clipboard refused — select the address instead.", "crit");
+        });
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () {
+          if (!document.body.contains(copy)) return;
+          copy.classList.remove("is-done");
+          copy.textContent = "Copy";
+          setStatus("", "");
+        }, 2600);
+      });
+    }
+    var hash = document.getElementById("sb-hash");
+    if (hash) {
+      hash.addEventListener("click", function () {
+        copyText(SHA).then(function () { setStatus("Hash on the clipboard.", "ok"); });
+      });
+    }
+    var send = document.getElementById("sb-send");
+    if (send) {
+      send.addEventListener("click", function () {
+        var fail = document.getElementById("sb-fail").checked;
+        render("sending");
+        hopTimer = setTimeout(function () { setStatus("Uploading to stabbur…", ""); }, 850);
+        sendTimer = setTimeout(function () { render(fail ? "failed" : "sent"); }, 1900);
+      });
+    }
+    var esc = document.getElementById("sb-esc");
+    if (esc) {
+      esc.addEventListener("click", function () {
+        clearTimeout(sendTimer); clearTimeout(hopTimer);
+        render("dismissed");
+      });
+    }
+  }
+
+  document.getElementById("sb-reset").addEventListener("click", function () {
+    clearTimeout(sendTimer); clearTimeout(hopTimer); clearTimeout(copyTimer);
+    render("resolved");
+  });
+
+  render("resolved");
+}());
+</script>
