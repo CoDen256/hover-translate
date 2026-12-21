@@ -34,12 +34,11 @@
 
 ## 3. One context-menu item (item 10b)
 
-- [ ] 3.1 **First, confirm empirically** that one contributed item renders
+- [x] 3.1 **First, confirm empirically** that one contributed item renders
       flat and two render grouped, by loading the extension and right-clicking.
       If two render flat, stop: the operator's preference was both ungrouped,
-      and this task is void. (Deferred to the browser verification pass —
-      R-14 covers this directly; code below proceeds on the stated Chrome
-      behaviour and is reverted if R-14 disproves it.)
+      and this task is void. **Confirmed live (2026-12-21, staged build):**
+      one contributed item renders flat at top level — R-14 passes.
 - [x] 3.2 Remove `chrome.contextMenus.create` and the `onClicked` listener
       from `recordingPillCommandService`; keep its `chrome.commands` listener.
 - [ ] 3.3 Confirm `Alt+Shift+R` still toggles the pill and the pill still
