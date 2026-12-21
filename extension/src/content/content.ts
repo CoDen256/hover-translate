@@ -16,6 +16,7 @@ import { NetflixSiteAdapter } from "../common/adapters/NetflixSiteAdapter.ts";
 import { NrkTvSiteAdapter } from "../common/adapters/NrkTvSiteAdapter.ts";
 import { JellyfinSiteAdapter } from "../common/adapters/JellyfinSiteAdapter.ts";
 import { ForvoSiteAdapter } from "../common/adapters/ForvoSiteAdapter.ts";
+import { normalizeSettings } from "../common/consts/defaultValues.ts";
 
 SiteAdapterRegistry.register(new YouTubeSiteAdapter());
 SiteAdapterRegistry.register(new CinebySiteAdapter());
@@ -82,13 +83,14 @@ const main = async () => {
 
     let subtitles: ContentGraph["subtitles"] = null;
     if (adapter) {
-      const settings = await chrome.storage.sync.get("settings");
+      const stored = await chrome.storage.sync.get("settings");
+      const settings = normalizeSettings(stored?.settings);
 
       // TranslationCore's own constructor param is MT-only (it only ever
       // backs save-to-dictionary's "primary cell" — unrelated to the
       // dictionary LOOKUP kind — see updateCurrentTranslationData).
-      const providers: string[] = settings?.settings?.machineTranslation?.providers?.length
-        ? settings.settings.machineTranslation.providers
+      const providers: string[] = settings.machineTranslation.providers.length
+        ? settings.machineTranslation.providers
         : ["google"];
       const googleFallback = TranslatorFactory.create("google");
 

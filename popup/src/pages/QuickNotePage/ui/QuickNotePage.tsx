@@ -19,7 +19,7 @@ import {
   uniformRows,
 } from "@shared/ui/translationsBlock/buildTranslationsBlock.ts";
 import { TooltipTheme } from "@shared/types/settings.ts";
-import { defaultTooltipTheme } from "@shared/consts/defaultValues.ts";
+import { defaultTooltipTheme, normalizeSettings } from "@shared/consts/defaultValues.ts";
 import { applyNoteSurfaceSizing, normalizeTooltipTheme } from "@shared/ui/surfaceSizing.ts";
 
 import "@shared/ui/translationsBlock/translationsBlock.css";
@@ -58,9 +58,7 @@ const QuickNotePage: FC = () => {
   textRef.current = text;
 
   useEffect(() => {
-    get<SettingsFormValues>("settings", "sync").then((stored) => {
-      if (stored) setSettings(stored);
-    });
+    get<unknown>("settings", "sync").then((stored) => setSettings(normalizeSettings(stored)));
   }, [get]);
 
   // D3: the note-surface sizing governs this surface AND the translations

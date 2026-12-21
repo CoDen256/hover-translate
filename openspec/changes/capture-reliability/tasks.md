@@ -2,21 +2,25 @@
 
 ## 1. Settings normalised on read (items 9, 10, 11, 12)
 
-- [ ] 1.1 Write `normalizeSettings(stored: unknown): Settings` beside
+- [x] 1.1 Write `normalizeSettings(stored: unknown): Settings` beside
       `normalizeTooltipTheme` (or in the same module), deep-merging against
       `defaultSettings`. Total: accepts null/undefined/partial/legacy/future
       shapes. A current, valid object must pass through unchanged.
-- [ ] 1.2 Apply it in `stateManager.initializeSettings()`.
-- [ ] 1.3 Apply it in `stateManager.checkStorageChanges()` — the
+- [x] 1.2 Apply it in `stateManager.initializeSettings()`.
+- [x] 1.3 Apply it in `stateManager.checkStorageChanges()` — the
       `storage.onChanged` handler currently adopts `newValue` raw.
-- [ ] 1.4 Apply it in `QuickNotePage`, `AttachAudioPage` and `SettingsPage`,
+- [x] 1.4 Apply it in `QuickNotePage`, `AttachAudioPage` and `SettingsPage`,
       replacing each bare `setSettings(stored)`.
-- [ ] 1.5 Fold `content.ts:85-91`'s ad hoc optional chaining into the shared
+- [x] 1.5 Fold `content.ts:85-91`'s ad hoc optional chaining into the shared
       helper so there is one shape-tolerance mechanism, not two.
-- [ ] 1.6 Leave migration 7 in place; add no migration 8. Confirm the
-      migration still writes the canonical shape back.
-- [ ] 1.7 Unit-test the normaliser against: null, `{}`, the pre-v7 shape, a
+- [x] 1.6 Leave migration 7 in place; add no migration 8. Confirm the
+      migration still writes the canonical shape back. (settingsService.ts
+      untouched — migration 7 still runs on `onInstalled`/update and still
+      writes the canonical shape; it is now an optimisation, not load-bearing.)
+- [x] 1.7 Unit-test the normaliser against: null, `{}`, the pre-v7 shape, a
       partial `machineTranslation`, and a current valid object (identity).
+      (`extension/src/common/consts/defaultValues.test.ts`, vitest added as
+      devDependency — see DECISIONS-MADE.md.)
 
 ## 2. Popup error boundary (item 11 backstop)
 

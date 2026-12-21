@@ -6,6 +6,7 @@ import { initialFormValues } from "../model/consts/initialValues.ts";
 import { useTranslation } from "react-i18next";
 import { SettingsForm } from "./SettingsForm.tsx";
 import { useNotifications } from "@toolpad/core";
+import { normalizeSettings } from "@shared/consts/defaultValues.ts";
 
 const SettingsPage: FC = () => {
   const [initialValues, setInitialValues] = useState<SettingsFormValues>(initialFormValues);
@@ -20,10 +21,8 @@ const SettingsPage: FC = () => {
   const setInitialSettings = useCallback(async () => {
     setLoading(true);
     try {
-      const settings = await get<SettingsFormValues>("settings", "sync");
-      if (settings) {
-        setInitialValues(settings);
-      }
+      const settings = await get<unknown>("settings", "sync");
+      setInitialValues(normalizeSettings(settings));
     } catch (error) {
       const errorMessage = "Failed to get settings";
       notifications.show(errorMessage, { severity: "error", autoHideDuration: 5000 });

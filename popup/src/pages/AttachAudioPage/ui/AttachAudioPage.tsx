@@ -20,7 +20,7 @@ import {
   uniformRows,
 } from "@shared/ui/translationsBlock/buildTranslationsBlock.ts";
 import { TooltipTheme } from "@shared/types/settings.ts";
-import { defaultTooltipTheme } from "@shared/consts/defaultValues.ts";
+import { defaultTooltipTheme, normalizeSettings } from "@shared/consts/defaultValues.ts";
 import { applyNoteSurfaceSizing, normalizeTooltipTheme } from "@shared/ui/surfaceSizing.ts";
 // 7.5: the one shared note-type list. `none` is this surface only —
 // choosing it omits the `type` key so stabbur defaults to `word`.
@@ -580,9 +580,7 @@ const AttachAudioPage: FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
-    get<SettingsFormValues>("settings", "sync").then((stored) => {
-      if (stored) setSettings(stored);
-    });
+    get<unknown>("settings", "sync").then((stored) => setSettings(normalizeSettings(stored)));
     get<unknown>("tooltipTheme", "sync").then((stored) => setTheme(normalizeTooltipTheme(stored)));
   }, [get]);
 
