@@ -1,5 +1,6 @@
 import { StorageService } from "./storageService.ts";
 import { StabburClient } from "./StabburClient.ts";
+import { AudioOutboxService } from "./audioOutboxService.ts";
 import { CaptureOutboxEntry, OutboxCounts } from "../types/outbox.ts";
 import { CreateCaptureParams } from "../types/stabbur.ts";
 
@@ -9,6 +10,7 @@ export class OutboxService {
   constructor(
     private readonly storageService: StorageService = new StorageService(),
     private readonly stabburClient: StabburClient = new StabburClient(),
+    private readonly audioOutboxService: AudioOutboxService = new AudioOutboxService(),
   ) {}
 
   private async getEntries(): Promise<CaptureOutboxEntry[]> {
@@ -50,15 +52,46 @@ export class OutboxService {
    * a replay by id and returns the already-created capture+note rather than
    * creating a second one, so a retry after a lost response is safe.
    */
+  /**
+   * segment-recording 4.1: a capture carrying a not-yet-uploaded recording
+   * resolves that reference to an uploaded `audio_blob` here, in the same
+   * flush loop as every other capture — so an unreachable stabbur delays
+   * the audio exactly as it delays the capture, rather than losing it or
+   * needing a second delivery path. The resolved entry is removed from the
+   * audio outbox only once the WHOLE capture (not just the upload) has
+   * succeeded, so a createCapture failure leaves the audio outbox entry in
+   * place for the next flush to try again.
+   */
+  private async resolvePendingAudio(params: CreateCaptureParams): Promise<CreateCaptureParams> {
+    const pendingId = params.pending_audio_outbox_id;
+    if (!pendingId) return params;
+    const rest: CreateCaptureParams = { ...params };
+    delete rest.pending_audio_outbox_id;
+
+    const entry = await this.audioOutboxService.get(pendingId);
+    if (!entry) {
+      // The local recording is gone (e.g. storage was cleared) — send the
+      // capture without it rather than failing it forever (audio is
+      // strictly additive, never gating — segment-recording S6).
+      return rest;
+    }
+    const { sha256 } = await this.stabburClient.uploadBlob(entry.audio);
+    return { ...rest, audio_blob: sha256, audio_sel_ms: params.audio_sel_ms ?? [0, entry.durationMs] };
+  }
+
   public async flushAll(): Promise<void> {
     const entries = await this.getEntries();
     if (entries.length === 0) return;
 
     const remaining: CaptureOutboxEntry[] = [];
     for (const entry of entries) {
+      const pendingAudioId = entry.params.pending_audio_outbox_id;
       try {
-        await this.stabburClient.createCapture(entry.params);
-        // Succeeded (or was a safe replay) — drop from the outbox.
+        const resolvedParams = await this.resolvePendingAudio(entry.params);
+        await this.stabburClient.createCapture(resolvedParams);
+        // Succeeded (or was a safe replay) — drop from the outbox, and from
+        // the audio outbox too, now that it has actually been delivered.
+        if (pendingAudioId) await this.audioOutboxService.remove(pendingAudioId);
       } catch (error) {
         remaining.push({
           ...entry,

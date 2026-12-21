@@ -4,6 +4,7 @@ import { CaptureSource } from "../../common/types/stabbur.ts";
 import { state } from "../state/stateManager.ts";
 import { toStabburSourceLang } from "../../common/consts/languageMapping.ts";
 import { InlineCaptureSurfaceService, CapturePrefill } from "./inlineCaptureSurfaceService.ts";
+import { CueTrackerService } from "./cueTrackerService.ts";
 
 // How much surrounding text counts as "context" for a selection capture:
 // the selection's closest block-level ancestor's full text, capped at 500
@@ -24,6 +25,10 @@ export class CaptureService {
   constructor(
     private readonly siteAdapter: ISiteAdapter | null,
     private readonly videoController: VideoController,
+    // segment-recording: null on a page with no cue timing to seed from
+    // (no matching site adapter) — the surface then offers no segment
+    // recording at all, per the spec's "no cue is known" default.
+    private readonly cueTrackerService: CueTrackerService | null = null,
   ) {
     chrome.runtime.onMessage.addListener(this.handleMessage);
   }
@@ -61,13 +66,34 @@ export class CaptureService {
     // audio-related request is issued here at all).
     const videoId = this.siteAdapter?.getVideoId?.();
     if (videoId) {
+      const activeSpan = this.cueTrackerService?.getActiveSpan() ?? null;
       const currentTimeMs = this.videoController.currentTimeMs;
       source.youtube = videoId;
-      source.cueStartMs = currentTimeMs ?? undefined;
-      source.cueEndMs = currentTimeMs ?? undefined;
+      // segment-recording 1.1: a real cue SPAN where the tracker has one,
+      // not the single point-in-time `currentTimeMs` used to stand in for
+      // both ends before this change.
+      source.cueStartMs = activeSpan?.startMs ?? currentTimeMs ?? undefined;
+      source.cueEndMs = activeSpan?.endMs ?? currentTimeMs ?? undefined;
     }
 
     return source;
+  }
+
+  /** segment-recording: the seed the panel renders from, or null where no
+   *  cue timing is known at all (task 1.1/1.2). */
+  private buildSegmentSeed(source: CaptureSource): CapturePrefill["segmentSeed"] {
+    if (source.cueStartMs == null || source.cueEndMs == null) return null;
+    const activeSpan = this.cueTrackerService?.getActiveSpan();
+    const neighbours = (activeSpan && this.cueTrackerService)
+      ? this.cueTrackerService.getNeighbours(activeSpan.startMs)
+      : { prev: null, next: null };
+    return {
+      cueStartMs: source.cueStartMs,
+      cueEndMs: source.cueEndMs,
+      exact: activeSpan?.exact ?? true,
+      prev: neighbours.prev,
+      next: neighbours.next,
+    };
   }
 
   // D5: the shortcut and context menu both open a review surface now —
@@ -113,10 +139,19 @@ export class CaptureService {
   ): void {
     const source = this.buildSource();
     const cueTimecodeLabel = source.cueStartMs != null ? formatCueTimecode(source.cueStartMs) : null;
+    const segmentSeed = this.buildSegmentSeed(source);
 
     this.surface.open(
-      { text: selectedText, context: contextText, source, anchorRect, cueTimecodeLabel },
-      ({ selectedText: confirmedText, contextText: confirmedContext, source: confirmedSource, type }) => {
+      {
+        text: selectedText,
+        context: contextText,
+        source,
+        anchorRect,
+        cueTimecodeLabel,
+        segmentSeed,
+        videoController: segmentSeed ? this.videoController : null,
+      },
+      ({ selectedText: confirmedText, contextText: confirmedContext, source: confirmedSource, type, audio }) => {
         // Enqueued in the background (task 12's outbox), not sent directly
         // from here — delivery then no longer depends on this tab/content-
         // script instance staying alive, and a failed send is retried
@@ -129,11 +164,18 @@ export class CaptureService {
             // mints a duplicate note.
             id: crypto.randomUUID(),
             selected_text: confirmedText,
+            // segment-recording 4.2: `confirmedSource` is the ORIGINAL,
+            // un-adjusted cue — buildSegmentSeed()'s cueStartMs/cueEndMs are
+            // never rewritten by the panel's trim, so provenance always
+            // survives an adjusted or widened span.
             source: confirmedSource,
             type,
             source_lang: toStabburSourceLang(state.settings.sourceLanguageCode),
             context_text: confirmedContext || undefined,
             // D4: translations are reference-only in the surface, never sent.
+            ...(audio
+              ? { pending_audio_outbox_id: audio.outboxId, audio_sel_ms: [audio.selStartMs, audio.selEndMs] }
+              : {}),
           },
         }).catch((error) => console.error("[HoverTranslate] Capture enqueue failed:", error));
       },

@@ -6,6 +6,7 @@ import { TooltipService } from "./services/tooltipService.ts";
 import { VideoController } from "./core/videoController.ts";
 import { MutationObserverService } from "./services/mutationObserverService.ts";
 import { CaptureService } from "./services/captureService.ts";
+import { CueTrackerService } from "./services/cueTrackerService.ts";
 import { RecordingPillService } from "./services/recordingPillService.ts";
 import { ToastService } from "./services/toastService.ts";
 import { TranslatorFactory } from "../common/translators/TranslatorFactory.ts";
@@ -36,6 +37,7 @@ function injectAdapterStyles(styles: string, id: string): void {
 
 interface ContentGraph {
   videoController: VideoController;
+  cueTrackerService: CueTrackerService | null;
   captureService: CaptureService;
   recordingPillService: RecordingPillService;
   toastService: ToastService;
@@ -57,6 +59,7 @@ function disposeActiveGraph(): void {
   activeGraph.subtitles?.mutationObserverService.dispose();
   activeGraph.subtitles?.tooltipService.dispose();
   activeGraph.subtitles?.subtitleCore.dispose();
+  activeGraph.cueTrackerService?.dispose();
   activeGraph.captureService.dispose();
   activeGraph.recordingPillService.dispose();
   activeGraph.toastService.dispose();
@@ -80,7 +83,12 @@ const main = async () => {
     }
 
     const videoController = new VideoController(adapter ?? undefined);
-    const captureService = new CaptureService(adapter, videoController);
+    // segment-recording: only meaningful where an adapter knows what a
+    // "cue" even is — null on a page with no matching adapter, and
+    // CaptureService/the surface then offer no segment recording at all.
+    const cueTrackerService = adapter ? new CueTrackerService(adapter, videoController) : null;
+    cueTrackerService?.start();
+    const captureService = new CaptureService(adapter, videoController, cueTrackerService);
     const recordingPillService = new RecordingPillService();
     const toastService = new ToastService();
     const forvoAudioSurfaceService = new ForvoAudioSurfaceService();
@@ -114,7 +122,7 @@ const main = async () => {
       : null;
 
     activeGraph = {
-      videoController, captureService, recordingPillService, toastService, subtitles,
+      videoController, cueTrackerService, captureService, recordingPillService, toastService, subtitles,
       disposeForvoAudioLinkCapture, forvoAudioSurfaceService,
     };
   } catch (error) {

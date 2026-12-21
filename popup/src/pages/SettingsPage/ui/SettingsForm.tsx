@@ -296,6 +296,158 @@ export const SettingsForm: FC<SettingsFormProps> = ({
             </FormControl>
           )}
         />
+        <Divider />
+        <Typography variant="subtitle2">{t("fields.segmentRecording.groupTitle")}</Typography>
+        <Controller
+          name="segmentRecording.padBeforeSeconds"
+          control={control}
+          render={() => (
+            <SettingsSelect
+              id="segmentRecordingPadBefore"
+              label={t("fields.segmentRecording.padBeforeSeconds.label")}
+              tooltip={t("fields.segmentRecording.padBeforeSeconds.tooltip")}
+              value={String(watch("segmentRecording.padBeforeSeconds") ?? 1)}
+              onChange={(value) => {
+                setValue("segmentRecording.padBeforeSeconds", Number(value), { shouldDirty: true });
+                handleSubmit(handleSubmitWithDiscovery)();
+              }}
+              options={[
+                { value: "0", label: "0s" },
+                { value: "0.5", label: "0.5s" },
+                { value: "1", label: "1s" },
+                { value: "1.5", label: "1.5s" },
+                { value: "2", label: "2s" },
+              ]}
+            />
+          )}
+        />
+        <Controller
+          name="segmentRecording.padAfterSeconds"
+          control={control}
+          render={() => (
+            <SettingsSelect
+              id="segmentRecordingPadAfter"
+              label={t("fields.segmentRecording.padAfterSeconds.label")}
+              tooltip={t("fields.segmentRecording.padAfterSeconds.tooltip")}
+              value={String(watch("segmentRecording.padAfterSeconds") ?? 1)}
+              onChange={(value) => {
+                setValue("segmentRecording.padAfterSeconds", Number(value), { shouldDirty: true });
+                handleSubmit(handleSubmitWithDiscovery)();
+              }}
+              options={[
+                { value: "0", label: "0s" },
+                { value: "0.5", label: "0.5s" },
+                { value: "1", label: "1s" },
+                { value: "1.5", label: "1.5s" },
+                { value: "2", label: "2s" },
+              ]}
+            />
+          )}
+        />
+        <Controller
+          name="segmentRecording.hardCapSeconds"
+          control={control}
+          render={() => (
+            <SettingsSelect
+              id="segmentRecordingHardCap"
+              label={t("fields.segmentRecording.hardCapSeconds.label")}
+              tooltip={t("fields.segmentRecording.hardCapSeconds.tooltip")}
+              value={String(watch("segmentRecording.hardCapSeconds") ?? 20)}
+              onChange={(value) => {
+                setValue("segmentRecording.hardCapSeconds", Number(value), { shouldDirty: true });
+                handleSubmit(handleSubmitWithDiscovery)();
+              }}
+              options={[
+                { value: "10", label: t("fields.replaySeconds.options.seconds", { n: 10 }) },
+                { value: "15", label: t("fields.replaySeconds.options.seconds", { n: 15 }) },
+                { value: "20", label: t("fields.replaySeconds.options.seconds", { n: 20 }) },
+                { value: "30", label: t("fields.replaySeconds.options.seconds", { n: 30 }) },
+                { value: "60", label: t("fields.replaySeconds.options.seconds", { n: 60 }) },
+              ]}
+            />
+          )}
+        />
+        <Controller
+          name="segmentRecording.defaultSelection"
+          control={control}
+          render={() => (
+            <SettingsSelect
+              id="segmentRecordingDefaultSelection"
+              label={t("fields.segmentRecording.defaultSelection.label")}
+              tooltip={t("fields.segmentRecording.defaultSelection.tooltip")}
+              value={String(watch("segmentRecording.defaultSelection") ?? "cue")}
+              onChange={(value) => {
+                setValue("segmentRecording.defaultSelection", value as "cue" | "full", { shouldDirty: true });
+                handleSubmit(handleSubmitWithDiscovery)();
+              }}
+              options={[
+                { value: "cue", label: t("fields.segmentRecording.defaultSelection.options.cue") },
+                { value: "full", label: t("fields.segmentRecording.defaultSelection.options.full") },
+              ]}
+            />
+          )}
+        />
+        <Controller
+          name="segmentRecording.noCueFallback"
+          control={control}
+          render={() => (
+            <SettingsSelect
+              id="segmentRecordingNoCueFallback"
+              label={t("fields.segmentRecording.noCueFallback.label")}
+              tooltip={t("fields.segmentRecording.noCueFallback.tooltip")}
+              value={String(watch("segmentRecording.noCueFallback") ?? "hide")}
+              onChange={(value) => {
+                setValue("segmentRecording.noCueFallback", value as "hide" | "manual", { shouldDirty: true });
+                handleSubmit(handleSubmitWithDiscovery)();
+              }}
+              options={[
+                { value: "hide", label: t("fields.segmentRecording.noCueFallback.options.hide") },
+                { value: "manual", label: t("fields.segmentRecording.noCueFallback.options.manual") },
+              ]}
+            />
+          )}
+        />
+        <Controller
+          name="segmentRecording.restorePosition"
+          control={control}
+          render={({ field }) => (
+            <FormControl fullWidth title={t("fields.segmentRecording.restorePosition.tooltip")}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={field.value}
+                    onChange={(_, checked) => {
+                      setValue("segmentRecording.restorePosition", checked, { shouldDirty: true });
+                      handleSubmit(handleSubmitWithDiscovery)();
+                    }}
+                  />
+                }
+                label={t("fields.segmentRecording.restorePosition.label")}
+              />
+            </FormControl>
+          )}
+        />
+        <Controller
+          name="segmentRecording.muteDuringTake"
+          control={control}
+          render={({ field }) => (
+            <FormControl fullWidth title={t("fields.segmentRecording.muteDuringTake.tooltip")}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={field.value}
+                    onChange={(_, checked) => {
+                      setValue("segmentRecording.muteDuringTake", checked, { shouldDirty: true });
+                      handleSubmit(handleSubmitWithDiscovery)();
+                    }}
+                  />
+                }
+                label={t("fields.segmentRecording.muteDuringTake.label")}
+              />
+            </FormControl>
+          )}
+        />
+
         <ConfirmationModal
           trigger={(
             <Button

@@ -51,7 +51,22 @@ describe("normalizeSettings", () => {
       replaySeconds: 5,
       alwaysMultipleSelection: true,
       showNotifications: false,
+      segmentRecording: {
+        padBeforeSeconds: 0.5,
+        padAfterSeconds: 1.5,
+        hardCapSeconds: 30,
+        defaultSelection: "full" as const,
+        noCueFallback: "manual" as const,
+        restorePosition: false,
+        muteDuringTake: true,
+      },
     };
     expect(normalizeSettings(current)).toEqual(current);
+  });
+
+  it("fills in a missing segmentRecording block with defaults", () => {
+    expect(normalizeSettings({ sourceLanguageCode: "nb" }).segmentRecording).toEqual(
+      defaultSettings.segmentRecording,
+    );
   });
 });

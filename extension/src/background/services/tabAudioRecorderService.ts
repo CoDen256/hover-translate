@@ -39,6 +39,13 @@ function getMediaStreamIdAsync(options: chrome.tabCapture.GetMediaStreamOptions)
 export class TabAudioRecorderService {
   private recordingTabId: number | null = null;
   private recordingStartedAt: number | null = null;
+  // segment-recording 2.1–2.4: a second, bounded take, tracked separately
+  // from the free-running pill above so the two can refuse each other
+  // (only one offscreen MediaRecorder exists) without the pill's own
+  // state ever being touched.
+  private segmentRecordingTabId: number | null = null;
+  private segmentCancelRequested = false;
+  private segmentCancelResolver: (() => void) | null = null;
 
   constructor(
     private readonly notificationService: NotificationService = new NotificationService(),
@@ -65,6 +72,25 @@ export class TabAudioRecorderService {
     }
     if (message?.action === "requestPillStop") {
       this.stopRecording().then(sendResponse);
+      return true;
+    }
+    if (message?.action === "startSegmentRecording") {
+      this.startSegmentRecording(sender.tab, (message as { durationMs?: number }).durationMs ?? 0, (message as { mute?: boolean }).mute ?? false)
+        .then(sendResponse);
+      return true;
+    }
+    if (message?.action === "cancelSegmentRecording") {
+      this.cancelSegmentRecording().then(sendResponse);
+      return true;
+    }
+    if (message?.action === "trimSegmentRecording") {
+      const { id, selStartMs, selEndMs } = message as { id?: string; selStartMs?: number; selEndMs?: number };
+      if (!id) {
+        sendResponse({ success: false, error: "no recording id" });
+        return true;
+      }
+      chrome.runtime.sendMessage({ target: "offscreen", action: "trimAudioOutboxEntry", id, selStartMs, selEndMs })
+        .then(sendResponse);
       return true;
     }
     return undefined;
@@ -138,6 +164,11 @@ export class TabAudioRecorderService {
       } catch { /* recorded tab gone — getStatus() will notice and clear it next poll */ }
       return { success: false, recording: true, error: "a recording is already running", blockedByTabTitle };
     }
+    // segment-recording: only one offscreen MediaRecorder exists — refuse
+    // the pill rather than stealing the stream out from under a take.
+    if (this.segmentRecordingTabId !== null) {
+      return { success: false, recording: false, error: "a segment recording is in progress on this tab" };
+    }
     this.recordingTabId = tab.id;
     this.recordingStartedAt = Date.now();
 
@@ -195,5 +226,86 @@ export class TabAudioRecorderService {
     );
 
     return { success: true, recording: false };
+  }
+
+  /**
+   * segment-recording 2.1–2.4: starts a tab-audio take, waits exactly
+   * `durationMs`, then stops it on its own — reusing the SAME offscreen
+   * start/stop messages as the free-running pill above, which is the only
+   * part of the recorder that actually owns a MediaRecorder. This method
+   * is the only new thing: the orchestration that bounds it.
+   */
+  public async startSegmentRecording(
+    tab: chrome.tabs.Tab | undefined,
+    durationMs: number,
+    mute: boolean,
+  ): Promise<{ success: boolean; id?: string; durationMs?: number; error?: string; cancelled?: boolean }> {
+    if (this.recordingTabId !== null) {
+      return { success: false, error: "the recording pill is already capturing this tab" };
+    }
+    if (this.segmentRecordingTabId !== null) {
+      return { success: false, error: "a segment recording is already running" };
+    }
+    if (!tab?.id) {
+      return { success: false, error: "no active tab" };
+    }
+
+    this.segmentRecordingTabId = tab.id;
+    this.segmentCancelRequested = false;
+
+    try {
+      await this.ensureOffscreenDocument();
+      const streamId = await getMediaStreamIdAsync({ targetTabId: tab.id });
+      const startResult = await chrome.runtime.sendMessage({
+        target: "offscreen",
+        action: "startTabRecording",
+        streamId,
+        mute,
+      }) as { success: boolean; error?: string };
+
+      if (!startResult?.success) {
+        this.segmentRecordingTabId = null;
+        return { success: false, error: startResult?.error ?? "tab capture refused" };
+      }
+
+      // Cancellable wait: a cancel mid-take resolves this immediately
+      // rather than after the full duration (task 2.4).
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, durationMs);
+        this.segmentCancelResolver = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      this.segmentCancelResolver = null;
+
+      if (this.segmentCancelRequested) {
+        await chrome.runtime.sendMessage({ target: "offscreen", action: "discardTabRecording" });
+        this.segmentRecordingTabId = null;
+        return { success: false, cancelled: true };
+      }
+
+      const stopResult = await chrome.runtime.sendMessage({
+        target: "offscreen",
+        action: "stopTabRecording",
+        tabTitle: tab.title ?? "",
+        tabUrl: tab.url ?? "",
+      }) as StopRecordingResult;
+      this.segmentRecordingTabId = null;
+
+      if (!stopResult?.success || stopResult.durationMs === undefined) {
+        return { success: false, error: stopResult?.error ?? "recording failed" };
+      }
+      return { success: true, id: stopResult.id, durationMs: stopResult.durationMs };
+    } catch (error) {
+      this.segmentRecordingTabId = null;
+      return { success: false, error: error instanceof Error ? error.message : "segment recording failed" };
+    }
+  }
+
+  public async cancelSegmentRecording(): Promise<{ success: boolean }> {
+    this.segmentCancelRequested = true;
+    this.segmentCancelResolver?.();
+    return { success: true };
   }
 }

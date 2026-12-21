@@ -15,6 +15,18 @@ import { toSmiaLanguageCode } from "../../common/consts/languageMapping.ts";
 import { state } from "../state/stateManager.ts";
 import { applyNoteSurfaceSizing, noteSurfaceWidth } from "../../common/ui/surfaceSizing.ts";
 import { pointerPosition } from "../state/pointerTracker.ts";
+import { VideoController } from "../core/videoController.ts";
+import { TrackedCue } from "./cueTrackerService.ts";
+import { SegmentRecordingService, SegmentRecordingHandle } from "./segmentRecordingService.ts";
+
+export interface SegmentSeed {
+  cueStartMs: number;
+  cueEndMs: number;
+  /** false when `cueEndMs` is still an estimate — the cue hadn't ended yet. */
+  exact: boolean;
+  prev: TrackedCue | null;
+  next: TrackedCue | null;
+}
 
 export interface CapturePrefill {
   text: string;
@@ -22,6 +34,17 @@ export interface CapturePrefill {
   source: CaptureSource;
   anchorRect: { left: number; right: number; top: number; bottom: number } | null;
   cueTimecodeLabel: string | null;
+  /** segment-recording: null where no cue timing is known at all — the
+   *  panel is then not offered (spec's "no cue is known" default). */
+  segmentSeed: SegmentSeed | null;
+  videoController: VideoController | null;
+}
+
+export interface ConfirmedAudio {
+  /** AudioOutboxService entry id, already trimmed to the selection. */
+  outboxId: string;
+  selStartMs: number;
+  selEndMs: number;
 }
 
 export type CaptureConfirmHandler = (payload: {
@@ -29,7 +52,19 @@ export type CaptureConfirmHandler = (payload: {
   contextText: string;
   source: CaptureSource;
   type: NoteType;
+  audio: ConfirmedAudio | null;
 }) => void;
+
+function formatClock(ms: number): string {
+  const totalMs = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(totalMs / 60000);
+  const seconds = ((totalMs % 60000) / 1000).toFixed(1).padStart(4, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function formatSeconds(ms: number): string {
+  return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
+}
 
 const TRANSLATE_DEBOUNCE_MS = 400;
 
@@ -43,6 +78,10 @@ export class InlineCaptureSurfaceService {
   // installation in open(), and its single removal point in dismiss().
   private escapeKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  // segment-recording: the one in-flight take, if any — dismiss() cancels
+  // it (and so restores the player) on every exit path, same as an
+  // explicit Cancel click (S4).
+  private segmentDisposeFn: (() => void) | null = null;
 
   public open(prefill: CapturePrefill, onConfirm: CaptureConfirmHandler): void {
     this.dismiss();
@@ -143,6 +182,16 @@ export class InlineCaptureSurfaceService {
     });
     typeField.appendChild(chips);
     body.appendChild(typeField);
+
+    // segment-recording: the one-model [in, out]+pad panel. Returns null
+    // audio getters when no cue is known or the operator opted out of the
+    // fallback — the rest of the surface, and `confirm()` below, never has
+    // to special-case that.
+    const segment = this.buildSegmentPanel(prefill);
+    if (segment) {
+      body.appendChild(segment.root);
+      this.segmentDisposeFn = () => segment.dispose();
+    }
 
     // source disclosure
     const src = document.createElement("div");
@@ -324,15 +373,26 @@ export class InlineCaptureSurfaceService {
 
     shadow.appendChild(root);
 
+    let confirming = false;
     const confirm = () => {
-      const payload = {
-        selectedText: text.trim(),
-        contextText: context.trim(),
-        source,
-        type,
-      };
-      this.dismiss();
-      onConfirm(payload);
+      if (confirming) return;
+      confirming = true;
+      saveBtn.disabled = true;
+      // segment-recording 4.1: resolves the current selection to a
+      // trimmed, durable AudioOutboxService entry (or null — audio is
+      // strictly additive, never gating; a failure here still sends the
+      // capture, just without audio, exactly as before this change).
+      (segment ? segment.resolveAudio() : Promise.resolve(null)).then((audio) => {
+        const payload = {
+          selectedText: text.trim(),
+          contextText: context.trim(),
+          source,
+          type,
+          audio,
+        };
+        this.dismiss();
+        onConfirm(payload);
+      });
     };
 
     const dismissOnEscape = () => this.dismiss();
@@ -392,16 +452,527 @@ export class InlineCaptureSurfaceService {
     // dismiss() is the single removal point and every exit path goes through
     // it, so Escape is never swallowed when no surface is up.
     const onDocumentEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
       if (this.host !== host) return;
-      event.preventDefault();
-      event.stopPropagation();
-      this.dismiss();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.dismiss();
+        return;
+      }
+      // segment-recording 3.7: Alt+Shift+A — deliberately NOT Ctrl+R (the
+      // browser's own reload) and distinct from the pill's global
+      // Alt+Shift+R, which this surface never touches.
+      if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "a") {
+        if (segment?.triggerRecordShortcut()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }
     };
     this.escapeKeydownHandler = onDocumentEscape;
     document.addEventListener("keydown", onDocumentEscape, true);
 
     textArea.focus();
+  }
+
+  /**
+   * segment-recording tasks 2.2/3.1–3.8: the whole panel — one model
+   * (`[in, out]` plus a pad, S2) rendered into the strip, the numeric
+   * fields and the record button's cost, so none of the three can
+   * disagree — through its four states (idle, recording, done, fail).
+   *
+   * Returns null when there is nothing to seed a span from and the
+   * operator has not opted into the manual fallback (spec's "no cue is
+   * known" default: offer nothing rather than guess), or when the page has
+   * no video to record from at all.
+   */
+  private buildSegmentPanel(prefill: CapturePrefill): {
+    root: HTMLElement;
+    dispose: () => void;
+    resolveAudio: () => Promise<ConfirmedAudio | null>;
+    triggerRecordShortcut: () => boolean;
+  } | null {
+    const videoController = prefill.videoController;
+    const settings = state.settings.segmentRecording;
+
+    let seed = prefill.segmentSeed;
+    if (!seed && settings.noCueFallback === "manual" && videoController?.hasVideo()) {
+      const nowMs = videoController.currentTimeMs ?? 0;
+      seed = { cueStartMs: nowMs, cueEndMs: nowMs + 2000, exact: false, prev: null, next: null };
+    }
+    if (!seed || !videoController) return null;
+
+    const ORIGINAL_CUE_START = seed.cueStartMs;
+    const ORIGINAL_CUE_END = seed.cueEndMs;
+    const MIN_SPAN_MS = 100;
+
+    let inMs = seed.cueStartMs;
+    let outMs = seed.cueEndMs;
+    let padBeforeMs = settings.padBeforeSeconds * 1000;
+    let padAfterMs = settings.padAfterSeconds * 1000;
+    const prevCue = seed.prev;
+    const nextCue = seed.next;
+
+    type PanelState =
+      | { kind: "idle" }
+      | { kind: "recording"; handle: SegmentRecordingHandle }
+      | { kind: "done"; audioOutboxId: string; recordedDurationMs: number; takeInMs: number; takeOutMs: number; takePadBeforeMs: number; selStartMs: number; selEndMs: number }
+      | { kind: "fail"; message: string };
+
+    let panelState: PanelState = { kind: "idle" };
+    let progressInterval: ReturnType<typeof setInterval> | null = null;
+
+    const root = document.createElement("div");
+    root.className = "ns-seg";
+
+    const clearProgressInterval = () => {
+      if (progressInterval) clearInterval(progressInterval);
+      progressInterval = null;
+    };
+
+    const hardCapMs = () => settings.hardCapSeconds * 1000;
+    const takeCostMs = () => Math.max(0, outMs - inMs) + padBeforeMs + padAfterMs;
+
+    const recordBtn = document.createElement("button");
+    recordBtn.type = "button";
+    recordBtn.className = "ns-btn ns-seg__record";
+
+    const renderIdle = () => {
+      clearProgressInterval();
+      const overCap = takeCostMs() > hardCapMs();
+      root.innerHTML = "";
+      root.className = "ns-seg";
+      // 3.3: the same [in,out]+pad value, marked a fourth time on the
+      // page's own scrub bar, so the surface and the page agree.
+      videoController.markSpan(inMs - padBeforeMs, outMs + padAfterMs);
+
+      const head = document.createElement("div");
+      head.className = "ns-seg__head";
+      head.innerHTML = "<span class=\"ns-seg__key\">segment</span>";
+      const span = document.createElement("span");
+      span.className = "ns-seg__span";
+      span.textContent = `${formatClock(inMs)} – ${formatClock(outMs)}`;
+      const cost = document.createElement("span");
+      cost.className = "ns-seg__cost";
+      cost.textContent = formatSeconds(takeCostMs());
+      head.append(span, cost);
+      root.appendChild(head);
+
+      // the strip — the cue neighbourhood, drawn to scale
+      const strip = document.createElement("div");
+      strip.className = "ns-strip";
+      const nbStart = Math.min(prevCue?.startMs ?? inMs - 3000, inMs - padBeforeMs);
+      const nbEnd = Math.max(nextCue?.endMs ?? outMs + 3000, outMs + padAfterMs);
+      const nbSpan = Math.max(1, nbEnd - nbStart);
+      const pct = (ms: number) => `${Math.min(100, Math.max(0, ((ms - nbStart) / nbSpan) * 100))}%`;
+
+      const addBlock = (startMs: number, endMs: number, className: string, title?: string, onClick?: () => void) => {
+        const el = document.createElement("div");
+        el.className = className;
+        el.style.left = pct(startMs);
+        el.style.width = `${Math.max(0, ((Math.min(endMs, nbEnd) - Math.max(startMs, nbStart)) / nbSpan) * 100)}%`;
+        if (title) el.title = title;
+        if (onClick) {
+          el.addEventListener("click", onClick);
+          el.setAttribute("role", "button");
+          el.tabIndex = 0;
+        }
+        strip.appendChild(el);
+        return el;
+      };
+
+      if (prevCue) {
+        addBlock(prevCue.startMs, prevCue.endMs, "ns-strip__nb", "Extend the segment back over this cue", () => {
+          inMs = prevCue.startMs;
+          renderIdle();
+        });
+      }
+      if (nextCue) {
+        addBlock(nextCue.startMs, nextCue.endMs, "ns-strip__nb", "Extend the segment forward over this cue", () => {
+          outMs = nextCue.endMs;
+          renderIdle();
+        });
+      }
+      addBlock(inMs - padBeforeMs, inMs, "ns-strip__pad");
+      addBlock(outMs, outMs + padAfterMs, "ns-strip__pad");
+      const core = addBlock(inMs, outMs, "ns-strip__core");
+      core.textContent = `cue · ${formatSeconds(outMs - inMs)}`;
+
+      const makeHandle = (which: "in" | "out") => {
+        const handle = document.createElement("div");
+        handle.className = "ns-strip__h";
+        handle.style.left = pct(which === "in" ? inMs : outMs);
+        handle.tabIndex = 0;
+        handle.setAttribute("role", "slider");
+        handle.setAttribute("aria-label", which === "in" ? "Segment in point" : "Segment out point");
+        let dragging = false;
+        const onMove = (clientX: number) => {
+          const rect = strip.getBoundingClientRect();
+          const ratio = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+          const ms = nbStart + ratio * nbSpan;
+          if (which === "in") {
+            inMs = Math.min(Math.max(nbStart, ms), outMs - MIN_SPAN_MS);
+          } else {
+            outMs = Math.max(Math.min(nbEnd, ms), inMs + MIN_SPAN_MS);
+          }
+          renderIdle();
+        };
+        handle.addEventListener("pointerdown", (event) => {
+          dragging = true;
+          handle.setPointerCapture(event.pointerId);
+          event.preventDefault();
+        });
+        handle.addEventListener("pointermove", (event) => {
+          if (dragging) onMove(event.clientX);
+        });
+        handle.addEventListener("pointerup", () => { dragging = false; });
+        handle.addEventListener("keydown", (event) => {
+          const stepMs = event.shiftKey ? 1000 : 100;
+          if (event.key === "ArrowLeft") {
+            if (which === "in") inMs -= stepMs; else outMs -= stepMs;
+            renderIdle();
+          }
+          if (event.key === "ArrowRight") {
+            if (which === "in") inMs += stepMs; else outMs += stepMs;
+            renderIdle();
+          }
+        });
+        return handle;
+      };
+      strip.appendChild(makeHandle("in"));
+      strip.appendChild(makeHandle("out"));
+      root.appendChild(strip);
+
+      // numeric fields — handles get you close, the fields land it
+      const tcrow = document.createElement("div");
+      tcrow.className = "ns-tcrow";
+      const makeField = (label: string, getMs: () => number, setMs: (ms: number) => void) => {
+        const wrap = document.createElement("span");
+        wrap.className = "ns-tcfield";
+        const lb = document.createElement("span");
+        lb.className = "ns-tcfield__lb";
+        lb.textContent = label;
+        const input = document.createElement("input");
+        input.value = formatClock(getMs());
+        input.spellcheck = false;
+        const nudge = (deltaMs: number) => { setMs(getMs() + deltaMs); renderIdle(); };
+        input.addEventListener("change", () => {
+          const match = /^(\d+):(\d+(?:\.\d+)?)$/.exec(input.value.trim());
+          if (!match) { renderIdle(); return; }
+          const ms = (Number(match[1]) * 60 + Number(match[2])) * 1000;
+          setMs(ms);
+          renderIdle();
+        });
+        const nudgeWrap = document.createElement("span");
+        nudgeWrap.className = "ns-tcfield__nudge";
+        const up = document.createElement("button");
+        up.type = "button"; up.textContent = "▲";
+        up.addEventListener("click", () => nudge(100));
+        const down = document.createElement("button");
+        down.type = "button"; down.textContent = "▼";
+        down.addEventListener("click", () => nudge(-100));
+        nudgeWrap.append(up, down);
+        wrap.append(lb, input, nudgeWrap);
+        return wrap;
+      };
+      tcrow.appendChild(makeField("in", () => inMs, (ms) => { inMs = Math.min(ms, outMs - MIN_SPAN_MS); }));
+      tcrow.appendChild(makeField("out", () => outMs, (ms) => { outMs = Math.max(ms, inMs + MIN_SPAN_MS); }));
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "ns-mini";
+      resetBtn.textContent = "Reset to cue";
+      resetBtn.style.marginLeft = "auto";
+      resetBtn.addEventListener("click", () => { inMs = ORIGINAL_CUE_START; outMs = ORIGINAL_CUE_END; renderIdle(); });
+      tcrow.appendChild(resetBtn);
+      root.appendChild(tcrow);
+
+      // ± cue / pad chips
+      const minibtns = document.createElement("div");
+      minibtns.className = "ns-minibtns";
+      const addPrevBtn = document.createElement("button");
+      addPrevBtn.type = "button";
+      addPrevBtn.className = "ns-mini";
+      addPrevBtn.textContent = "⟨ add prev";
+      addPrevBtn.disabled = !prevCue;
+      addPrevBtn.addEventListener("click", () => { if (prevCue) { inMs = prevCue.startMs; renderIdle(); } });
+      const addNextBtn = document.createElement("button");
+      addNextBtn.type = "button";
+      addNextBtn.className = "ns-mini";
+      addNextBtn.textContent = "add next ⟩";
+      addNextBtn.disabled = !nextCue;
+      addNextBtn.addEventListener("click", () => { if (nextCue) { outMs = nextCue.endMs; renderIdle(); } });
+      minibtns.append(addPrevBtn, addNextBtn);
+      [0.5, 1, 2].forEach((seconds) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "ns-mini";
+        chip.textContent = `${seconds}s`;
+        chip.setAttribute("aria-pressed", String(padBeforeMs === seconds * 1000 && padAfterMs === seconds * 1000));
+        chip.addEventListener("click", () => { padBeforeMs = seconds * 1000; padAfterMs = seconds * 1000; renderIdle(); });
+        minibtns.appendChild(chip);
+      });
+      root.appendChild(minibtns);
+
+      const note = document.createElement("p");
+      note.className = "ns-segnote";
+      note.textContent = `Pad is recorded but not sent — ${formatSeconds(padBeforeMs)} before, ${formatSeconds(padAfterMs)} after.`;
+      root.appendChild(note);
+
+      if (!seed!.exact) {
+        const estimateNote = document.createElement("p");
+        estimateNote.className = "ns-segnote";
+        estimateNote.textContent = "The cue is still playing — its end is an estimate until it finishes; adjust the out point if needed.";
+        root.appendChild(estimateNote);
+      }
+
+      recordBtn.innerHTML = "";
+      recordBtn.disabled = overCap;
+      recordBtn.append(
+        Object.assign(document.createElement("span"), { className: "ns-seg__dot" }),
+        Object.assign(document.createElement("span"), { textContent: overCap ? "Over the configured limit" : "Record segment", className: "ns-seg__lead" }),
+        Object.assign(document.createElement("span"), { textContent: `${formatSeconds(takeCostMs())} of playback`, className: "ns-seg__recost" }),
+      );
+      root.appendChild(recordBtn);
+    };
+
+    const renderRecording = (handle: SegmentRecordingHandle) => {
+      clearProgressInterval();
+      root.innerHTML = "";
+      root.className = "ns-seg ns-seg--armed";
+
+      const head = document.createElement("div");
+      head.className = "ns-seg__head";
+      head.innerHTML = `<span class="ns-seg__key">recording</span><span class="ns-seg__span">${formatClock(inMs - padBeforeMs)} – ${formatClock(outMs + padAfterMs)}</span>`;
+      const remain = document.createElement("span");
+      remain.className = "ns-seg__cost";
+      head.appendChild(remain);
+      root.appendChild(head);
+
+      const recstate = document.createElement("div");
+      recstate.className = "ns-recstate";
+      recstate.innerHTML = "<span class=\"ns-seg__dot\"></span><span class=\"ns-recstate__clock\"></span>";
+      const clockEl = recstate.querySelector<HTMLElement>(".ns-recstate__clock")!;
+      root.appendChild(recstate);
+
+      const prog = document.createElement("div");
+      prog.className = "ns-prog";
+      const fill = document.createElement("i");
+      prog.appendChild(fill);
+      root.appendChild(prog);
+
+      const warn = document.createElement("div");
+      warn.className = "ns-callout ns-callout--warn";
+      warn.textContent = settings.muteDuringTake
+        ? "Recording silently — the tab is not playing out loud."
+        : "The tab is playing the segment out loud right now.";
+      root.appendChild(warn);
+
+      const actionsRow = document.createElement("div");
+      actionsRow.style.display = "flex";
+      actionsRow.style.gap = "6px";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "ns-btn ns-btn--danger";
+      cancelBtn.style.flex = "1";
+      cancelBtn.textContent = "Cancel & restore";
+      cancelBtn.addEventListener("click", () => handle.cancel());
+      actionsRow.appendChild(cancelBtn);
+      root.appendChild(actionsRow);
+
+      progressInterval = setInterval(() => {
+        const elapsed = Math.min(handle.totalMs, Date.now() - handle.startedAt);
+        const pctDone = handle.totalMs > 0 ? (elapsed / handle.totalMs) * 100 : 100;
+        fill.style.width = `${pctDone}%`;
+        clockEl.textContent = `${formatSeconds(elapsed)} / ${formatSeconds(handle.totalMs)}`;
+        remain.textContent = `${formatSeconds(handle.totalMs - elapsed)} left`;
+      }, 100);
+    };
+
+    const renderDone = (s: Extract<PanelState, { kind: "done" }>) => {
+      clearProgressInterval();
+      videoController.clearSpanMark();
+      root.innerHTML = "";
+      root.className = "ns-seg ns-seg--done";
+
+      const head = document.createElement("div");
+      head.className = "ns-seg__head";
+      const selDurationMs = s.selEndMs - s.selStartMs;
+      head.innerHTML = `<span class="ns-seg__key">audio</span><span class="ns-seg__span">${formatSeconds(selDurationMs)} of ${formatSeconds(s.recordedDurationMs)}</span>`;
+      root.appendChild(head);
+
+      const wf = document.createElement("div");
+      wf.className = "ns-wf";
+      const total = Math.max(1, s.recordedDurationMs);
+      const pct = (ms: number) => `${Math.min(100, Math.max(0, (ms / total) * 100))}%`;
+      const widthPct = (a: number, b: number) => `${Math.max(0, ((b - a) / total) * 100)}%`;
+
+      const padL = document.createElement("div");
+      padL.className = "ns-wf__pad";
+      padL.style.left = "0%"; padL.style.width = widthPct(0, s.takePadBeforeMs);
+      wf.appendChild(padL);
+      const padR = document.createElement("div");
+      padR.className = "ns-wf__pad";
+      padR.style.left = pct(total - (s.recordedDurationMs - (s.takePadBeforeMs + (s.takeOutMs - s.takeInMs))));
+      padR.style.width = widthPct(s.takePadBeforeMs + (s.takeOutMs - s.takeInMs), s.recordedDurationMs);
+      wf.appendChild(padR);
+
+      const sel = document.createElement("div");
+      sel.className = "ns-wf__sel";
+      sel.style.left = pct(s.selStartMs);
+      sel.style.width = widthPct(s.selStartMs, s.selEndMs);
+      wf.appendChild(sel);
+
+      const cueStartRel = s.takePadBeforeMs;
+      const cueEndRel = s.takePadBeforeMs + (s.takeOutMs - s.takeInMs);
+      [cueStartRel, cueEndRel].forEach((ms) => {
+        const mark = document.createElement("div");
+        mark.className = "ns-wf__cue";
+        mark.style.left = pct(ms);
+        wf.appendChild(mark);
+      });
+
+      const makeHandle = (which: "start" | "end") => {
+        const handle = document.createElement("div");
+        handle.className = "ns-wf__h";
+        handle.style.left = pct(which === "start" ? s.selStartMs : s.selEndMs);
+        handle.tabIndex = 0;
+        let dragging = false;
+        const onMove = (clientX: number) => {
+          const rect = wf.getBoundingClientRect();
+          const ratio = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+          const ms = Math.min(total, Math.max(0, ratio * total));
+          if (which === "start") s.selStartMs = Math.min(ms, s.selEndMs - MIN_SPAN_MS);
+          else s.selEndMs = Math.max(ms, s.selStartMs + MIN_SPAN_MS);
+          renderDone(s);
+        };
+        handle.addEventListener("pointerdown", (event) => { dragging = true; handle.setPointerCapture(event.pointerId); event.preventDefault(); });
+        handle.addEventListener("pointermove", (event) => { if (dragging) onMove(event.clientX); });
+        handle.addEventListener("pointerup", () => { dragging = false; });
+        return handle;
+      };
+      wf.appendChild(makeHandle("start"));
+      wf.appendChild(makeHandle("end"));
+      root.appendChild(wf);
+
+      const row = document.createElement("div");
+      row.className = "ns-minibtns";
+      const snapBtn = document.createElement("button");
+      snapBtn.type = "button";
+      snapBtn.className = "ns-mini";
+      snapBtn.textContent = "Snap to cue";
+      snapBtn.addEventListener("click", () => {
+        s.selStartMs = cueStartRel;
+        s.selEndMs = cueEndRel;
+        renderDone(s);
+      });
+      const rerecordBtn = document.createElement("button");
+      rerecordBtn.type = "button";
+      rerecordBtn.className = "ns-mini";
+      rerecordBtn.textContent = "Re-record";
+      rerecordBtn.addEventListener("click", () => {
+        // segment-recording 3.8 (builder's judgment): reopens with the
+        // ORIGINAL cue, not the trim just made — the less surprising
+        // reading, since the read-only provenance already shows the
+        // original and a silently-widened default would disagree with it.
+        inMs = ORIGINAL_CUE_START;
+        outMs = ORIGINAL_CUE_END;
+        panelState = { kind: "idle" };
+        renderIdle();
+      });
+      row.append(snapBtn, rerecordBtn);
+      root.appendChild(row);
+    };
+
+    const renderFail = (message: string) => {
+      clearProgressInterval();
+      videoController.clearSpanMark();
+      root.innerHTML = "";
+      root.className = "ns-seg ns-seg--fail";
+      const head = document.createElement("div");
+      head.className = "ns-seg__head";
+      head.innerHTML = "<span class=\"ns-seg__key\">not recorded</span>";
+      root.appendChild(head);
+      const callout = document.createElement("div");
+      callout.className = "ns-callout ns-callout--crit";
+      callout.textContent = `${message} — the player was restored. The capture itself is unaffected; send it without audio, or try the recording pill (Alt+Shift+R) instead.`;
+      root.appendChild(callout);
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "ns-mini";
+      retryBtn.textContent = "Try again";
+      retryBtn.addEventListener("click", () => { panelState = { kind: "idle" }; renderIdle(); });
+      root.appendChild(retryBtn);
+    };
+
+    recordBtn.addEventListener("click", () => {
+      if (panelState.kind !== "idle" || recordBtn.disabled) return;
+      const service = new SegmentRecordingService(videoController);
+      const takeInMs = inMs;
+      const takeOutMs = outMs;
+      const takePadBeforeMs = padBeforeMs;
+      const handle = service.run({
+        spanStartMs: inMs - padBeforeMs,
+        spanEndMs: outMs + padAfterMs,
+        mute: settings.muteDuringTake,
+        restorePosition: settings.restorePosition,
+      });
+      panelState = { kind: "recording", handle };
+      renderRecording(handle);
+      handle.outcome.then((outcome) => {
+        if (panelState.kind !== "recording") return;
+        if (outcome.success && outcome.audioOutboxId) {
+          const recordedDurationMs = outcome.recordedDurationMs ?? handle.totalMs;
+          const cueStartRel = takePadBeforeMs;
+          const cueEndRel = takePadBeforeMs + (takeOutMs - takeInMs);
+          const full = settings.defaultSelection === "full";
+          const doneState: PanelState = {
+            kind: "done",
+            audioOutboxId: outcome.audioOutboxId,
+            recordedDurationMs,
+            takeInMs, takeOutMs, takePadBeforeMs,
+            selStartMs: full ? 0 : cueStartRel,
+            selEndMs: full ? recordedDurationMs : cueEndRel,
+          };
+          panelState = doneState;
+          renderDone(doneState);
+        } else if (outcome.cancelled) {
+          panelState = { kind: "idle" };
+          renderIdle();
+        } else {
+          panelState = { kind: "fail", message: outcome.error ?? "recording failed" };
+          renderFail(panelState.message);
+        }
+      });
+    });
+
+    renderIdle();
+
+    return {
+      root,
+      dispose: () => {
+        clearProgressInterval();
+        videoController.clearSpanMark();
+        if (panelState.kind === "recording") panelState.handle.cancel();
+      },
+      resolveAudio: () => {
+        if (panelState.kind !== "done") return Promise.resolve(null);
+        const { audioOutboxId, selStartMs, selEndMs } = panelState;
+        return chrome.runtime.sendMessage({
+          action: "trimSegmentRecording",
+          id: audioOutboxId,
+          selStartMs,
+          selEndMs,
+        }).then((resp: { success?: boolean; id?: string; durationMs?: number } | undefined) => {
+          if (!resp?.success || !resp.id) return null;
+          return { outboxId: resp.id, selStartMs: 0, selEndMs: resp.durationMs ?? (selEndMs - selStartMs) };
+        }).catch(() => null);
+      },
+      triggerRecordShortcut: () => {
+        if (panelState.kind !== "idle" || recordBtn.disabled) return false;
+        recordBtn.click();
+        return true;
+      },
+    };
   }
 
   private position(
@@ -484,6 +1055,8 @@ export class InlineCaptureSurfaceService {
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    this.segmentDisposeFn?.();
+    this.segmentDisposeFn = null;
     this.translateAbortController?.abort();
     this.translateAbortController = null;
     if (this.debounceHandle) clearTimeout(this.debounceHandle);

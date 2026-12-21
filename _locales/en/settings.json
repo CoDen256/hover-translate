@@ -45,6 +45,45 @@
       "label": "Show notifications",
       "tooltip": "Show notifications when words are saved to dictionary or copied to clipboard",
       "helperText": "When disabled, no notifications will appear when words are saved or copied"
+    },
+    "segmentRecording": {
+      "groupTitle": "Segment recording",
+      "padBeforeSeconds": {
+        "label": "Pad before",
+        "tooltip": "Extra audio recorded before the segment's start, in case the cue starts a beat late. Recorded but not selected by default."
+      },
+      "padAfterSeconds": {
+        "label": "Pad after",
+        "tooltip": "Extra audio recorded after the segment's end, in case the cue clips a final consonant. Recorded but not selected by default."
+      },
+      "hardCapSeconds": {
+        "label": "Maximum take length",
+        "tooltip": "Refuses to start a take longer than this — the one safety rail against an accidental very long wait."
+      },
+      "defaultSelection": {
+        "label": "Default selection after a take",
+        "tooltip": "What is pre-selected for sending once a recording completes.",
+        "options": {
+          "cue": "The cue exactly",
+          "full": "The whole recorded take, pad included"
+        }
+      },
+      "noCueFallback": {
+        "label": "When no subtitle cue is known",
+        "tooltip": "What segment recording does on a capture with no cue timecode.",
+        "options": {
+          "hide": "Don't offer segment recording",
+          "manual": "Offer it anyway, seeded from the current position"
+        }
+      },
+      "restorePosition": {
+        "label": "Restore player position after a take",
+        "tooltip": "Reasserts the player's position and play/pause state on every exit from a take — success, cancel, or failure."
+      },
+      "muteDuringTake": {
+        "label": "Mute the take to this device",
+        "tooltip": "Records without playing the segment out loud. The recording itself is unaffected — only what you hear while it runs."
+      }
     }
   },
   "modals": {

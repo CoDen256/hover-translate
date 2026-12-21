@@ -1,4 +1,5 @@
 import { AudioOutboxService } from "../common/services/audioOutboxService.ts";
+import { trimAudioBlob } from "../common/audio/trimAudio.ts";
 
 // Recorder + local persistence. Writes the finished clip directly into
 // IndexedDB (a standard web API, available in this document regardless of
@@ -21,6 +22,13 @@ interface OffscreenMessage {
   streamId?: string;
   tabTitle?: string;
   tabUrl?: string;
+  // segment-recording: suppress the monitor <audio> re-pipe so the take
+  // records without playing out loud (judgment call 3 — see
+  // tabAudioRecorderService.ts).
+  mute?: boolean;
+  id?: string;
+  selStartMs?: number;
+  selEndMs?: number;
 }
 
 const audioOutboxService = new AudioOutboxService();
@@ -34,7 +42,7 @@ let chunks: Chunk[] = [];
 let monitorAudio: HTMLAudioElement | null = null;
 let recordingStartedAt = 0;
 
-async function startRecording(streamId: string): Promise<void> {
+async function startRecording(streamId: string, mute = false): Promise<void> {
   await stopAndDiscard();
 
   // Chrome's legacy chromeMediaSource/chromeMediaSourceId constraint
@@ -75,10 +83,15 @@ async function startRecording(streamId: string): Promise<void> {
   // chrome.tabCapture silences the tab's own audio output once captured —
   // documented Chrome behavior. Re-piping the captured stream back out
   // through an <audio> element is what keeps the tab audible while
-  // recording (task 13.6).
-  monitorAudio = new Audio();
-  monitorAudio.srcObject = audioStream;
-  monitorAudio.play().catch((error) => console.error("[HoverTranslate] monitor playback failed:", error));
+  // recording (task 13.6). MediaRecorder below reads straight off
+  // `audioStream`, independent of whether anything plays it, so skipping
+  // this re-pipe (segment-recording's `mute` take) silences the operator's
+  // speakers without silencing what gets recorded.
+  if (!mute) {
+    monitorAudio = new Audio();
+    monitorAudio.srcObject = audioStream;
+    monitorAudio.play().catch((error) => console.error("[HoverTranslate] monitor playback failed:", error));
+  }
 
   chunks = [];
   recordingStartedAt = Date.now();
@@ -163,9 +176,28 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
   if (message?.target !== "offscreen") return undefined;
 
   if (message.action === "startTabRecording" && message.streamId) {
-    startRecording(message.streamId)
+    startRecording(message.streamId, message.mute)
       .then(() => sendResponse({ success: true }))
       .catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
+    return true;
+  }
+
+  // segment-recording 4.1: trims an already-persisted entry to the
+  // operator's selection and overwrites it in place — the outbox keeps
+  // exactly one entry per take, never an untrimmed one left behind.
+  if (message.action === "trimAudioOutboxEntry" && message.id) {
+    const { id, selStartMs = 0, selEndMs = 0 } = message;
+    (async () => {
+      const entry = await audioOutboxService.get(id);
+      if (!entry) {
+        sendResponse({ success: false, error: "recording not found" });
+        return;
+      }
+      const trimmed = await trimAudioBlob(entry.audio, selStartMs, selEndMs);
+      const durationMs = Math.max(0, selEndMs - selStartMs);
+      await audioOutboxService.add({ ...entry, audio: trimmed, durationMs });
+      sendResponse({ success: true, id, durationMs });
+    })().catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
     return true;
   }
 

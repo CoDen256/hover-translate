@@ -95,6 +95,11 @@ export interface CreateCaptureParams {
   context_text?: string;
   audio_blob?: string;
   audio_sel_ms?: [number, number];
+  // segment-recording 4.1: a not-yet-uploaded AudioOutboxService entry id.
+  // Resolved — uploaded, and replaced by `audio_blob` — by
+  // OutboxService.flushAll() before the params ever reach StabburClient;
+  // stabbur itself never sees this field.
+  pending_audio_outbox_id?: string;
 }
 
 export class StabburNotConfiguredError extends Error {

@@ -1,4 +1,4 @@
-import { LookupKindSettings, Settings, TooltipTheme } from "../types/settings.ts";
+import { LookupKindSettings, SegmentRecordingSettings, Settings, TooltipTheme } from "../types/settings.ts";
 import { SURFACE_TEXT_SIZE, SURFACE_WIDTH } from "../ui/surfaceSizing.ts";
 
 export const defaultSettings: Settings = {
@@ -20,6 +20,15 @@ export const defaultSettings: Settings = {
   replaySeconds: 3,
   alwaysMultipleSelection: false,
   showNotifications: true,
+  segmentRecording: {
+    padBeforeSeconds: 1,
+    padAfterSeconds: 1,
+    hardCapSeconds: 20,
+    defaultSelection: "cue",
+    noCueFallback: "hide",
+    restorePosition: true,
+    muteDuringTake: false,
+  },
 };
 
 function normalizeLookupKind(raw: unknown, fallback: LookupKindSettings): LookupKindSettings {
@@ -87,6 +96,22 @@ export function normalizeSettings(raw: unknown): Settings {
     showNotifications: typeof record.showNotifications === "boolean"
       ? record.showNotifications
       : defaultSettings.showNotifications,
+    segmentRecording: normalizeSegmentRecording(record.segmentRecording),
+  };
+}
+
+function normalizeSegmentRecording(raw: unknown): SegmentRecordingSettings {
+  const fallback = defaultSettings.segmentRecording;
+  if (!raw || typeof raw !== "object") return fallback;
+  const record = raw as Record<string, unknown>;
+  return {
+    padBeforeSeconds: typeof record.padBeforeSeconds === "number" ? record.padBeforeSeconds : fallback.padBeforeSeconds,
+    padAfterSeconds: typeof record.padAfterSeconds === "number" ? record.padAfterSeconds : fallback.padAfterSeconds,
+    hardCapSeconds: typeof record.hardCapSeconds === "number" ? record.hardCapSeconds : fallback.hardCapSeconds,
+    defaultSelection: record.defaultSelection === "full" ? "full" : "cue",
+    noCueFallback: record.noCueFallback === "manual" ? "manual" : "hide",
+    restorePosition: typeof record.restorePosition === "boolean" ? record.restorePosition : fallback.restorePosition,
+    muteDuringTake: typeof record.muteDuringTake === "boolean" ? record.muteDuringTake : fallback.muteDuringTake,
   };
 }
 

@@ -8,6 +8,7 @@ export class VideoController {
   private wasPausedByScript = false;
   private replayGuard: (() => void) | null = null;
   private seekingUntil = 0;
+  private spanMarkEl: HTMLElement | null = null;
 
   public handleVideoPause = () => {
     if (!state.settings.autoPause) return;
@@ -61,6 +62,56 @@ export class VideoController {
     video.play();
   }
 
+  /** Absolute seek, in seconds — segment-recording 1.3. */
+  public seekTo(seconds: number): void {
+    const video = this.getVideoElement();
+    if (!video) return;
+    this.removeReplayGuard(video);
+    this.wasPausedByScript = false;
+    this.seekingUntil = Date.now() + 1000;
+    video.currentTime = Math.max(0, seconds);
+  }
+
+  /** Best-effort play, swallowing an autoplay refusal — the caller decides
+   *  what a refusal means for its own flow. */
+  public async play(): Promise<void> {
+    const video = this.getVideoElement();
+    if (!video) return;
+    try {
+      await video.play();
+    } catch {
+      /* autoplay refused — nothing more this controller can do */
+    }
+  }
+
+  public hasVideo(): boolean {
+    return this.getVideoElement() != null;
+  }
+
+  /**
+   * Reads the player's position and play state, to be handed back to
+   * `restorePlaybackState` later. segment-recording S4: read before the
+   * seek, restore on every exit path.
+   */
+  public capturePlaybackState(): { currentTimeSeconds: number; paused: boolean } | null {
+    const video = this.getVideoElement();
+    if (!video) return null;
+    return { currentTimeSeconds: video.currentTime, paused: video.paused };
+  }
+
+  public async restorePlaybackState(saved: { currentTimeSeconds: number; paused: boolean }): Promise<void> {
+    const video = this.getVideoElement();
+    if (!video) return;
+    this.removeReplayGuard(video);
+    this.seekingUntil = Date.now() + 1000;
+    video.currentTime = saved.currentTimeSeconds;
+    if (saved.paused) {
+      video.pause();
+    } else {
+      await this.play();
+    }
+  }
+
   private removeReplayGuard(video: HTMLVideoElement): void {
     if (this.replayGuard) {
       video.removeEventListener("play", this.replayGuard);
@@ -82,7 +133,49 @@ export class VideoController {
     return video ? Math.round(video.currentTime * 1000) : null;
   }
 
+  /**
+   * segment-recording 3.3: marks the span on the page's own scrub bar, so
+   * the surface and the page agree on what is about to happen — the same
+   * `[in, out]` value rendered a fourth time, never a second source of
+   * truth. Prefers YouTube's own progress-bar element when present (the
+   * mockup's target site); falls back to a strip along the video's own
+   * bottom edge elsewhere, since every site this runs on has a <video>.
+   */
+  public markSpan(startMs: number, endMs: number): void {
+    const video = this.getVideoElement();
+    if (!video || !video.duration || !isFinite(video.duration)) return;
+    this.clearSpanMark();
+
+    const bar = document.querySelector<HTMLElement>(".ytp-progress-bar");
+    const target = bar ?? video;
+    const rect = target.getBoundingClientRect();
+    const durationMs = video.duration * 1000;
+
+    const mark = document.createElement("div");
+    mark.setAttribute("data-ht-segment-mark", "");
+    Object.assign(mark.style, {
+      position: "fixed",
+      zIndex: "2147483646",
+      pointerEvents: "none",
+      top: `${bar ? rect.top : rect.bottom - 4}px`,
+      height: bar ? `${Math.max(3, rect.height)}px` : "4px",
+      left: `${rect.left + (startMs / durationMs) * rect.width}px`,
+      width: `${Math.max(2, ((endMs - startMs) / durationMs) * rect.width)}px`,
+      background: "rgba(143,210,238,0.35)",
+      boxShadow: "inset 0 0 0 1px rgba(88,195,217,0.85)",
+      borderRadius: "2px",
+    } satisfies Partial<CSSStyleDeclaration>);
+    document.body.appendChild(mark);
+    this.spanMarkEl = mark;
+  }
+
+  public clearSpanMark(): void {
+    this.spanMarkEl?.remove();
+    this.spanMarkEl = null;
+  }
+
   public dispose(): void {
+    this.clearSpanMark();
     const video = this.getVideoElement();
     if (video) {
       this.removeReplayGuard(video);

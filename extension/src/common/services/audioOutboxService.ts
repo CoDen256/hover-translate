@@ -36,6 +36,16 @@ export class AudioOutboxService {
     });
   }
 
+  public async get(id: string): Promise<AudioOutboxEntry | undefined> {
+    const db = await this.openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const request = tx.objectStore(STORE_NAME).get(id);
+      request.onsuccess = () => resolve(request.result as AudioOutboxEntry | undefined);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
   public async getAll(): Promise<AudioOutboxEntry[]> {
     const db = await this.openDb();
     return new Promise((resolve, reject) => {

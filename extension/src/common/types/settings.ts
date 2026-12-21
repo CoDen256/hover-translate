@@ -20,6 +20,27 @@ export interface LookupKindSettings {
   targetLanguages: string[];
 }
 
+// segment-recording: the pad is recorded but never selected by default (S3);
+// the hard cap is the one safety rail against a runaway wall-clock take (S5).
+export interface SegmentRecordingSettings {
+  padBeforeSeconds: number;
+  padAfterSeconds: number;
+  hardCapSeconds: number;
+  // What the selection defaults to once a take completes — "cue" is the
+  // load-bearing S3 default; "full" offers the whole padded take instead.
+  defaultSelection: "cue" | "full";
+  // Scenario "No cue is known" (segment-recording spec): "hide" offers no
+  // segment recording at all (the spec's own default); "manual" offers it
+  // anyway, seeded from the current playback position instead of a cue.
+  noCueFallback: "hide" | "manual";
+  restorePosition: boolean;
+  // Whether the tab plays the take out loud while it records. Possible
+  // because chrome.tabCapture already silences the tab's own output once
+  // captured (tabAudioRecorderService/offscreen.ts) — the only question is
+  // whether the offscreen document's monitor <audio> re-pipes it back out.
+  muteDuringTake: boolean;
+}
+
 export interface Settings {
   // smia's /translations requires `from` and has no `auto` — a concrete
   // code, never "auto" (D-smia-translation).
@@ -33,6 +54,7 @@ export interface Settings {
   replaySeconds: number;
   alwaysMultipleSelection: boolean;
   showNotifications: boolean;
+  segmentRecording: SegmentRecordingSettings;
 }
 
 // The named size steps an earlier version offered. Kept only so a stored
