@@ -644,6 +644,10 @@
 .ns-mini[aria-pressed="true"] { background: var(--ns-brand); border-color: var(--ns-brand); color: #fff; font-weight: 600; }
 .ns-mini:disabled { opacity: 0.45; cursor: default; }
 .ns-segnote { font: 400 calc(10.5px * var(--ns-scale, 1))/1.45 sans-serif; color: var(--ns-muted); margin: 0; }
+/* T-02: the read-only cue provenance line — same family as `.ns-segnote`,
+   monospaced and uppercase-tagged so it reads as data to cross-check
+   against the header span, not as another instruction. */
+.ns-seg__provenance { font-family: ui-monospace, monospace; letter-spacing: 0.02em; }
 
 .ns-seg__record {
   appearance: none; width: 100%; display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--ns-scale, 1));

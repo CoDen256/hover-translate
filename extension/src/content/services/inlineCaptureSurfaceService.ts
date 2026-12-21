@@ -183,11 +183,23 @@ export class InlineCaptureSurfaceService {
     typeField.appendChild(chips);
     body.appendChild(typeField);
 
+    // bug 2: `Send capture` (and its Ctrl/Cmd+Enter shortcut, wired below)
+    // must not be reachable while a take is actively recording — resolving
+    // the capture while `kind === "recording"` silently cancels the
+    // in-progress recording (`resolveAudio()` short-circuits to null,
+    // `dismiss()` -> `dispose()` -> `handle.cancel()`). `saveBtn` isn't
+    // created yet at this point in `open()`, so the flag plus a deferred
+    // apply below cover both orders.
+    let saveBtnEl: HTMLButtonElement | null = null;
+    const applySendDisabled = (recording: boolean) => {
+      if (saveBtnEl) saveBtnEl.disabled = recording;
+    };
+
     // segment-recording: the one-model [in, out]+pad panel. Returns null
     // audio getters when no cue is known or the operator opted out of the
     // fallback — the rest of the surface, and `confirm()` below, never has
     // to special-case that.
-    const segment = this.buildSegmentPanel(prefill);
+    const segment = this.buildSegmentPanel(prefill, applySendDisabled);
     if (segment) {
       body.appendChild(segment.root);
       this.segmentDisposeFn = () => segment.dispose();
@@ -365,6 +377,11 @@ export class InlineCaptureSurfaceService {
     saveBtn.textContent = "Send capture";
     actions.appendChild(saveBtn);
     body.appendChild(actions);
+    saveBtnEl = saveBtn;
+    // The panel may already be mid-take by the time this runs (it's built
+    // before `saveBtn` exists, above) — apply its current state now rather
+    // than waiting for the next recording-state transition.
+    if (segment?.isRecordingActive()) saveBtn.disabled = true;
 
     const keys = document.createElement("div");
     keys.className = "ns-keys";
@@ -376,6 +393,10 @@ export class InlineCaptureSurfaceService {
     let confirming = false;
     const confirm = () => {
       if (confirming) return;
+      // bug 2: `saveBtn.disabled` already covers the mouse-click path, but
+      // the Ctrl/Cmd+Enter shortcut below calls `confirm()` directly and
+      // never checks it — this is the guard that actually matters.
+      if (segment?.isRecordingActive()) return;
       confirming = true;
       saveBtn.disabled = true;
       // segment-recording 4.1: resolves the current selection to a
@@ -486,11 +507,18 @@ export class InlineCaptureSurfaceService {
    * known" default: offer nothing rather than guess), or when the page has
    * no video to record from at all.
    */
-  private buildSegmentPanel(prefill: CapturePrefill): {
+  private buildSegmentPanel(
+    prefill: CapturePrefill,
+    // bug 2: the panel is the only thing that knows when a take is
+    // in-flight — the surface uses this to keep `Send capture` (and its
+    // Ctrl/Cmd+Enter shortcut) from silently discarding it.
+    onRecordingStateChange: (recording: boolean) => void,
+  ): {
     root: HTMLElement;
     dispose: () => void;
     resolveAudio: () => Promise<ConfirmedAudio | null>;
     triggerRecordShortcut: () => boolean;
+    isRecordingActive: () => boolean;
   } | null {
     const videoController = prefill.videoController;
     const settings = state.settings.segmentRecording;
@@ -537,71 +565,156 @@ export class InlineCaptureSurfaceService {
     recordBtn.type = "button";
     recordBtn.className = "ns-btn ns-seg__record";
 
-    const renderIdle = () => {
-      clearProgressInterval();
+    // T-08/T-09 fix: clamped so `add prev`/`add next` (and the matching
+    // strip-click) can never invert the span, regardless of what the cue
+    // tracker returns — "this must never be possible" per the bug report.
+    const extendToPrev = () => {
+      if (!prevCue) return;
+      inMs = Math.min(prevCue.startMs, outMs - MIN_SPAN_MS);
+      reflow();
+    };
+    const extendToNext = () => {
+      if (!nextCue) return;
+      outMs = Math.max(nextCue.endMs, inMs + MIN_SPAN_MS);
+      reflow();
+    };
+
+    // bug 1 fix: `reflow()` updates values and positions on the SAME
+    // elements built once by `renderIdle()` below — it never touches
+    // `root.innerHTML`. A drag handle that is never torn down never loses
+    // the pointer capture it took on `pointerdown`, so a re-render mid-drag
+    // can no longer stop routing `pointermove` to the handle.
+    let nbStart = 0;
+    let nbEnd = 0;
+    let nbSpan = 1;
+    const pct = (ms: number) => `${Math.min(100, Math.max(0, ((ms - nbStart) / nbSpan) * 100))}%`;
+
+    let headSpan: HTMLElement;
+    let headCost: HTMLElement;
+    let provenance: HTMLElement;
+    let strip: HTMLElement;
+    let inInput: HTMLInputElement;
+    let outInput: HTMLInputElement;
+    let noteEl: HTMLElement;
+    let recordLead: HTMLElement;
+    let recordCost: HTMLElement;
+    const blockSpecs: { el: HTMLElement; start: () => number; end: () => number; text?: () => string }[] = [];
+    const handleSpecs: { el: HTMLElement; pos: () => number }[] = [];
+    const padChipSpecs: { el: HTMLElement; seconds: number }[] = [];
+
+    const reflow = () => {
+      nbStart = Math.min(prevCue?.startMs ?? inMs - 3000, inMs - padBeforeMs);
+      nbEnd = Math.max(nextCue?.endMs ?? outMs + 3000, outMs + padAfterMs);
+      nbSpan = Math.max(1, nbEnd - nbStart);
+
+      blockSpecs.forEach(({ el, start, end, text }) => {
+        const s = start();
+        const e = end();
+        el.style.left = pct(s);
+        el.style.width = `${Math.max(0, ((Math.min(e, nbEnd) - Math.max(s, nbStart)) / nbSpan) * 100)}%`;
+        if (text) el.textContent = text();
+      });
+      handleSpecs.forEach(({ el, pos }) => { el.style.left = pct(pos()); });
+
       const overCap = takeCostMs() > hardCapMs();
-      root.innerHTML = "";
-      root.className = "ns-seg";
+      // T-02/T-04 fix: the header span is now the SAME padded value the
+      // cost readout costs out (design.md S2 — one model, rendered more
+      // than once, so the two can never disagree), and a separate
+      // read-only provenance line cross-checks it against the un-padded
+      // cue, per acceptance T-02.
+      headSpan.textContent = `${formatClock(inMs - padBeforeMs)} – ${formatClock(outMs + padAfterMs)}`;
+      headCost.textContent = formatSeconds(takeCostMs());
+      provenance.textContent = `cue (un-padded, read-only): ${formatClock(inMs)} – ${formatClock(outMs)}`;
+
+      inInput.value = formatClock(inMs);
+      outInput.value = formatClock(outMs);
+
+      padChipSpecs.forEach(({ el, seconds }) => {
+        el.setAttribute("aria-pressed", String(padBeforeMs === seconds * 1000 && padAfterMs === seconds * 1000));
+      });
+      noteEl.textContent = `Pad is recorded but not sent — ${formatSeconds(padBeforeMs)} before, ${formatSeconds(padAfterMs)} after.`;
+
+      recordBtn.disabled = overCap;
+      recordLead.textContent = overCap ? "Over the configured limit" : "Record segment";
+      recordCost.textContent = `${formatSeconds(takeCostMs())} of playback`;
+
       // 3.3: the same [in,out]+pad value, marked a fourth time on the
       // page's own scrub bar, so the surface and the page agree.
       videoController.markSpan(inMs - padBeforeMs, outMs + padAfterMs);
+    };
+
+    const renderIdle = () => {
+      clearProgressInterval();
+      root.innerHTML = "";
+      root.className = "ns-seg";
+      blockSpecs.length = 0;
+      handleSpecs.length = 0;
+      padChipSpecs.length = 0;
 
       const head = document.createElement("div");
       head.className = "ns-seg__head";
       head.innerHTML = "<span class=\"ns-seg__key\">segment</span>";
-      const span = document.createElement("span");
-      span.className = "ns-seg__span";
-      span.textContent = `${formatClock(inMs)} – ${formatClock(outMs)}`;
-      const cost = document.createElement("span");
-      cost.className = "ns-seg__cost";
-      cost.textContent = formatSeconds(takeCostMs());
-      head.append(span, cost);
+      headSpan = document.createElement("span");
+      headSpan.className = "ns-seg__span";
+      headCost = document.createElement("span");
+      headCost.className = "ns-seg__cost";
+      head.append(headSpan, headCost);
       root.appendChild(head);
 
-      // the strip — the cue neighbourhood, drawn to scale
-      const strip = document.createElement("div");
-      strip.className = "ns-strip";
-      const nbStart = Math.min(prevCue?.startMs ?? inMs - 3000, inMs - padBeforeMs);
-      const nbEnd = Math.max(nextCue?.endMs ?? outMs + 3000, outMs + padAfterMs);
-      const nbSpan = Math.max(1, nbEnd - nbStart);
-      const pct = (ms: number) => `${Math.min(100, Math.max(0, ((ms - nbStart) / nbSpan) * 100))}%`;
+      // T-02: read-only provenance — the un-padded cue, to cross-check
+      // against the padded span above. Never editable, never the thing any
+      // affordance moves (S3 — only the pad handles and the handles below
+      // can move; this is "the fact the page proved").
+      provenance = document.createElement("p");
+      provenance.className = "ns-segnote ns-seg__provenance";
+      root.appendChild(provenance);
 
-      const addBlock = (startMs: number, endMs: number, className: string, title?: string, onClick?: () => void) => {
+      // the strip — the cue neighbourhood, drawn to scale
+      strip = document.createElement("div");
+      strip.className = "ns-strip";
+
+      const addBlock = (
+        start: () => number,
+        end: () => number,
+        className: string,
+        opts?: { title?: string; onClick?: () => void; text?: () => string },
+      ) => {
         const el = document.createElement("div");
         el.className = className;
-        el.style.left = pct(startMs);
-        el.style.width = `${Math.max(0, ((Math.min(endMs, nbEnd) - Math.max(startMs, nbStart)) / nbSpan) * 100)}%`;
-        if (title) el.title = title;
-        if (onClick) {
-          el.addEventListener("click", onClick);
+        if (opts?.title) el.title = opts.title;
+        if (opts?.onClick) {
+          el.addEventListener("click", opts.onClick);
           el.setAttribute("role", "button");
           el.tabIndex = 0;
         }
         strip.appendChild(el);
+        blockSpecs.push({ el, start, end, text: opts?.text });
         return el;
       };
 
+      // T-09: the adjacent cue drawn as its own clickable block in the
+      // strip's neighbourhood — the same action as the `add prev`/`add
+      // next` buttons (S2: "the strip click is fast once known, and they
+      // drive one action").
       if (prevCue) {
-        addBlock(prevCue.startMs, prevCue.endMs, "ns-strip__nb", "Extend the segment back over this cue", () => {
-          inMs = prevCue.startMs;
-          renderIdle();
+        addBlock(() => prevCue.startMs, () => prevCue.endMs, "ns-strip__nb", {
+          title: "Extend the segment back over this cue",
+          onClick: extendToPrev,
         });
       }
       if (nextCue) {
-        addBlock(nextCue.startMs, nextCue.endMs, "ns-strip__nb", "Extend the segment forward over this cue", () => {
-          outMs = nextCue.endMs;
-          renderIdle();
+        addBlock(() => nextCue.startMs, () => nextCue.endMs, "ns-strip__nb", {
+          title: "Extend the segment forward over this cue",
+          onClick: extendToNext,
         });
       }
-      addBlock(inMs - padBeforeMs, inMs, "ns-strip__pad");
-      addBlock(outMs, outMs + padAfterMs, "ns-strip__pad");
-      const core = addBlock(inMs, outMs, "ns-strip__core");
-      core.textContent = `cue · ${formatSeconds(outMs - inMs)}`;
+      addBlock(() => inMs - padBeforeMs, () => inMs, "ns-strip__pad");
+      addBlock(() => outMs, () => outMs + padAfterMs, "ns-strip__pad");
+      addBlock(() => inMs, () => outMs, "ns-strip__core", { text: () => `cue · ${formatSeconds(outMs - inMs)}` });
 
       const makeHandle = (which: "in" | "out") => {
         const handle = document.createElement("div");
         handle.className = "ns-strip__h";
-        handle.style.left = pct(which === "in" ? inMs : outMs);
         handle.tabIndex = 0;
         handle.setAttribute("role", "slider");
         handle.setAttribute("aria-label", which === "in" ? "Segment in point" : "Segment out point");
@@ -615,7 +728,7 @@ export class InlineCaptureSurfaceService {
           } else {
             outMs = Math.max(Math.min(nbEnd, ms), inMs + MIN_SPAN_MS);
           }
-          renderIdle();
+          reflow();
         };
         handle.addEventListener("pointerdown", (event) => {
           dragging = true;
@@ -626,17 +739,21 @@ export class InlineCaptureSurfaceService {
           if (dragging) onMove(event.clientX);
         });
         handle.addEventListener("pointerup", () => { dragging = false; });
+        handle.addEventListener("lostpointercapture", () => { dragging = false; });
         handle.addEventListener("keydown", (event) => {
           const stepMs = event.shiftKey ? 1000 : 100;
           if (event.key === "ArrowLeft") {
-            if (which === "in") inMs -= stepMs; else outMs -= stepMs;
-            renderIdle();
+            if (which === "in") inMs = Math.max(0, inMs - stepMs);
+            else outMs = Math.max(inMs + MIN_SPAN_MS, outMs - stepMs);
+            reflow();
           }
           if (event.key === "ArrowRight") {
-            if (which === "in") inMs += stepMs; else outMs += stepMs;
-            renderIdle();
+            if (which === "in") inMs = Math.min(outMs - MIN_SPAN_MS, inMs + stepMs);
+            else outMs += stepMs;
+            reflow();
           }
         });
+        handleSpecs.push({ el: handle, pos: () => (which === "in" ? inMs : outMs) });
         return handle;
       };
       strip.appendChild(makeHandle("in"));
@@ -655,13 +772,13 @@ export class InlineCaptureSurfaceService {
         const input = document.createElement("input");
         input.value = formatClock(getMs());
         input.spellcheck = false;
-        const nudge = (deltaMs: number) => { setMs(getMs() + deltaMs); renderIdle(); };
+        const nudge = (deltaMs: number) => { setMs(getMs() + deltaMs); reflow(); };
         input.addEventListener("change", () => {
           const match = /^(\d+):(\d+(?:\.\d+)?)$/.exec(input.value.trim());
-          if (!match) { renderIdle(); return; }
+          if (!match) { reflow(); return; }
           const ms = (Number(match[1]) * 60 + Number(match[2])) * 1000;
           setMs(ms);
-          renderIdle();
+          reflow();
         });
         const nudgeWrap = document.createElement("span");
         nudgeWrap.className = "ns-tcfield__nudge";
@@ -673,16 +790,19 @@ export class InlineCaptureSurfaceService {
         down.addEventListener("click", () => nudge(-100));
         nudgeWrap.append(up, down);
         wrap.append(lb, input, nudgeWrap);
-        return wrap;
+        return { wrap, input };
       };
-      tcrow.appendChild(makeField("in", () => inMs, (ms) => { inMs = Math.min(ms, outMs - MIN_SPAN_MS); }));
-      tcrow.appendChild(makeField("out", () => outMs, (ms) => { outMs = Math.max(ms, inMs + MIN_SPAN_MS); }));
+      const inField = makeField("in", () => inMs, (ms) => { inMs = Math.min(ms, outMs - MIN_SPAN_MS); });
+      const outField = makeField("out", () => outMs, (ms) => { outMs = Math.max(ms, inMs + MIN_SPAN_MS); });
+      inInput = inField.input;
+      outInput = outField.input;
+      tcrow.append(inField.wrap, outField.wrap);
       const resetBtn = document.createElement("button");
       resetBtn.type = "button";
       resetBtn.className = "ns-mini";
       resetBtn.textContent = "Reset to cue";
       resetBtn.style.marginLeft = "auto";
-      resetBtn.addEventListener("click", () => { inMs = ORIGINAL_CUE_START; outMs = ORIGINAL_CUE_END; renderIdle(); });
+      resetBtn.addEventListener("click", () => { inMs = ORIGINAL_CUE_START; outMs = ORIGINAL_CUE_END; reflow(); });
       tcrow.appendChild(resetBtn);
       root.appendChild(tcrow);
 
@@ -694,29 +814,28 @@ export class InlineCaptureSurfaceService {
       addPrevBtn.className = "ns-mini";
       addPrevBtn.textContent = "⟨ add prev";
       addPrevBtn.disabled = !prevCue;
-      addPrevBtn.addEventListener("click", () => { if (prevCue) { inMs = prevCue.startMs; renderIdle(); } });
+      addPrevBtn.addEventListener("click", extendToPrev);
       const addNextBtn = document.createElement("button");
       addNextBtn.type = "button";
       addNextBtn.className = "ns-mini";
       addNextBtn.textContent = "add next ⟩";
       addNextBtn.disabled = !nextCue;
-      addNextBtn.addEventListener("click", () => { if (nextCue) { outMs = nextCue.endMs; renderIdle(); } });
+      addNextBtn.addEventListener("click", extendToNext);
       minibtns.append(addPrevBtn, addNextBtn);
       [0.5, 1, 2].forEach((seconds) => {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "ns-mini";
         chip.textContent = `${seconds}s`;
-        chip.setAttribute("aria-pressed", String(padBeforeMs === seconds * 1000 && padAfterMs === seconds * 1000));
-        chip.addEventListener("click", () => { padBeforeMs = seconds * 1000; padAfterMs = seconds * 1000; renderIdle(); });
+        chip.addEventListener("click", () => { padBeforeMs = seconds * 1000; padAfterMs = seconds * 1000; reflow(); });
         minibtns.appendChild(chip);
+        padChipSpecs.push({ el: chip, seconds });
       });
       root.appendChild(minibtns);
 
-      const note = document.createElement("p");
-      note.className = "ns-segnote";
-      note.textContent = `Pad is recorded but not sent — ${formatSeconds(padBeforeMs)} before, ${formatSeconds(padAfterMs)} after.`;
-      root.appendChild(note);
+      noteEl = document.createElement("p");
+      noteEl.className = "ns-segnote";
+      root.appendChild(noteEl);
 
       if (!seed!.exact) {
         const estimateNote = document.createElement("p");
@@ -726,13 +845,16 @@ export class InlineCaptureSurfaceService {
       }
 
       recordBtn.innerHTML = "";
-      recordBtn.disabled = overCap;
+      recordLead = Object.assign(document.createElement("span"), { className: "ns-seg__lead" });
+      recordCost = Object.assign(document.createElement("span"), { className: "ns-seg__recost" });
       recordBtn.append(
         Object.assign(document.createElement("span"), { className: "ns-seg__dot" }),
-        Object.assign(document.createElement("span"), { textContent: overCap ? "Over the configured limit" : "Record segment", className: "ns-seg__lead" }),
-        Object.assign(document.createElement("span"), { textContent: `${formatSeconds(takeCostMs())} of playback`, className: "ns-seg__recost" }),
+        recordLead,
+        recordCost,
       );
       root.appendChild(recordBtn);
+
+      reflow();
     };
 
     const renderRecording = (handle: SegmentRecordingHandle) => {
@@ -796,8 +918,10 @@ export class InlineCaptureSurfaceService {
 
       const head = document.createElement("div");
       head.className = "ns-seg__head";
-      const selDurationMs = s.selEndMs - s.selStartMs;
-      head.innerHTML = `<span class="ns-seg__key">audio</span><span class="ns-seg__span">${formatSeconds(selDurationMs)} of ${formatSeconds(s.recordedDurationMs)}</span>`;
+      head.innerHTML = "<span class=\"ns-seg__key\">audio</span>";
+      const doneSpan = document.createElement("span");
+      doneSpan.className = "ns-seg__span";
+      head.appendChild(doneSpan);
       root.appendChild(head);
 
       const wf = document.createElement("div");
@@ -806,24 +930,25 @@ export class InlineCaptureSurfaceService {
       const pct = (ms: number) => `${Math.min(100, Math.max(0, (ms / total) * 100))}%`;
       const widthPct = (a: number, b: number) => `${Math.max(0, ((b - a) / total) * 100)}%`;
 
+      const cueStartRel = s.takePadBeforeMs;
+      const cueEndRel = s.takePadBeforeMs + (s.takeOutMs - s.takeInMs);
+
       const padL = document.createElement("div");
       padL.className = "ns-wf__pad";
-      padL.style.left = "0%"; padL.style.width = widthPct(0, s.takePadBeforeMs);
+      padL.style.left = "0%"; padL.style.width = widthPct(0, cueStartRel);
       wf.appendChild(padL);
       const padR = document.createElement("div");
       padR.className = "ns-wf__pad";
-      padR.style.left = pct(total - (s.recordedDurationMs - (s.takePadBeforeMs + (s.takeOutMs - s.takeInMs))));
-      padR.style.width = widthPct(s.takePadBeforeMs + (s.takeOutMs - s.takeInMs), s.recordedDurationMs);
+      // minor cleanup: this is exactly the already-computed `cueEndRel` —
+      // no need to re-derive it from `total` and the recorded duration.
+      padR.style.left = pct(cueEndRel);
+      padR.style.width = widthPct(cueEndRel, s.recordedDurationMs);
       wf.appendChild(padR);
 
       const sel = document.createElement("div");
       sel.className = "ns-wf__sel";
-      sel.style.left = pct(s.selStartMs);
-      sel.style.width = widthPct(s.selStartMs, s.selEndMs);
       wf.appendChild(sel);
 
-      const cueStartRel = s.takePadBeforeMs;
-      const cueEndRel = s.takePadBeforeMs + (s.takeOutMs - s.takeInMs);
       [cueStartRel, cueEndRel].forEach((ms) => {
         const mark = document.createElement("div");
         mark.className = "ns-wf__cue";
@@ -831,10 +956,22 @@ export class InlineCaptureSurfaceService {
         wf.appendChild(mark);
       });
 
+      // bug 1 fix: as in renderIdle's strip, the drag handles below are
+      // built once and only PATCHED (position + a couple of text nodes) on
+      // every pointermove — never torn down mid-drag, so pointer capture
+      // taken on `pointerdown` survives.
+      const refreshSelection = () => {
+        const selDurationMs = s.selEndMs - s.selStartMs;
+        doneSpan.textContent = `${formatSeconds(selDurationMs)} of ${formatSeconds(s.recordedDurationMs)}`;
+        sel.style.left = pct(s.selStartMs);
+        sel.style.width = widthPct(s.selStartMs, s.selEndMs);
+        startHandle.style.left = pct(s.selStartMs);
+        endHandle.style.left = pct(s.selEndMs);
+      };
+
       const makeHandle = (which: "start" | "end") => {
         const handle = document.createElement("div");
         handle.className = "ns-wf__h";
-        handle.style.left = pct(which === "start" ? s.selStartMs : s.selEndMs);
         handle.tabIndex = 0;
         let dragging = false;
         const onMove = (clientX: number) => {
@@ -843,16 +980,21 @@ export class InlineCaptureSurfaceService {
           const ms = Math.min(total, Math.max(0, ratio * total));
           if (which === "start") s.selStartMs = Math.min(ms, s.selEndMs - MIN_SPAN_MS);
           else s.selEndMs = Math.max(ms, s.selStartMs + MIN_SPAN_MS);
-          renderDone(s);
+          refreshSelection();
         };
         handle.addEventListener("pointerdown", (event) => { dragging = true; handle.setPointerCapture(event.pointerId); event.preventDefault(); });
         handle.addEventListener("pointermove", (event) => { if (dragging) onMove(event.clientX); });
         handle.addEventListener("pointerup", () => { dragging = false; });
+        handle.addEventListener("lostpointercapture", () => { dragging = false; });
         return handle;
       };
-      wf.appendChild(makeHandle("start"));
-      wf.appendChild(makeHandle("end"));
+      const startHandle = makeHandle("start");
+      const endHandle = makeHandle("end");
+      wf.appendChild(startHandle);
+      wf.appendChild(endHandle);
       root.appendChild(wf);
+
+      refreshSelection();
 
       const row = document.createElement("div");
       row.className = "ns-minibtns";
@@ -863,7 +1005,7 @@ export class InlineCaptureSurfaceService {
       snapBtn.addEventListener("click", () => {
         s.selStartMs = cueStartRel;
         s.selEndMs = cueEndRel;
-        renderDone(s);
+        refreshSelection();
       });
       const rerecordBtn = document.createElement("button");
       rerecordBtn.type = "button";
@@ -917,9 +1059,14 @@ export class InlineCaptureSurfaceService {
         restorePosition: settings.restorePosition,
       });
       panelState = { kind: "recording", handle };
+      onRecordingStateChange(true);
       renderRecording(handle);
       handle.outcome.then((outcome) => {
         if (panelState.kind !== "recording") return;
+        // bug 2: the take is no longer in-flight by the time ANY of the
+        // three outcomes below land — `Send capture` is safe to re-enable
+        // regardless of which branch runs next.
+        onRecordingStateChange(false);
         if (outcome.success && outcome.audioOutboxId) {
           const recordedDurationMs = outcome.recordedDurationMs ?? handle.totalMs;
           const cueStartRel = takePadBeforeMs;
@@ -972,6 +1119,7 @@ export class InlineCaptureSurfaceService {
         recordBtn.click();
         return true;
       },
+      isRecordingActive: () => panelState.kind === "recording",
     };
   }
 

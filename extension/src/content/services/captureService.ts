@@ -55,7 +55,7 @@ export class CaptureService {
     return this.contextFromElement(container instanceof Element ? container : container.parentElement);
   }
 
-  private buildSource(): CaptureSource {
+  private buildSource(activeSpan: ReturnType<CueTrackerService["getActiveSpan"]>): CaptureSource {
     const source: CaptureSource = {
       web: window.location.href,
       title: document.title,
@@ -66,7 +66,6 @@ export class CaptureService {
     // audio-related request is issued here at all).
     const videoId = this.siteAdapter?.getVideoId?.();
     if (videoId) {
-      const activeSpan = this.cueTrackerService?.getActiveSpan() ?? null;
       const currentTimeMs = this.videoController.currentTimeMs;
       source.youtube = videoId;
       // segment-recording 1.1: a real cue SPAN where the tracker has one,
@@ -80,10 +79,21 @@ export class CaptureService {
   }
 
   /** segment-recording: the seed the panel renders from, or null where no
-   *  cue timing is known at all (task 1.1/1.2). */
-  private buildSegmentSeed(source: CaptureSource): CapturePrefill["segmentSeed"] {
+   *  cue timing is known at all (task 1.1/1.2).
+   *
+   *  `activeSpan` MUST be the same value `buildSource()` used for
+   *  `source.cueStartMs`/`cueEndMs` — not a second, later call to
+   *  `getActiveSpan()`. The caption DOM can change between two calls (the
+   *  tracker samples on every mutation), so a second call could resolve to
+   *  a different cue than the one just seeded into `source`, and
+   *  `getNeighbours()` would then return the neighbours of the WRONG cue —
+   *  this was the root cause of `add next` jumping to an unrelated cue
+   *  (T-08) and the strip never showing a neighbour block (T-09). */
+  private buildSegmentSeed(
+    source: CaptureSource,
+    activeSpan: ReturnType<CueTrackerService["getActiveSpan"]>,
+  ): CapturePrefill["segmentSeed"] {
     if (source.cueStartMs == null || source.cueEndMs == null) return null;
-    const activeSpan = this.cueTrackerService?.getActiveSpan();
     const neighbours = (activeSpan && this.cueTrackerService)
       ? this.cueTrackerService.getNeighbours(activeSpan.startMs)
       : { prev: null, next: null };
@@ -137,9 +147,10 @@ export class CaptureService {
     contextText: string,
     anchorRect: CapturePrefill["anchorRect"],
   ): void {
-    const source = this.buildSource();
+    const activeSpan = this.cueTrackerService?.getActiveSpan() ?? null;
+    const source = this.buildSource(activeSpan);
     const cueTimecodeLabel = source.cueStartMs != null ? formatCueTimecode(source.cueStartMs) : null;
-    const segmentSeed = this.buildSegmentSeed(source);
+    const segmentSeed = this.buildSegmentSeed(source, activeSpan);
 
     this.surface.open(
       {

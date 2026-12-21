@@ -35,6 +35,16 @@ export class CueTrackerService {
   // Ordered: oldest first, current cue (endMs possibly still null) last.
   private sequence: SequenceEntry[] = [];
   private readonly maxHistory = 20;
+  // T-08/T-09 fix: a seek (the operator scrubbing, or `add next`/`add prev`
+  // themselves seeking during a take) moves the video clock far more — or
+  // far less — than real time could explain between two samples. Cues
+  // recorded on the far side of a seek are not temporally adjacent to
+  // whatever plays after it, so bridging them as "prev"/"next" produced the
+  // reported +67.8s jump. Any jump bigger than this tolerance drops the
+  // history instead of trusting it across the discontinuity.
+  private readonly seekJumpToleranceMs = 2000;
+  private lastSampleVideoMs: number | null = null;
+  private lastSampleWallMs: number | null = null;
 
   constructor(
     private readonly siteAdapter: ISiteAdapter,
@@ -52,6 +62,8 @@ export class CueTrackerService {
     this.observer?.disconnect();
     this.observer = null;
     this.sequence = [];
+    this.lastSampleVideoMs = null;
+    this.lastSampleWallMs = null;
   }
 
   private readVisibleCueText(): string {
@@ -65,6 +77,22 @@ export class CueTrackerService {
   private sample(): void {
     const nowMs = this.videoController.currentTimeMs;
     if (nowMs == null) return;
+
+    const wallMs = Date.now();
+    if (this.lastSampleVideoMs != null && this.lastSampleWallMs != null) {
+      const videoDeltaMs = nowMs - this.lastSampleVideoMs;
+      const wallDeltaMs = wallMs - this.lastSampleWallMs;
+      // Normal playback advances video time by roughly wall-clock time (0 if
+      // paused). A seek — forward or backward — breaks that relationship.
+      // Treat the history as stale rather than stitch a "neighbour" across
+      // content that was never actually adjacent.
+      if (Math.abs(videoDeltaMs - wallDeltaMs) > this.seekJumpToleranceMs) {
+        this.sequence = [];
+      }
+    }
+    this.lastSampleVideoMs = nowMs;
+    this.lastSampleWallMs = wallMs;
+
     const text = this.readVisibleCueText();
     const current = this.sequence[this.sequence.length - 1] ?? null;
 
@@ -109,10 +137,21 @@ export class CueTrackerService {
   public getNeighbours(startMs: number): { prev: TrackedCue | null; next: TrackedCue | null } {
     const idx = this.sequence.findIndex((c) => c.startMs === startMs);
     if (idx === -1) return { prev: null, next: null };
+    const current = this.sequence[idx];
     const prevRaw = idx > 0 ? this.sequence[idx - 1] : null;
     const nextRaw = idx < this.sequence.length - 1 ? this.sequence[idx + 1] : null;
     const toTracked = (c: SequenceEntry | null): TrackedCue | null =>
       c && c.endMs != null ? { text: c.text, startMs: c.startMs, endMs: c.endMs } : null;
-    return { prev: toTracked(prevRaw), next: toTracked(nextRaw) };
+    // T-08/T-09 fix: a neighbour is only trustworthy if it is actually
+    // adjacent in time to the current cue — "prev" must end at or before
+    // the current cue starts, "next" must start at or after the current
+    // cue ends. Anything else is a stale/mismatched record (e.g. a seek the
+    // discontinuity guard in `sample()` didn't catch) and must never be
+    // surfaced — this is what made `add prev` able to invert in < out.
+    const prev = toTracked(prevRaw);
+    const next = toTracked(nextRaw);
+    const validPrev = prev && prev.endMs <= current.startMs ? prev : null;
+    const validNext = next && current.endMs != null && next.startMs >= current.endMs ? next : null;
+    return { prev: validPrev, next: validNext };
   }
 }

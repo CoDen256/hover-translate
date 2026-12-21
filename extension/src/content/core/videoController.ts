@@ -165,7 +165,16 @@ export class VideoController {
       boxShadow: "inset 0 0 0 1px rgba(88,195,217,0.85)",
       borderRadius: "2px",
     } satisfies Partial<CSSStyleDeclaration>);
-    document.body.appendChild(mark);
+    // T-03 fix: appending unconditionally to `document.body` put the mark
+    // nowhere the operator could see it whenever the player was in
+    // fullscreen — a fullscreen element (and the video almost always is one
+    // on YouTube) is promoted to the browser's top layer, which renders
+    // above the rest of the document regardless of z-index, so a marker
+    // left in `document.body` sat hidden underneath it. The capture
+    // surface itself already uses this same fallback (see `open()`); the
+    // mark must follow it so the two are never in different layers.
+    const container = document.fullscreenElement ?? document.body;
+    container.appendChild(mark);
     this.spanMarkEl = mark;
   }
 

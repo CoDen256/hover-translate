@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * segment-recording task 2.2/2.4: "restore must run on every exit path
- * including throw and cancel; prove it with a forced failure, not by
- * inspection." This proves the CANCEL path specifically: a cancel must
- * resolve startSegmentRecording immediately (not after the full requested
- * duration) and must discard the take — never the pill's "stop and save"
- * (offscreen's stopTabRecording), which would keep a half-recorded clip.
+ * segment-recording fix-loop-round-1 (bug 3): arming and stopping a segment
+ * take are now two separate messages (`armSegmentRecording` /
+ * `stopSegmentRecording`) instead of one `startSegmentRecording` that waited
+ * out the whole span internally — the content script now owns the
+ * cancellable wait and only seeks/plays once arming is confirmed, so no
+ * offscreen-document setup latency ever lands inside the recorded window.
+ * These tests cover the background half of that split: arming starts the
+ * offscreen recorder and claims the tab; cancelling discards rather than
+ * stopping (never the pill's "stop and save" semantics); the pill and a
+ * segment take still refuse each other.
  */
 function installChromeStub(sendMessage: ReturnType<typeof vi.fn>) {
   (globalThis as unknown as { chrome: unknown }).chrome = {
@@ -30,8 +34,46 @@ function installChromeStub(sendMessage: ReturnType<typeof vi.fn>) {
   };
 }
 
-describe("TabAudioRecorderService.startSegmentRecording cancellation", () => {
-  it("resolves immediately on cancel, discarding rather than stopping the take", async () => {
+describe("TabAudioRecorderService segment recording", () => {
+  it("arms the offscreen recorder and claims the tab", async () => {
+    const sendMessage = vi.fn((message: { action?: string }) => {
+      if (message.action === "startTabRecording") return Promise.resolve({ success: true });
+      return Promise.resolve({});
+    });
+    installChromeStub(sendMessage);
+
+    const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
+    const service = new TabAudioRecorderService();
+    const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
+
+    const result = await service.armSegmentRecording(tab, false);
+    expect(result.success).toBe(true);
+    expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ action: "startTabRecording" }));
+
+    // Arming again while already armed must refuse — only one offscreen
+    // MediaRecorder exists.
+    const second = await service.armSegmentRecording(tab, false);
+    expect(second.success).toBe(false);
+  });
+
+  it("stops an armed take and returns the finished clip", async () => {
+    const sendMessage = vi.fn((message: { action?: string }) => {
+      if (message.action === "startTabRecording") return Promise.resolve({ success: true });
+      if (message.action === "stopTabRecording") return Promise.resolve({ success: true, id: "x", durationMs: 4300 });
+      return Promise.resolve({});
+    });
+    installChromeStub(sendMessage);
+
+    const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
+    const service = new TabAudioRecorderService();
+    const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
+
+    await service.armSegmentRecording(tab, false);
+    const result = await service.stopSegmentRecording(tab);
+    expect(result).toEqual({ success: true, id: "x", durationMs: 4300 });
+  });
+
+  it("cancel discards rather than stopping the take, and is a no-op with nothing armed", async () => {
     const sendMessage = vi.fn((message: { action?: string }) => {
       if (message.action === "startTabRecording") return Promise.resolve({ success: true });
       if (message.action === "discardTabRecording") return Promise.resolve({ success: true });
@@ -42,27 +84,19 @@ describe("TabAudioRecorderService.startSegmentRecording cancellation", () => {
 
     const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
     const service = new TabAudioRecorderService();
-
     const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
-    const startedAt = Date.now();
-    const runPromise = service.startSegmentRecording(tab, 60_000, false);
 
-    // Cancel almost immediately — well before the 60s requested duration.
-    // A short real delay (rather than a microtask tick) gives the several
-    // awaited setup steps (ensureOffscreenDocument, getMediaStreamIdAsync,
-    // the startTabRecording round trip) room to actually reach the
-    // cancellable wait before cancel() is called.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await service.armSegmentRecording(tab, false);
     const cancelResult = await service.cancelSegmentRecording();
     expect(cancelResult.success).toBe(true);
-
-    const result = await runPromise;
-    const elapsed = Date.now() - startedAt;
-
-    expect(result).toEqual({ success: false, cancelled: true });
-    expect(elapsed).toBeLessThan(5000);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ action: "discardTabRecording" }));
     expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ action: "stopTabRecording" }));
+
+    // Nothing armed anymore — a second cancel must not touch offscreen at all.
+    sendMessage.mockClear();
+    const secondCancel = await service.cancelSegmentRecording();
+    expect(secondCancel.success).toBe(true);
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 
   it("refuses a segment take while the free-running pill is recording this tab", async () => {
@@ -77,7 +111,7 @@ describe("TabAudioRecorderService.startSegmentRecording cancellation", () => {
     (service as unknown as { recordingTabId: number | null }).recordingTabId = 1;
 
     const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
-    const result = await service.startSegmentRecording(tab, 1000, false);
+    const result = await service.armSegmentRecording(tab, false);
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/pill/i);
   });

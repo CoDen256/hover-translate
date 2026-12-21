@@ -26,8 +26,16 @@ export interface SegmentRecordingHandle {
 }
 
 /**
- * segment-recording task 2.2 — the driver: capture player state → seek →
- * play → record (bounded, in the background/offscreen) → stop → restore.
+ * segment-recording task 2.2 — the driver: arm the recorder → capture
+ * player state → seek → play → wait out the span → stop → restore.
+ *
+ * bug 3 fix: arming happens BEFORE the seek now (it used to be the other
+ * way round — seek+play, then a round-trip to the background that could
+ * create a whole offscreen document before the recorder actually started,
+ * losing the first slice of every take to that setup latency). Arming
+ * first means there is no setup latency left inside the recorded window at
+ * all, so there's nothing for the trim-bar math to compensate for.
+ *
  * The restore runs in a `finally` so it fires on every exit path — success,
  * a refused/failed take, and an explicit cancel alike (S4).
  */
@@ -36,31 +44,62 @@ export class SegmentRecordingService {
 
   public run(params: SegmentRecordingParams): SegmentRecordingHandle {
     const totalMs = Math.max(0, params.spanEndMs - params.spanStartMs);
-    const startedAt = Date.now();
+    // Overwritten once the take actually starts playing (below) — the
+    // progress UI should count from when the recorded window began, not
+    // from when arming was requested.
+    let startedAt = Date.now();
     const saved = params.restorePosition ? this.videoController.capturePlaybackState() : null;
 
     let cancelRequested = false;
+    let cancelWait: (() => void) | null = null;
     const cancel = () => {
       cancelRequested = true;
-      chrome.runtime.sendMessage({ action: "cancelSegmentRecording" }).catch(() => undefined);
+      cancelWait?.();
     };
 
     const outcome: Promise<SegmentRecordingOutcome> = (async () => {
       try {
+        const armResponse = await chrome.runtime.sendMessage({
+          action: "armSegmentRecording",
+          mute: params.mute,
+        }) as { success: boolean; error?: string };
+
+        if (!armResponse?.success) {
+          return { success: false, error: armResponse?.error ?? "recording failed" };
+        }
+        if (cancelRequested) {
+          await chrome.runtime.sendMessage({ action: "cancelSegmentRecording" }).catch(() => undefined);
+          return { success: false, cancelled: true };
+        }
+
+        // The recorder is confirmed armed — NOW seek/play, so nothing
+        // between "armed" and "playing the span" can eat into the take.
+        startedAt = Date.now();
         this.videoController.seekTo(params.spanStartMs / 1000);
         await this.videoController.play();
 
-        const response = await chrome.runtime.sendMessage({
-          action: "startSegmentRecording",
-          durationMs: totalMs,
-          mute: params.mute,
-        }) as { success: boolean; id?: string; durationMs?: number; error?: string; cancelled?: boolean };
+        // Cancellable wait: a cancel mid-take resolves this immediately
+        // rather than after the full duration (task 2.4).
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, totalMs);
+          cancelWait = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        cancelWait = null;
 
-        if (cancelRequested && !response?.success) {
+        if (cancelRequested) {
+          await chrome.runtime.sendMessage({ action: "cancelSegmentRecording" }).catch(() => undefined);
           return { success: false, cancelled: true };
         }
+
+        const response = await chrome.runtime.sendMessage({
+          action: "stopSegmentRecording",
+        }) as { success: boolean; id?: string; durationMs?: number; error?: string };
+
         if (!response?.success) {
-          return { success: false, error: response?.error ?? "recording failed", cancelled: !!response?.cancelled };
+          return { success: false, error: response?.error ?? "recording failed" };
         }
         return { success: true, audioOutboxId: response.id, recordedDurationMs: response.durationMs };
       } catch (error) {
@@ -71,6 +110,11 @@ export class SegmentRecordingService {
       }
     })();
 
-    return { startedAt, totalMs, cancel, outcome };
+    return {
+      get startedAt() { return startedAt; },
+      totalMs,
+      cancel,
+      outcome,
+    };
   }
 }
