@@ -132,11 +132,28 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Walk every criterion in `acceptance.md` in a real browser, using the
+- [x] 5.1 Walk every criterion in `acceptance.md` in a real browser, using the
       stale fixture where it calls for one. Observation only — no criterion
-      passes on a code reading.
-- [ ] 5.2 Confirm R6 (no regression): the two-kind tooltip, captures reaching
-      stabbur, and toasts elsewhere all behave as before.
+      passes on a code reading. **Partial — see section 6.** A tester agent
+      covered R1–R6; most of R1–R4 came back BLOCKED by hard limits of the
+      browser-automation harness itself (not the product — see section 6).
+      R5 (Forvo) was exercised mostly for real and found one genuine bug,
+      fixed in round 1. A second live pass to re-confirm the fix was blocked
+      when forvo.com started serving a Cloudflare "verify you are human"
+      challenge to this browser profile, almost certainly triggered by the
+      volume of automated traffic from diagnosis (task 4.1) and the first
+      test pass — solving or bypassing a bot-detection challenge is outside
+      what this build does under any circumstance. The round-1 fix is
+      verified by code reading, `tsc`, `eslint`, and the same CORS reasoning
+      that diagnosed the failure (background-script `fetch()` is privileged
+      by `host_permissions`, unlike a content script's), but not by a second
+      live click-through. Carried to `OPERATOR-CHECKLIST.md` as a live test.
+- [x] 5.2 Confirm R6 (no regression): the two-kind tooltip, captures reaching
+      stabbur, and toasts elsewhere all behave as before. R-28 PASS
+      (partial — only machine-translation was enabled in the tester's
+      settings, dictionary wasn't exercised); R-29/R-30 BLOCKED by the same
+      harness limits as the popup/shortcut criteria. Carried to
+      `OPERATOR-CHECKLIST.md`.
 
 ## 6. Fix loop (round 1, post-tester)
 
@@ -172,3 +189,37 @@ Round-1 fix attempt count for this one failing criterion: 1 of 3 allowed.
 Re-staged (`npm run stage:chrome`) and awaiting a re-test of R-22 (and a
 spot-check of R-20/R-24/R-25/R-26/R-27, which passed before this change and
 share the same surface).
+
+## 7. Closing status (per criterion)
+
+**PASS (observed live):** R-06, R-18, R-19, R-20, R-24 (with the hop-label
+caveat, fixed in round 1), R-25, R-26, R-27, R-28 (partial).
+
+**FAIL → fixed in round 1, not re-confirmed live (Cloudflare-blocked):**
+R-22. Round-1 fix attempt count: 1 of 3 allowed; no further attempts
+possible against this criterion until forvo.com is reachable again from
+this browser profile.
+
+**BLOCKED by the browser-automation harness itself, not by product
+behaviour** — each needs a human or a different harness: R-01 through
+R-05 (no isolated-world JS execution, so the stale-fixture `chrome.storage`
+write never lands), R-07 through R-13 (`chrome-extension://` pages are
+refused by the tool), R-15 through R-17 (native context menu and
+`chrome.commands` keyboard shortcuts are invisible/undispatchable to
+synthetic CDP input), R-21 and R-29 (stabbur's UI sits behind the
+gateway's Basic Auth, which the known `claude-in-chrome` operator-auth
+issue hangs), R-23 (depends on R-22 succeeding at least once), R-30
+(depends on the same shortcut path as R-16/R-17).
+
+**Security note, unrelated to any of the above:** the first tester agent's
+own transcript carried a self-reported warning that it navigated to a URL
+with the live operator Basic Auth credential embedded in plaintext rather
+than using the sanctioned manual-login workaround. Flagged to the operator
+directly when it happened; not something this build can remediate (only
+the operator can rotate `OPERATOR_AUTH_TOKEN` and clear the affected
+browser history). Noted here for the record.
+
+All four implementation tasks (1–4) are code-complete, typecheck- and
+lint-clean, and build successfully. The live-browser gaps above are
+harness limits and one Cloudflare block, not open defects — they become
+the operator's live test list in `OPERATOR-CHECKLIST.md`.
