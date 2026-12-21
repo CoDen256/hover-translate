@@ -558,6 +558,24 @@ export class InlineCaptureSurfaceService {
       progressInterval = null;
     };
 
+    // T-21 fix (bug A): the done-state preview player. The content script
+    // cannot read the recorded blob out of IndexedDB itself (it runs in the
+    // PAGE's origin, not the extension's — only background/offscreen share
+    // that origin), so the bytes are fetched once via `getSegmentRecordingClip`
+    // and played back on a plain `<audio>` element, manually clamped to the
+    // current trim SELECTION (not the whole padded clip) rather than
+    // trimmed into a sub-clip — simpler and exactly as correct per the task.
+    let previewAudioEl: HTMLAudioElement | null = null;
+    let previewObjectUrl: string | null = null;
+    const disposePreview = () => {
+      previewAudioEl?.pause();
+      previewAudioEl = null;
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+    };
+
     const hardCapMs = () => settings.hardCapSeconds * 1000;
     const takeCostMs = () => Math.max(0, outMs - inMs) + padBeforeMs + padAfterMs;
 
@@ -645,6 +663,7 @@ export class InlineCaptureSurfaceService {
 
     const renderIdle = () => {
       clearProgressInterval();
+      disposePreview();
       root.innerHTML = "";
       root.className = "ns-seg";
       blockSpecs.length = 0;
@@ -859,6 +878,7 @@ export class InlineCaptureSurfaceService {
 
     const renderRecording = (handle: SegmentRecordingHandle) => {
       clearProgressInterval();
+      disposePreview();
       root.innerHTML = "";
       root.className = "ns-seg ns-seg--armed";
 
@@ -912,6 +932,7 @@ export class InlineCaptureSurfaceService {
 
     const renderDone = (s: Extract<PanelState, { kind: "done" }>) => {
       clearProgressInterval();
+      disposePreview();
       videoController.clearSpanMark();
       root.innerHTML = "";
       root.className = "ns-seg ns-seg--done";
@@ -996,6 +1017,77 @@ export class InlineCaptureSurfaceService {
 
       refreshSelection();
 
+      // T-21 fix (bug A): there was no playback control anywhere in this
+      // done/trim-bar state — "Play the selection" must play exactly
+      // [selStartMs, selEndMs], not the whole padded clip, matching what
+      // the send control (and T-25/T-27 downstream) state as the final
+      // duration. A plain `<audio>` element over the FULL recorded clip,
+      // manually clamped by `currentTime`/`timeupdate` to the live
+      // selection, rather than cutting a sub-clip up front — the selection
+      // can still move (drag, Snap to cue) after playback starts, and
+      // re-reading `s.selStartMs`/`s.selEndMs` on every tick means a drag
+      // mid-playback is honoured immediately rather than stale.
+      const playRow = document.createElement("div");
+      playRow.className = "ns-minibtns";
+      const playBtn = document.createElement("button");
+      playBtn.type = "button";
+      playBtn.className = "ns-mini ns-seg__play";
+      playBtn.textContent = "▶ Play selection";
+      let previewLoading = false;
+      const setPreviewError = (msg: string) => {
+        playBtn.disabled = false;
+        playBtn.textContent = "▶ Play selection";
+        playBtn.title = msg;
+      };
+      playBtn.addEventListener("click", async () => {
+        if (previewLoading) return;
+        if (!previewAudioEl) {
+          previewLoading = true;
+          playBtn.disabled = true;
+          playBtn.textContent = "Loading…";
+          try {
+            const resp = await chrome.runtime.sendMessage({
+              action: "getSegmentRecordingClip",
+              id: s.audioOutboxId,
+            }) as { success?: boolean; bytes?: ArrayBuffer; mimeType?: string; error?: string } | undefined;
+            if (!resp?.success || !resp.bytes) throw new Error(resp?.error ?? "preview unavailable");
+            const blob = new Blob([resp.bytes], { type: resp.mimeType || "audio/webm" });
+            previewObjectUrl = URL.createObjectURL(blob);
+            const audio = new Audio(previewObjectUrl);
+            audio.addEventListener("timeupdate", () => {
+              if (audio.currentTime * 1000 >= s.selEndMs) audio.pause();
+            });
+            audio.addEventListener("pause", () => { playBtn.textContent = "▶ Play selection"; });
+            audio.addEventListener("ended", () => { playBtn.textContent = "▶ Play selection"; });
+            previewAudioEl = audio;
+          } catch (error) {
+            previewLoading = false;
+            setPreviewError(error instanceof Error ? error.message : "preview unavailable");
+            return;
+          }
+          previewLoading = false;
+          playBtn.disabled = false;
+        }
+        const audio = previewAudioEl;
+        if (!audio) return;
+        if (audio.paused) {
+          // Restart from the selection start whenever we've drifted
+          // outside the current [selStartMs, selEndMs) — a fresh play, the
+          // boundary pause above, or the operator having dragged the
+          // selection since the last take.
+          const currentMs = audio.currentTime * 1000;
+          if (currentMs < s.selStartMs || currentMs >= s.selEndMs) {
+            audio.currentTime = s.selStartMs / 1000;
+          }
+          audio.play().catch((error) => setPreviewError(error instanceof Error ? error.message : "playback failed"));
+          playBtn.textContent = "⏸ Pause";
+        } else {
+          audio.pause();
+        }
+      });
+      playRow.appendChild(playBtn);
+      root.appendChild(playRow);
+
       const row = document.createElement("div");
       row.className = "ns-minibtns";
       const snapBtn = document.createElement("button");
@@ -1027,6 +1119,7 @@ export class InlineCaptureSurfaceService {
 
     const renderFail = (message: string) => {
       clearProgressInterval();
+      disposePreview();
       videoController.clearSpanMark();
       root.innerHTML = "";
       root.className = "ns-seg ns-seg--fail";
@@ -1098,6 +1191,7 @@ export class InlineCaptureSurfaceService {
       root,
       dispose: () => {
         clearProgressInterval();
+        disposePreview();
         videoController.clearSpanMark();
         if (panelState.kind === "recording") panelState.handle.cancel();
       },

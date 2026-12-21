@@ -94,6 +94,19 @@ export class TabAudioRecorderService {
         .then(sendResponse);
       return true;
     }
+    // segment-recording fix-loop-round-2 (T-21): relays the recorded clip's
+    // bytes back to the content-script panel for a play-the-selection
+    // preview, same relay shape as trimSegmentRecording above.
+    if (message?.action === "getSegmentRecordingClip") {
+      const { id } = message as { id?: string };
+      if (!id) {
+        sendResponse({ success: false, error: "no recording id" });
+        return true;
+      }
+      chrome.runtime.sendMessage({ target: "offscreen", action: "getAudioOutboxEntryBytes", id })
+        .then(sendResponse);
+      return true;
+    }
     return undefined;
   };
 

@@ -182,6 +182,27 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
     return true;
   }
 
+  // segment-recording fix-loop-round-2 (T-21 bug A): the content-script
+  // panel cannot read IndexedDB itself (it runs in the PAGE's origin, not
+  // the extension's — only background/offscreen share that origin), so a
+  // one-off preview needs its bytes relayed over messaging. A single take
+  // is bounded by `segmentRecording.hardCapSeconds` (seconds, not minutes)
+  // so transferring it once for a play button is the "simpler and correct"
+  // option the task called out, unlike the per-chunk round-trip the
+  // comment above rules out for every recorded second.
+  if (message.action === "getAudioOutboxEntryBytes" && message.id) {
+    (async () => {
+      const entry = await audioOutboxService.get(message.id as string);
+      if (!entry) {
+        sendResponse({ success: false, error: "recording not found" });
+        return;
+      }
+      const bytes = await entry.audio.arrayBuffer();
+      sendResponse({ success: true, bytes, mimeType: entry.audio.type || "audio/webm", durationMs: entry.durationMs });
+    })().catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
+    return true;
+  }
+
   // segment-recording 4.1: trims an already-persisted entry to the
   // operator's selection and overwrites it in place — the outbox keeps
   // exactly one entry per take, never an untrimmed one left behind.

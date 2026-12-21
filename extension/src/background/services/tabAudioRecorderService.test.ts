@@ -115,4 +115,57 @@ describe("TabAudioRecorderService segment recording", () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/pill/i);
   });
+
+  // T-21 fix (bug A): the content-script panel's play-the-selection control
+  // fetches the recorded clip's bytes through this background relay (it
+  // cannot reach IndexedDB in the offscreen document's origin itself).
+  it("relays getSegmentRecordingClip to the offscreen document", async () => {
+    const sendMessage = vi.fn((message: { action?: string; target?: string }) => {
+      if (message.target === "offscreen" && message.action === "getAudioOutboxEntryBytes") {
+        return Promise.resolve({ success: true, bytes: new ArrayBuffer(4), mimeType: "audio/webm", durationMs: 500 });
+      }
+      return Promise.resolve({});
+    });
+    installChromeStub(sendMessage);
+
+    const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
+    const service = new TabAudioRecorderService();
+    const handleMessage = (service as unknown as {
+      handleMessage: (
+        message: { action?: string; id?: string },
+        sender: chrome.runtime.MessageSender,
+        sendResponse: (response?: unknown) => void,
+      ) => boolean | undefined;
+    }).handleMessage;
+
+    const sendResponse = vi.fn();
+    const handled = handleMessage({ action: "getSegmentRecordingClip", id: "clip-1" }, {}, sendResponse);
+    expect(handled).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ target: "offscreen", action: "getAudioOutboxEntryBytes", id: "clip-1" }),
+    );
+    expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: true, durationMs: 500 }));
+  });
+
+  it("refuses getSegmentRecordingClip with no id, without touching offscreen", async () => {
+    const sendMessage = vi.fn(() => Promise.resolve({}));
+    installChromeStub(sendMessage);
+
+    const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
+    const service = new TabAudioRecorderService();
+    const handleMessage = (service as unknown as {
+      handleMessage: (
+        message: { action?: string },
+        sender: chrome.runtime.MessageSender,
+        sendResponse: (response?: unknown) => void,
+      ) => boolean | undefined;
+    }).handleMessage;
+
+    const sendResponse = vi.fn();
+    handleMessage({ action: "getSegmentRecordingClip" }, {}, sendResponse);
+    expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
 });
