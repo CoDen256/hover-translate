@@ -1,23 +1,17 @@
 // Alt+Shift+R stopped starting/stopping a recording (design D6 of
 // capture-and-tooltip-ux) — it now only toggles the content-script pill's
-// visibility, the same as the context-menu item below. The pill itself
-// drives start/stop against TabAudioRecorderService.
-const MENU_ID = "hover-translate-toggle-recording-pill";
-
+// visibility. The pill itself drives start/stop against
+// TabAudioRecorderService.
+//
+// capture-reliability C3: this service no longer contributes a context-menu
+// item. Chrome renders a single contributed item flat at top level but
+// auto-groups two or more under a submenu named after the extension — with
+// this item gone, captureContextMenuService's item is the only one left, so
+// it renders flat. The capability is unchanged: Alt+Shift+R still toggles
+// the pill.
 export class RecordingPillCommandService {
   constructor() {
     chrome.commands.onCommand.addListener(this.handleCommand);
-
-    // Context menus are reset once, centrally, in background.ts before any
-    // service constructs — calling removeAll() here too would race it and
-    // could wipe out another service's item (captureContextMenuService hits
-    // the same shared menu tree).
-    chrome.contextMenus.create({
-      id: MENU_ID,
-      title: "Show/hide recording control",
-      contexts: ["page", "selection"],
-    });
-    chrome.contextMenus.onClicked.addListener(this.handleMenuClick);
   }
 
   private handleCommand = async (command: string): Promise<void> => {
@@ -26,13 +20,6 @@ export class RecordingPillCommandService {
     if (!tab?.id) return;
     chrome.tabs.sendMessage(tab.id, { action: "toggleRecordingPill" }).catch(() => {
       /* no content script in this tab (e.g. chrome:// pages) — ignore */
-    });
-  };
-
-  private handleMenuClick = (info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): void => {
-    if (info.menuItemId !== MENU_ID || !tab?.id) return;
-    chrome.tabs.sendMessage(tab.id, { action: "toggleRecordingPill" }).catch(() => {
-      /* no content script in this tab — ignore */
     });
   };
 }

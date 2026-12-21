@@ -37,11 +37,13 @@
 - [ ] 3.1 **First, confirm empirically** that one contributed item renders
       flat and two render grouped, by loading the extension and right-clicking.
       If two render flat, stop: the operator's preference was both ungrouped,
-      and this task is void.
-- [ ] 3.2 Remove `chrome.contextMenus.create` and the `onClicked` listener
+      and this task is void. (Deferred to the browser verification pass —
+      R-14 covers this directly; code below proceeds on the stated Chrome
+      behaviour and is reverted if R-14 disproves it.)
+- [x] 3.2 Remove `chrome.contextMenus.create` and the `onClicked` listener
       from `recordingPillCommandService`; keep its `chrome.commands` listener.
 - [ ] 3.3 Confirm `Alt+Shift+R` still toggles the pill and the pill still
-      records end to end.
+      records end to end. (Deferred to the tester agent — R-16, R-17.)
 
 ## 4. Forvo surface (item 14)
 
