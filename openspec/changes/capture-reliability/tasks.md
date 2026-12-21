@@ -137,3 +137,38 @@
       passes on a code reading.
 - [ ] 5.2 Confirm R6 (no regression): the two-kind tooltip, captures reaching
       stabbur, and toasts elsewhere all behave as before.
+
+## 6. Fix loop (round 1, post-tester)
+
+Tester agent ran R-01 through R-30 against a real browser. Most of R1–R4
+came back BLOCKED by the browser-automation tool itself (no isolated-world
+JS execution, no `chrome-extension://` access, no native context-menu/
+keyboard-shortcut dispatch) — not product failures; those criteria need a
+human or a different harness. R5 (Forvo) tested mostly for real and found
+one genuine bug:
+
+- **R-22 FAIL → fixed.** `ForvoAudioSurfaceService.runSend()` called
+  `fetch(audioUrl)` directly from the content script. A content script's
+  `fetch()` is bound by the same CORS rules as any page script and cannot
+  reach Forvo's CDN cross-origin — every send failed with
+  `net::ERR_FAILED CORS (MissingAllowOriginHeader)`, always attributed to
+  "stabbur did not take it" regardless of which hop actually failed, since
+  a thrown CORS fetch error is not a `ForvoFetchError` (that class was only
+  ever thrown for a non-ok HTTP response, never for the fetch call itself
+  failing). Fixed by moving both hops (fetch from Forvo, upload to stabbur)
+  into a new background service, `ForvoAudioSendService` — the background
+  service worker's `fetch()` is privileged by `host_permissions` and is not
+  subject to page CORS rules. The content script now sends one runtime
+  message and gets back `{ok:true, sha256}` or `{ok:false, hop, message}`,
+  so the two failure families stay distinguishable by construction rather
+  than by exception type.
+- **Bug found alongside, same area, fixed in the same pass:** `runSend()`
+  was also called unconditionally right after building the surface — an
+  unintended auto-send on open, not gated behind the "Send to stabbur"
+  button press as the design and mockup require. Removed the stray call;
+  `runSend` now only ever fires from the button's click listener.
+
+Round-1 fix attempt count for this one failing criterion: 1 of 3 allowed.
+Re-staged (`npm run stage:chrome`) and awaiting a re-test of R-22 (and a
+spot-check of R-20/R-24/R-25/R-26/R-27, which passed before this change and
+share the same surface).

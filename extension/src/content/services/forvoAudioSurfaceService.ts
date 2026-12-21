@@ -1,8 +1,7 @@
 import noteSurfaceCss from "../../common/ui/noteSurface/noteSurface.css?raw";
 import { FORVO_AUDIO_SURFACE_HOST_ATTR } from "../consts/consts.ts";
 import { ForvoAudioResolution } from "../../common/adapters/ForvoSiteAdapter.ts";
-import { StabburClient } from "../../common/services/StabburClient.ts";
-import { StabburNotConfiguredError } from "../../common/types/stabbur.ts";
+import { ForvoSendFailure, ForvoSendResult } from "../../common/types/forvoSend.ts";
 
 const COPY_CONFIRMATION_MS = 2200;
 
@@ -16,7 +15,6 @@ const FORVO_NS_W = "332px";
 export class ForvoAudioSurfaceService {
   private host: HTMLDivElement | null = null;
   private sendAbortController: AbortController | null = null;
-  private stabburClient = new StabburClient();
   private escapeKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
   private outsideClickHandler: ((event: MouseEvent) => void) | null = null;
   private scrollHandler: (() => void) | null = null;
@@ -165,6 +163,13 @@ export class ForvoAudioSurfaceService {
       sendBtn.innerHTML = label;
     };
 
+    // The actual network work (fetch from Forvo, upload to stabbur) runs in
+    // the background service worker, not here: a content script's fetch()
+    // is bound by the same CORS rules as any page script and cannot reach
+    // Forvo's CDN cross-origin, where the background's fetch is privileged
+    // by `host_permissions`. `ForvoAudioSendService` does both hops and
+    // reports back which one failed, so the two failure families stay
+    // distinguishable here rather than collapsing into one guess.
     const runSend = () => {
       this.sendAbortController?.abort();
       const abortController = new AbortController();
@@ -175,19 +180,10 @@ export class ForvoAudioSurfaceService {
       outcomeHost.replaceChildren();
       setStatus("Fetching the mp3 from Forvo…");
 
-      fetch(audioUrl, { signal: abortController.signal })
-        .then((response) => {
-          if (abortController.signal.aborted) return null;
-          if (!response.ok) {
-            throw new ForvoFetchError(`GET ${new URL(audioUrl).hostname} → ${response.status}`);
-          }
-          return response.blob();
-        })
-        .then((blob) => {
-          if (abortController.signal.aborted || !blob) return;
-          setStatus("Uploading to stabbur…");
-          return this.stabburClient.uploadBlob(blob).then(({ sha256 }) => {
-            if (abortController.signal.aborted) return;
+      chrome.runtime.sendMessage({ action: "forvoSendAudioToStabbur", url: audioUrl })
+        .then((result: ForvoSendResult | ForvoSendFailure) => {
+          if (abortController.signal.aborted) return;
+          if (result.ok) {
             renderSendIdle("Send again");
             const outcome = document.createElement("div");
             outcome.className = "ns-out ns-out--ok";
@@ -203,6 +199,7 @@ export class ForvoAudioSurfaceService {
             // comes from stabbur's response and isn't shape-validated
             // (StabburClient.uploadBlob casts, doesn't check), same reason
             // the failure path below sets .textContent for `reason`.
+            const sha256 = result.sha256;
             (outcome.querySelector("code") as HTMLElement).textContent = sha256;
             outcomeHost.replaceChildren(outcome);
             const copyHashBtn = outcome.querySelector("button") as HTMLButtonElement;
@@ -210,17 +207,11 @@ export class ForvoAudioSurfaceService {
               navigator.clipboard.writeText(sha256).then(() => setStatus("Hash copied.", "ok"));
             });
             setStatus("Sent. The address is still copyable.", "ok");
-          });
-        })
-        .catch((error) => {
-          if (abortController.signal.aborted) return;
+            return;
+          }
+
           renderSendIdle("Retry");
-          const reason = error instanceof ForvoFetchError
-            ? error.message
-            : error instanceof StabburNotConfiguredError
-              ? "stabbur is not configured"
-              : (error as Error)?.message ?? "request failed";
-          const head = error instanceof ForvoFetchError ? "Forvo would not serve the file" : "stabbur did not take it";
+          const head = result.hop === "forvo" ? "Forvo would not serve the file" : "stabbur did not take it";
           const outcome = document.createElement("div");
           outcome.className = "ns-out ns-out--crit";
           outcome.innerHTML = `
@@ -231,14 +222,18 @@ export class ForvoAudioSurfaceService {
             <div class="ns-reason"></div>
             <p>Nothing was stored and nothing was queued. The address above is unaffected.</p>
           `;
-          (outcome.querySelector(".ns-reason") as HTMLElement).textContent = reason;
+          (outcome.querySelector(".ns-reason") as HTMLElement).textContent = result.message;
           outcomeHost.replaceChildren(outcome);
           setStatus("Send failed.", "crit");
+        })
+        .catch((error) => {
+          if (abortController.signal.aborted) return;
+          renderSendIdle("Retry");
+          setStatus((error as Error)?.message ?? "Send failed.", "crit");
         });
     };
 
     sendBtn.addEventListener("click", runSend);
-    runSend();
 
     this.finishOpen(host, popover, resolution.anchorRect);
   }
@@ -328,5 +323,3 @@ export class ForvoAudioSurfaceService {
     this.dismiss();
   }
 }
-
-class ForvoFetchError extends Error {}

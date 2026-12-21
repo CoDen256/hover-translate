@@ -9,6 +9,7 @@ import { QuickNoteCommandService } from "./services/quickNoteCommandService.ts";
 import { RecordingPillCommandService } from "./services/recordingPillCommandService.ts";
 import { PillVisibilityRegistryService } from "./services/pillVisibilityRegistryService.ts";
 import { ForvoAudioRequestWatcherService } from "./services/forvoAudioRequestWatcherService.ts";
+import { ForvoAudioSendService } from "./services/forvoAudioSendService.ts";
 
 function removeAllContextMenus(): Promise<void> {
   return new Promise((resolve) => chrome.contextMenus.removeAll(() => resolve()));
@@ -33,6 +34,7 @@ const main = async () => {
     new RecordingPillCommandService();
     new PillVisibilityRegistryService();
     new ForvoAudioRequestWatcherService();
+    new ForvoAudioSendService();
   } catch (error) {
     console.error(error);
   }
