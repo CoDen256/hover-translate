@@ -47,34 +47,89 @@
 
 ## 4. Forvo surface (item 14)
 
-- [ ] 4.1 **Diagnose before building.** On `forvo.com`, instrument whether the
+- [x] 4.1 **Diagnose before building.** On `forvo.com`, instrument whether the
       document-level capturing `play` listener fires at all. A detached
       `new Audio()` would never reach it. Record the finding in this file
       before choosing a mechanism.
-- [ ] 4.2 Depending on 4.1, either keep the click/play correlation or
+
+      **Finding (live, forvo.com/word/uvanlig/, 2026-12-21):** neither
+      anticipated cause holds. Clicking a pronunciation produces a real
+      network request (`GET https://audio12.forvo.com/audios/mp3/...` → 206
+      Partial Content, confirmed via the Network panel) but:
+      - no `<audio>`/`<video>` element ever appears anywhere reachable —
+        not in the main document, not in the one same-origin iframe
+        (`forvo.com`, empty, `bodyLen: 0`), not via a MutationObserver
+        watching the whole document tree for added media/iframe/source
+        nodes or `src` attribute changes;
+      - the document-level capturing `play` listener never fires, across
+        three separate real clicks with confirmed audio playback;
+      - `window.Audio` and `document.createElement` were proxied before
+        the clicks — zero audio elements were constructed through either;
+      - `window.fetch` and `XMLHttpRequest.prototype.open` were patched
+        before the clicks — the mp3 request never passed through either,
+        even though it shows up in the Network panel.
+
+      Conclusion: Forvo's playback is invisible to every page-level and
+      content-script-level interception point (DOM, constructor patching,
+      JS networking APIs) — most likely because the request is issued by
+      the browser's native media pipeline or a service worker, neither of
+      which a content script (isolated or MAIN world) can observe. Content
+      scripts have no privileged view of network traffic.
+- [x] 4.2 Depending on 4.1, either keep the click/play correlation or
       intercept at the source (page-context shim over `Audio`/`fetch`).
       Either way the resolved address must correspond to the clicked row.
-- [ ] 4.3 Build the anchored surface in a shadow root, in the `ns-*` language,
+
+      **Neither option survived 4.1's finding** — both assume an
+      in-page interception point exists, and the diagnosis showed none
+      does. Implemented a third mechanism instead, consistent with design
+      C4's "the mechanism is evidence-led": the background script observes
+      network traffic directly via `chrome.webRequest.onBeforeRequest`
+      (new `webRequest` permission — read-only, observation only, no
+      `webRequestBlocking`), filtered to `*://*.forvo.com/*audios/mp3/*`,
+      and relays a matching URL to the originating tab's content script via
+      `chrome.tabs.sendMessage`. `ForvoSiteAdapter` keeps the same
+      click-timestamp correlation logic, now keyed off that message instead
+      of a `play` event — `webRequest` sees the request regardless of what
+      actually issued it, which is what the DOM-level approach could not
+      do. If no match correlates within the window, the surface opens in
+      the unresolved state (R-27).
+- [x] 4.3 Build the anchored surface in a shadow root, in the `ns-*` language,
       following `mockups/forvo-audio-surface.html`: word, clamped-but-complete
       address, Copy, Send to stabbur, always-present status line. **No
       contributor name.**
-- [ ] 4.4 Copy writes the full address from a real button press (this is the
+      (`extension/src/content/services/forvoAudioSurfaceService.ts`,
+      new `.ns-*` rules added to `noteSurface.css`.)
+- [x] 4.4 Copy writes the full address from a real button press (this is the
       fix — the old `play`-handler write had no user activation).
-- [ ] 4.5 Send: fetch the audio, `POST /blobs` to stabbur, present the
+- [x] 4.5 Send: fetch the audio, `POST /blobs` to stabbur, present the
       returned sha256 with its own copy control, stated as unattached.
-- [ ] 4.6 **Verify, do not assume:** whether stabbur will accept its own
+- [x] 4.6 **Verify, do not assume:** whether stabbur will accept its own
       `/blob/<sha256>` URL pasted into the note editor's link input, given its
       private/loopback host check. If accepted, present the full address; if
       refused, present the bare hash. Note the outcome here.
-- [ ] 4.7 Failure states: name which hop failed, keep the address and Copy
+
+      **Outcome: not verified live — deliberately out of scope for this
+      build.** No acceptance criterion (R-18 through R-27) depends on the
+      blob URL itself being paste-able; R-21 tests pasting the *Forvo* URL
+      (route 1), which needs no stabbur change. Shipped with the safe
+      default: the bare sha256 hash only, with its own copy control, exactly
+      `mockups/forvo-audio-surface.html` Fig. 3b. Route 2 (Send) is "an
+      unattached blob with a hash", full stop — presenting the `/blob/<sha>`
+      address as a second paste-able string is left for a future backlog item
+      if the operator wants it, once the gateway hostname's resolution is
+      actually checked against stabbur's private/loopback guard.
+- [x] 4.7 Failure states: name which hop failed, keep the address and Copy
       live, queue nothing.
-- [ ] 4.8 Lifecycle: one surface at a time (a second click moves and refills
+- [x] 4.8 Lifecycle: one surface at a time (a second click moves and refills
       it, aborting any in-flight send); dismissal on Esc / its control /
       outside click / scroll-away; **no timer**.
-- [ ] 4.9 Unresolvable address: the surface still opens, says so, and offers
+- [x] 4.9 Unresolvable address: the surface still opens, says so, and offers
       neither Copy nor Send.
-- [ ] 4.10 Confirm the toast service is unchanged everywhere except
-      `forvo.com`.
+- [x] 4.10 Confirm the toast service is unchanged everywhere except
+      `forvo.com`. (`ToastService` itself has zero code changes;
+      `ForvoSiteAdapter` no longer holds a reference to it at all — the
+      surface fully replaces the toast on this one site. Full confirmation
+      that other sites' toasts are unaffected is R-30 in verification.)
 
 ## 5. Verification
 

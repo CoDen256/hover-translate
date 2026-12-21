@@ -16,6 +16,7 @@ import { NetflixSiteAdapter } from "../common/adapters/NetflixSiteAdapter.ts";
 import { NrkTvSiteAdapter } from "../common/adapters/NrkTvSiteAdapter.ts";
 import { JellyfinSiteAdapter } from "../common/adapters/JellyfinSiteAdapter.ts";
 import { ForvoSiteAdapter } from "../common/adapters/ForvoSiteAdapter.ts";
+import { ForvoAudioSurfaceService } from "./services/forvoAudioSurfaceService.ts";
 import { normalizeSettings } from "../common/consts/defaultValues.ts";
 
 SiteAdapterRegistry.register(new YouTubeSiteAdapter());
@@ -46,6 +47,7 @@ interface ContentGraph {
   // smia-api-realignment SA6: set only on forvo.com — a plain function
   // disposer, same shape every other graph member's dispose() takes.
   disposeForvoAudioLinkCapture: (() => void) | null;
+  forvoAudioSurfaceService: ForvoAudioSurfaceService;
 }
 
 let activeGraph: ContentGraph | null = null;
@@ -60,6 +62,7 @@ function disposeActiveGraph(): void {
   activeGraph.toastService.dispose();
   activeGraph.videoController.dispose();
   activeGraph.disposeForvoAudioLinkCapture?.();
+  activeGraph.forvoAudioSurfaceService.dispose();
   activeGraph = null;
 }
 
@@ -80,6 +83,7 @@ const main = async () => {
     const captureService = new CaptureService(adapter, videoController);
     const recordingPillService = new RecordingPillService();
     const toastService = new ToastService();
+    const forvoAudioSurfaceService = new ForvoAudioSurfaceService();
 
     let subtitles: ContentGraph["subtitles"] = null;
     if (adapter) {
@@ -106,12 +110,12 @@ const main = async () => {
     }
 
     const disposeForvoAudioLinkCapture = adapter instanceof ForvoSiteAdapter
-      ? adapter.attachAudioLinkCapture(toastService)
+      ? adapter.attachAudioLinkCapture((resolution) => forvoAudioSurfaceService.open(resolution))
       : null;
 
     activeGraph = {
       videoController, captureService, recordingPillService, toastService, subtitles,
-      disposeForvoAudioLinkCapture,
+      disposeForvoAudioLinkCapture, forvoAudioSurfaceService,
     };
   } catch (error) {
     console.error(error);

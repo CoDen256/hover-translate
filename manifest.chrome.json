@@ -15,7 +15,8 @@
     "offscreen",
     "tabCapture",
     "contextMenus",
-    "cookies"
+    "cookies",
+    "webRequest"
   ],
   "host_permissions": [
     "<all_urls>"

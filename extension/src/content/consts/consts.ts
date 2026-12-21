@@ -15,6 +15,12 @@ export const CAPTION_SEGMENT = "ytp-caption-segment";
 // the open surface and reopen it, discarding whatever was typed.
 export const CAPTURE_SURFACE_HOST_ATTR = "data-ht-capture-surface";
 
+// Marks the Forvo audio surface's shadow host, for the same
+// elementsFromPoint-sees-through-shadow-DOM reason as above — an outside
+// click handler must be able to recognise "this click landed on my own
+// surface" and not treat it as a dismissal.
+export const FORVO_AUDIO_SURFACE_HOST_ATTR = "data-ht-forvo-audio-surface";
+
 // Data attributes keys
 export const DATA_ATTRIBUTES = {
   INDEX: "data-index",

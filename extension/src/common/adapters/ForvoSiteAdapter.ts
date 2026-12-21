@@ -1,5 +1,10 @@
 import { ISiteAdapter } from "./ISiteAdapter.ts";
-import { ToastService } from "../../content/services/toastService.ts";
+
+export interface ForvoAudioResolution {
+  word: string;
+  audioUrl: string | null;
+  anchorRect: { left: number; right: number; top: number; bottom: number } | null;
+}
 
 /**
  * smia-api-realignment SA6: forvo.com has no subtitles — every
@@ -11,14 +16,18 @@ import { ToastService } from "../../content/services/toastService.ts";
  * else needs it, and every other adapter would have to grow an unused
  * optional method for one site's one feature.
  *
- * Why this doesn't parse Forvo's row markup: "cannot be determined" is
- * explicitly part of the spec (forvo-audio-link) because a third-party
- * page's markup is outside our control and will change. Instead of reading
- * which recording was clicked off the DOM, this listens for the <audio>
- * element Forvo itself must create for playback to work at all, and
- * correlates it to the most recent click within a short window — so the
- * address copied is the one actually clicked (SA-27/SA-28) without this
- * adapter knowing one thing about how a Forvo row is built.
+ * capture-reliability task 4.1 finding: clicking a pronunciation produces a
+ * real network request for the mp3 (confirmed live, 206 Partial Content),
+ * but no `<audio>` element, `play` event, `fetch` or `XMLHttpRequest` call is
+ * ever observable from this content script — whatever actually issues the
+ * request is invisible to every in-page interception point. The mechanism
+ * this adapter relied on before (a document-level capturing `play` listener)
+ * never fires at all, so it has been replaced: the background script
+ * observes the request via `chrome.webRequest` (which sees network traffic
+ * regardless of what issued it) and relays the URL here via
+ * `chrome.runtime.onMessage`. The click/timestamp correlation itself is
+ * unchanged — it still answers "which row was this" without this adapter
+ * reading Forvo's row markup to find out who the contributor is.
  */
 export class ForvoSiteAdapter implements ISiteAdapter {
   readonly name = "Forvo";
@@ -36,53 +45,64 @@ export class ForvoSiteAdapter implements ISiteAdapter {
     return document.body;
   }
 
+  private currentWord(): string {
+    const match = /\/word\/([^/]+)/.exec(window.location.pathname);
+    return match ? decodeURIComponent(match[1]).replace(/-/g, " ") : document.title;
+  }
+
   /**
-   * Wires the click/play correlation described above. Returns a disposer;
-   * the caller (content.ts) removes it on teardown like every other
-   * per-graph listener.
+   * Wires the click/network-request correlation described above. Returns a
+   * disposer; the caller (content.ts) removes it on teardown like every
+   * other per-graph listener.
    */
-  public attachAudioLinkCapture(toastService: ToastService): () => void {
+  public attachAudioLinkCapture(onResolved: (resolution: ForvoAudioResolution) => void): () => void {
     let lastClickAt = 0;
-    // Generous enough that a slow connection's `<audio>` 'play' event still
-    // lands inside the window, tight enough that an unrelated later click
-    // can't attach itself to a stale timestamp.
+    let lastAnchorRect: ForvoAudioResolution["anchorRect"] = null;
+    let unresolvedTimer: ReturnType<typeof setTimeout> | null = null;
+    // Generous enough that a slow connection's request still lands inside
+    // the window, tight enough that an unrelated later click can't attach
+    // itself to a stale timestamp.
     const CLICK_CORRELATION_MS = 4000;
 
-    const onClickCapture = () => {
+    const onClickCapture = (event: MouseEvent) => {
       lastClickAt = Date.now();
+      const target = event.target as HTMLElement | null;
+      lastAnchorRect = target?.getBoundingClientRect() ?? null;
+
+      // R-27: a click that never correlates to a request (the recording is
+      // served from the browser's own cache and issues no fresh network
+      // request, or the click landed on something that plays nothing)
+      // still gets a surface — it says so rather than staying silent.
+      if (unresolvedTimer) clearTimeout(unresolvedTimer);
+      const thisClick = lastClickAt;
+      unresolvedTimer = setTimeout(() => {
+        if (lastClickAt !== thisClick) return;
+        lastClickAt = 0;
+        onResolved({ word: this.currentWord(), audioUrl: null, anchorRect: lastAnchorRect });
+      }, CLICK_CORRELATION_MS);
     };
 
-    const onPlay = (event: Event) => {
+    const onMessage = (message: { action?: string; url?: string }): void => {
+      if (message?.action !== "forvoAudioUrlDetected") return;
       if (Date.now() - lastClickAt > CLICK_CORRELATION_MS) return;
-      // One click can only ever correlate to one 'play' — consuming the
-      // timestamp here stops an unrelated LATER play (e.g. a second
-      // recording starting after the first finishes) from being mistaken
+      // One click can only ever correlate to one resolution — consuming the
+      // timestamp here stops an unrelated LATER request from being mistaken
       // for the one the operator actually clicked.
-      lastClickAt = 0;
-
-      const media = event.target as HTMLMediaElement | null;
-      const url = media?.currentSrc || media?.src;
-      if (!url) {
-        toastService.show("hover-translate", "Could not determine this recording's audio address.", true);
-        return;
+      if (unresolvedTimer) {
+        clearTimeout(unresolvedTimer);
+        unresolvedTimer = null;
       }
-
-      navigator.clipboard.writeText(url).then(
-        () => toastService.show("hover-translate", "Audio address copied."),
-        () => toastService.show("hover-translate", "Could not copy the audio address.", true),
-      );
+      lastClickAt = 0;
+      onResolved({ word: this.currentWord(), audioUrl: message.url ?? null, anchorRect: lastAnchorRect });
     };
 
-    // Capture phase: a <audio>/<video> element's 'play' event does not
-    // bubble, but a capturing listener on an ancestor still sees it on the
-    // way down to the target, which is what lets one document-level
-    // listener catch playback from a player Forvo builds fresh per click.
     document.addEventListener("click", onClickCapture, true);
-    document.addEventListener("play", onPlay, true);
+    chrome.runtime.onMessage.addListener(onMessage);
 
     return () => {
       document.removeEventListener("click", onClickCapture, true);
-      document.removeEventListener("play", onPlay, true);
+      chrome.runtime.onMessage.removeListener(onMessage);
+      if (unresolvedTimer) clearTimeout(unresolvedTimer);
     };
   }
 }

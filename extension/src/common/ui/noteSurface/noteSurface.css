@@ -32,6 +32,8 @@
   --ns-wash: #e3f0f3;
   --ns-field: #ffffff;
   --ns-crit: #a9332b;
+  --ns-ok: #26694a;
+  --ns-ok-bg: #e7f3ec;
 
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: var(--ns-fs, 13px);
@@ -51,6 +53,8 @@
     --ns-wash: #102a30;
     --ns-field: #0f1719;
     --ns-crit: #f08a80;
+    --ns-ok: #6cc996;
+    --ns-ok-bg: #12271d;
   }
 }
 
@@ -387,3 +391,178 @@
 }
 .ns-popover--clamped .ns-bar { flex: 0 0 auto; }
 .ns-popover--clamped .ns-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+/* ───────── Forvo audio surface (capture-reliability, item 14) ───────── */
+
+.ns-bar__mark { display: block; width: calc(13px * var(--ns-scale, 1)); height: calc(13px * var(--ns-scale, 1)); flex: none; color: var(--ns-brand); }
+
+/* the pointer notch, aimed at the row that was clicked */
+.ns-notch {
+  position: absolute;
+  width: calc(11px * var(--ns-scale, 1));
+  height: calc(11px * var(--ns-scale, 1));
+  transform: rotate(45deg);
+  background: var(--ns-wash);
+  border-left: 1px solid var(--ns-line);
+  border-top: 1px solid var(--ns-line);
+  left: calc(-6px * var(--ns-scale, 1));
+  top: calc(15px * var(--ns-scale, 1));
+  z-index: 2;
+}
+.ns--notch-top .ns-notch { left: calc(26px * var(--ns-scale, 1)); top: calc(-6px * var(--ns-scale, 1)); }
+
+/* which recording this is — no contributor name (design C4: the current
+   adapter deliberately refuses to read Forvo's row markup, and the notch
+   above already disambiguates the row) */
+.ns-who { display: flex; align-items: baseline; gap: calc(7px * var(--ns-scale, 1)); min-width: 0; }
+.ns-who b { font-size: calc(15px * var(--ns-scale, 1)); line-height: 1.25; color: var(--ns-ink); }
+
+.ns-label i { font-style: normal; font-weight: 400; font-size: calc(10px * var(--ns-scale, 1)); letter-spacing: 0; text-transform: none; opacity: 0.85; }
+.ns-label button {
+  margin-left: auto;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(9.5px * var(--ns-scale, 1));
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ns-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0;
+}
+
+/* the audio address — clamped to two lines with a fade; the clamp is
+   cosmetic only, the full string is in the DOM and is what Copy writes */
+.ns-url {
+  position: relative;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: calc(11.5px * var(--ns-scale, 1));
+  line-height: 1.5;
+  color: var(--ns-ink-2);
+  background: var(--ns-bg-sub);
+  border: 1px solid var(--ns-line);
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(7px * var(--ns-scale, 1)) calc(9px * var(--ns-scale, 1));
+  overflow-wrap: anywhere;
+  max-height: calc(37px * var(--ns-scale, 1));
+  overflow: hidden;
+  user-select: all;
+}
+.ns-url::after {
+  content: "";
+  position: absolute;
+  left: 1px; right: 1px; bottom: 1px;
+  height: calc(14px * var(--ns-scale, 1));
+  background: linear-gradient(0deg, var(--ns-bg-sub) 35%, transparent);
+  pointer-events: none;
+}
+.ns-url.is-open { max-height: none; }
+.ns-url.is-open::after { display: none; }
+
+.ns-empty {
+  display: flex;
+  gap: calc(8px * var(--ns-scale, 1));
+  align-items: flex-start;
+  font-size: calc(12px * var(--ns-scale, 1));
+  line-height: 1.45;
+  color: var(--ns-ink-2);
+  background: var(--ns-bg-sub);
+  border: 1px dashed var(--ns-line);
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(9px * var(--ns-scale, 1)) calc(10px * var(--ns-scale, 1));
+}
+.ns-empty svg { flex: none; margin-top: 2px; color: var(--ns-muted); }
+
+/* Copy keeps its width across the label swap, so the row never reflows */
+.ns-btn--copy { min-width: calc(86px * var(--ns-scale, 1)); }
+.ns-btn--copy.is-done { color: var(--ns-ok); border-color: color-mix(in srgb, var(--ns-ok) 45%, transparent); background: var(--ns-ok-bg); }
+.ns-btn--busy { cursor: progress; }
+
+.ns-spin {
+  width: calc(11px * var(--ns-scale, 1));
+  height: calc(11px * var(--ns-scale, 1));
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: ns-spin 0.7s linear infinite;
+}
+@keyframes ns-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ns-spin { animation-duration: 2.4s; } }
+
+/* status line — ALWAYS present, always the same height, so a confirmation
+   never grows the surface and never moves a button out from under the
+   pointer (R-20/R-22/R-24: Copy and the address stay exactly where they were) */
+.ns-status {
+  min-height: calc(15px * var(--ns-scale, 1));
+  font-size: calc(11.5px * var(--ns-scale, 1));
+  line-height: 1.3;
+  color: var(--ns-muted);
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--ns-scale, 1));
+}
+.ns-status b { font-weight: 600; }
+.ns-status--ok { color: var(--ns-ok); }
+.ns-status--crit { color: var(--ns-crit); }
+.ns-status .dot { width: calc(5px * var(--ns-scale, 1)); height: calc(5px * var(--ns-scale, 1)); border-radius: 50%; background: currentColor; flex: none; }
+
+/* outcome strips — below the URL, which stays visible and copyable */
+.ns-out { border-radius: calc(5px * var(--ns-scale, 1)); padding: calc(9px * var(--ns-scale, 1)) calc(10px * var(--ns-scale, 1)); display: flex; flex-direction: column; gap: calc(7px * var(--ns-scale, 1)); }
+.ns-out__head { display: flex; align-items: center; gap: calc(7px * var(--ns-scale, 1)); font-size: calc(12px * var(--ns-scale, 1)); font-weight: 600; line-height: 1.3; }
+.ns-out__head svg { flex: none; }
+.ns-out p { margin: 0; font-size: calc(11.5px * var(--ns-scale, 1)); line-height: 1.4; color: var(--ns-ink-2); }
+.ns-out--ok { background: var(--ns-ok-bg); border: 1px solid color-mix(in srgb, var(--ns-ok) 30%, transparent); }
+.ns-out--ok .ns-out__head { color: var(--ns-ok); }
+.ns-out--crit { background: color-mix(in srgb, var(--ns-crit) 12%, var(--ns-bg)); border: 1px solid color-mix(in srgb, var(--ns-crit) 30%, transparent); }
+.ns-out--crit .ns-out__head { color: var(--ns-crit); }
+
+.ns-sha {
+  display: flex;
+  align-items: center;
+  gap: calc(7px * var(--ns-scale, 1));
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: calc(11px * var(--ns-scale, 1));
+  letter-spacing: 0.02em;
+  background: var(--ns-bg);
+  border: 1px solid var(--ns-line);
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(6px * var(--ns-scale, 1)) calc(8px * var(--ns-scale, 1));
+  color: var(--ns-ink-2);
+  min-width: 0;
+}
+.ns-sha span.k { font-size: calc(9px * var(--ns-scale, 1)); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ns-muted); flex: none; }
+.ns-sha code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-sha button {
+  margin-left: auto;
+  flex: none;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: calc(9.5px * var(--ns-scale, 1));
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ns-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0;
+}
+
+.ns-reason {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: calc(10.5px * var(--ns-scale, 1));
+  line-height: 1.4;
+  color: var(--ns-ink-2);
+  background: var(--ns-bg);
+  border: 1px dashed var(--ns-line);
+  border-radius: calc(4px * var(--ns-scale, 1));
+  padding: calc(6px * var(--ns-scale, 1)) calc(8px * var(--ns-scale, 1));
+  overflow-wrap: anywhere;
+}
