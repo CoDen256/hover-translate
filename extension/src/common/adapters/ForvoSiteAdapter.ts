@@ -61,7 +61,12 @@ export class ForvoSiteAdapter implements ISiteAdapter {
     let unresolvedTimer: ReturnType<typeof setTimeout> | null = null;
     // Generous enough that a slow connection's request still lands inside
     // the window, tight enough that an unrelated later click can't attach
-    // itself to a stale timestamp.
+    // itself to a stale timestamp. Known limitation, inherited from the
+    // mechanism this replaced: a single timestamp/rect slot means clicking
+    // a second row inside this window before the first row's request
+    // arrives can attribute that request to the second row's position —
+    // there is no per-row identity to correlate against instead, since this
+    // adapter deliberately never reads Forvo's row markup.
     const CLICK_CORRELATION_MS = 4000;
 
     const onClickCapture = (event: MouseEvent) => {

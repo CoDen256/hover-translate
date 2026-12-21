@@ -196,9 +196,14 @@ export class ForvoAudioSurfaceService {
                 <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.4 5.4 11 12 3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Stored in stabbur
               </div>
-              <div class="ns-sha"><span class="k">sha256</span><code>${sha256}</code><button type="button">copy hash</button></div>
+              <div class="ns-sha"><span class="k">sha256</span><code></code><button type="button">copy hash</button></div>
               <p>An unattached blob. It belongs to no note — attach it from stabbur's note editor with this hash.</p>
             `;
+            // textContent, not templated into the innerHTML above — sha256
+            // comes from stabbur's response and isn't shape-validated
+            // (StabburClient.uploadBlob casts, doesn't check), same reason
+            // the failure path below sets .textContent for `reason`.
+            (outcome.querySelector("code") as HTMLElement).textContent = sha256;
             outcomeHost.replaceChildren(outcome);
             const copyHashBtn = outcome.querySelector("button") as HTMLButtonElement;
             copyHashBtn.addEventListener("click", () => {

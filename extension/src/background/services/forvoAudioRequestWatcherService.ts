@@ -16,9 +16,12 @@ const FORVO_AUDIO_URL_PATTERN = /^https?:\/\/([a-z0-9-]+\.)*forvo\.com\/audios\/
 
 export class ForvoAudioRequestWatcherService {
   constructor() {
+    // Scoped to the audio path itself at the native filter level, so Chrome
+    // only invokes this listener for matching requests — not for every
+    // request forvo.com's pages make (images, JSON, CSS, …).
     chrome.webRequest.onBeforeRequest.addListener(
       this.handleRequest,
-      { urls: ["*://*.forvo.com/*"] },
+      { urls: ["*://*.forvo.com/audios/mp3/*"] },
     );
   }
 
