@@ -122,7 +122,7 @@ describe("TabAudioRecorderService segment recording", () => {
   it("relays getSegmentRecordingClip to the offscreen document", async () => {
     const sendMessage = vi.fn((message: { action?: string; target?: string }) => {
       if (message.target === "offscreen" && message.action === "getAudioOutboxEntryBytes") {
-        return Promise.resolve({ success: true, bytes: new ArrayBuffer(4), mimeType: "audio/webm", durationMs: 500 });
+        return Promise.resolve({ success: true, base64: "AAAA", mimeType: "audio/webm", durationMs: 500 });
       }
       return Promise.resolve({});
     });

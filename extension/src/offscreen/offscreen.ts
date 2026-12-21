@@ -33,6 +33,23 @@ interface OffscreenMessage {
 
 const audioOutboxService = new AudioOutboxService();
 
+// segment-recording fix-loop-round-3 (T-21): `chrome.runtime.sendMessage`
+// is documented as JSON-only ("This message should be a JSON-ifiable
+// object") — an `ArrayBuffer` handed to `sendResponse` survives the trip
+// as `{}` (it has no own enumerable properties), so the content script
+// built a `Blob` out of garbage and `MEDIA_ERR_SRC_NOT_SUPPORTED` was
+// guaranteed, not incidental. Base64 is the JSON-safe encoding; see the
+// matching decode in inlineCaptureSurfaceService.ts.
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const CHUNK_SIZE = 0x8000; // avoid a call-stack blowup from one huge spread/apply
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK_SIZE));
+  }
+  return btoa(binary);
+}
+
 // The raw tabCapture stream (holds both the audio track we use and a video
 // track we never use) — kept only so stopRecording() can stop every track
 // it opened.
@@ -198,7 +215,12 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
         return;
       }
       const bytes = await entry.audio.arrayBuffer();
-      sendResponse({ success: true, bytes, mimeType: entry.audio.type || "audio/webm", durationMs: entry.durationMs });
+      sendResponse({
+        success: true,
+        base64: arrayBufferToBase64(bytes),
+        mimeType: entry.audio.type || "audio/webm",
+        durationMs: entry.durationMs,
+      });
     })().catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
     return true;
   }

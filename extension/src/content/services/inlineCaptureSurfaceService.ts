@@ -1049,9 +1049,18 @@ export class InlineCaptureSurfaceService {
             const resp = await chrome.runtime.sendMessage({
               action: "getSegmentRecordingClip",
               id: s.audioOutboxId,
-            }) as { success?: boolean; bytes?: ArrayBuffer; mimeType?: string; error?: string } | undefined;
-            if (!resp?.success || !resp.bytes) throw new Error(resp?.error ?? "preview unavailable");
-            const blob = new Blob([resp.bytes], { type: resp.mimeType || "audio/webm" });
+            }) as { success?: boolean; base64?: string; mimeType?: string; error?: string } | undefined;
+            if (!resp?.success || !resp.base64) throw new Error(resp?.error ?? "preview unavailable");
+            // fix-loop-round-3 (T-21 root cause): the offscreen document
+            // sends base64, not a raw ArrayBuffer — chrome.runtime.sendMessage
+            // is JSON-only and an ArrayBuffer does not survive that trip (see
+            // offscreen.ts's arrayBufferToBase64 comment). Decoding it back
+            // into real bytes here is what makes the Blob decodable audio
+            // instead of a webm-typed blob full of garbage.
+            const binary = atob(resp.base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: resp.mimeType || "audio/webm" });
             previewObjectUrl = URL.createObjectURL(blob);
             const audio = new Audio(previewObjectUrl);
             audio.addEventListener("timeupdate", () => {
