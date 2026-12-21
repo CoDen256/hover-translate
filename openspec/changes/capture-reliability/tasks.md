@@ -24,10 +24,13 @@
 
 ## 2. Popup error boundary (item 11 backstop)
 
-- [ ] 2.1 Add an error boundary around the popup's routed pages rendering a
-      legible failure message. Placement is builder's judgment.
+- [x] 2.1 Add an error boundary around the popup's routed pages rendering a
+      legible failure message. Placement is builder's judgment. (Placed in
+      `RouterAppProvider`, wrapping each route's element — outside `Suspense`
+      — so one page's throw shows a message without taking the router down;
+      `shared/ui/ErrorBoundary/ErrorBoundary.tsx`.)
 - [ ] 2.2 Verify by deliberately throwing in one page — a message, never a
-      white box.
+      white box. (Deferred to the tester agent — R-10.)
 
 ## 3. One context-menu item (item 10b)
 

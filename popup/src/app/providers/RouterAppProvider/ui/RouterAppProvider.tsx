@@ -1,6 +1,7 @@
 import { RouteConfig } from "../../../config/routeConfig.ts";
 import { Routes, Route } from "react-router";
 import { Suspense, useMemo } from "react";
+import { ErrorBoundary } from "@/shared/ui/ErrorBoundary/ErrorBoundary.tsx";
 
 interface RouterAppProviderProps {
   routes: RouteConfig[];
@@ -21,7 +22,11 @@ export const RouterAppProvider = (props: RouterAppProviderProps) => {
         );
       }
       
-      wrappedElement = <Suspense fallback={<Skeleton/>}>{wrappedElement}</Suspense>;
+      wrappedElement = (
+        <ErrorBoundary>
+          <Suspense fallback={<Skeleton/>}>{wrappedElement}</Suspense>
+        </ErrorBoundary>
+      );
 
       return (
         <Route key={index} path={path} element={wrappedElement} />
