@@ -61,16 +61,13 @@ export class CaptureService {
       title: document.title,
     };
 
-    // YouTube-only provenance: a timecode asserts WHEN the selection was
-    // made, never that audio was captured (task 11.4 — no audio, no
-    // audio-related request is issued here at all).
-    const videoId = this.siteAdapter?.getVideoId?.();
-    if (videoId) {
+    // A timecode asserts WHEN the text was on screen, never that audio was
+    // captured. `youtube` means a YouTube id to stabbur; every other site is
+    // identified by its page URL.
+    const youtubeId = this.siteAdapter?.name === "YouTube" ? this.siteAdapter.getVideoId?.() : null;
+    if (youtubeId) source.youtube = youtubeId;
+    if (youtubeId || activeSpan) {
       const currentTimeMs = this.videoController.currentTimeMs;
-      source.youtube = videoId;
-      // segment-recording 1.1: a real cue SPAN where the tracker has one,
-      // not the single point-in-time `currentTimeMs` used to stand in for
-      // both ends before this change.
       source.cueStartMs = activeSpan?.startMs ?? currentTimeMs ?? undefined;
       source.cueEndMs = activeSpan?.endMs ?? currentTimeMs ?? undefined;
     }
