@@ -36,8 +36,9 @@ export interface SegmentRecordingHandle {
 const POLL_MS = 40;
 const KEEP_ALIVE_MS = 10_000;
 const STOP_TIMEOUT_MS = 15_000;
-/** Beyond this the clip has an audible gap where the player stalled. */
-const MAX_STALL_MS = 250;
+/** How far the player may stray from real time before the clip no longer
+ *  holds what it should: a stall, or somebody skipping. */
+const MAX_DRIFT_MS = 250;
 const CLOCK_SETTLE_MS = 500;
 const CAPTURE_TAIL_MS = 100;
 
@@ -68,8 +69,10 @@ export class SegmentRecordingService {
       cancelRequested = true;
       signalCancel();
     };
-    const send = <T>(action: string, extra: object = {}) => (
-      chrome.runtime.sendMessage({ action, takeId, ...extra }) as Promise<T>
+    // async: with the extension reloaded underneath, sendMessage throws
+    // outright, and that must not get past the restore below.
+    const send = async <T>(action: string, extra: object = {}): Promise<T> => (
+      chrome.runtime.sendMessage({ action, takeId, ...extra })
     );
     const discard = () => send("cancelSegmentRecording").catch(() => undefined);
 
@@ -102,6 +105,7 @@ export class SegmentRecordingService {
 
       // Follow the player to the span's end.
       let leadMs: number | null = null;
+      let firstOffset: number | null = null;
       const deadline = Date.now() + totalMs + 10_000;
       let position = params.spanStartMs;
       let problem: string | null = null;
@@ -110,17 +114,19 @@ export class SegmentRecordingService {
         const playback = video.playback;
         if (!playback || (saved && playback.src !== saved.src)) problem = "the page switched to another video";
         else if (playback.paused && !playback.ended) problem = "the video did not keep playing";
+        else if (playback.rate !== 1) problem = "the playback speed changed during the take";
         else if (now > deadline) problem = "the video stalled";
         if (problem || !playback) break;
 
         position = playback.timeMs;
         const playedMs = position - params.spanStartMs;
-        if (playedMs > 0 && !playback.ended) {
+        if (playedMs > 0) {
           const offset = now - armed.startedAt - playedMs;
           startedAt ??= now - playedMs;
           leadMs ??= offset;
-          if (offset - leadMs > MAX_STALL_MS) {
-            problem = "the video stalled during the take";
+          firstOffset ??= offset;
+          if (Math.abs(offset - firstOffset) > MAX_DRIFT_MS) {
+            problem = offset > firstOffset ? "the video stalled during the take" : "the video was skipped during the take";
             break;
           }
           // A player's clock runs ahead for its first moments and then

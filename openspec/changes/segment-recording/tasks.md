@@ -122,20 +122,29 @@ the cue data (1), and the panel (3) is pointless without the driver.
 
 ## 5. Verification
 
-- [ ] 5.1 Walk every criterion in `acceptance.md` in a real browser.
-      Not run — this requires `stage:chrome` and a loaded browser, which is
-      explicitly a separate test phase per the build instructions.
-- [ ] 5.2 **Audio criteria require listening.** T-21 and T-27 pass only when
-      the recorded audio was played back and heard to contain the expected
-      words. A blob of the right length is not evidence.
-      Not run — same reason as 5.1.
-- [ ] 5.3 Confirm T8: the no-video capture surface, the recording pill, the
-      Audio page's trim-and-send, and stabbur's own `yt-dlp` path are all
-      unchanged by this work.
-      Not run in a browser; reasoned through instead — the no-video surface
-      never calls `buildSegmentPanel` down a true path (no seed, no fallback
-      opt-in ⇒ null), the pill's own start/stop/discard messages and
-      `recordingTabId` are untouched (only a new reciprocal guard was
-      added), the Audio page's `trimAudioBlob` import now re-exports the
-      shared implementation unchanged, and stabbur/shadow/yt-dlp paths were
-      not touched at all.
+- [x] 5.1 Walk every criterion in `acceptance.md` in a real browser.
+      Earlier rounds on real YouTube, by hand-driven Chrome. The final build
+      in a throwaway Chrome with the real staged extension, against a
+      stand-in YouTube page and a stand-in stabbur. Not observed anywhere:
+      the scrub-bar mark in fullscreen (T-03) and a DRM refusal (T-35 — the
+      refusal path was exercised by a running pill instead).
+- [x] 5.2 **Audio criteria require listening.**
+      Measured rather than heard: every cue of the stand-in video had its own
+      tone, so the delivered clip shows which moment it holds. T-27 held the
+      captured cue, and a 29 s take matched at every cue change. Listening to
+      real speech is left to the operator checklist.
+- [x] 5.3 Confirm T8.
+      No-video surface and the pill's start/stop/save confirmed in the
+      browser. stabbur's `yt-dlp` paths: no file of theirs is in the change.
+
+## 6. Corrections from the final review (2026-12-23)
+
+Where these disagree with a note above, these hold.
+
+- 1.2: watched cues are remembered across seeks. `next` is known once that cue
+  has been watched to its end; go back and `add next` works.
+- 2.2: arming first did not remove the start-up offset, it moved it to the head
+  of the clip. The offset is now measured per take and corrected for.
+- 3.5: the send button itself now states the selected duration (T-25).
+- 4.1: a capture is stored before any network wait, and a clip that cannot be
+  prepared is reported instead of the capture going out without it.

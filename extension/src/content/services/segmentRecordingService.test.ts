@@ -5,7 +5,7 @@ import type { VideoController } from "../core/videoController.ts";
 /** A player whose clock runs with the fake timers, starting `latencyMs`
  *  after play() resolves, and which can be stalled. */
 function makePlayer(latencyMs = 0) {
-  const player = { calls: [] as string[], positionMs: 0, playingSince: null as number | null, src: "a", stalledMs: 0 };
+  const player = { calls: [] as string[], positionMs: 0, playingSince: null as number | null, src: "a", rate: 1, stalledMs: 0 };
   const timeMs = () => (player.playingSince === null
     ? player.positionMs
     : player.positionMs + Math.max(0, Date.now() - player.playingSince - player.stalledMs));
@@ -16,7 +16,7 @@ function makePlayer(latencyMs = 0) {
     pause: () => { player.calls.push("pause"); },
     play: async () => { player.calls.push("play"); player.playingSince = Date.now() + latencyMs; },
     get playback() {
-      return { timeMs: timeMs(), paused: player.playingSince === null, ended: false, src: player.src };
+      return { timeMs: timeMs(), paused: player.playingSince === null, ended: false, rate: player.rate, src: player.src };
     },
     restorePlaybackState: async () => { player.calls.push("restore"); return player.src === "a"; },
     restorePlaybackRate: () => { player.calls.push("rate"); },
@@ -82,6 +82,28 @@ describe("SegmentRecordingService", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(await outcome).toMatchObject({ success: false, restored: true, error: expect.stringMatching(/stalled/) });
     expect(sent).toContain("cancelSegmentRecording");
+  });
+
+  it.each([
+    ["skipped", (p: { stalledMs: number }) => { p.stalledMs = -5000; }],
+    ["speed", (p: { rate: number }) => { p.rate = 1.5; }],
+  ])("does not pass off a take as good when the video is %s midway", async (reason, disturb) => {
+    const { player, controller } = makePlayer();
+    const { outcome } = new SegmentRecordingService(controller).run(span);
+    await vi.advanceTimersByTimeAsync(1000);
+    disturb(player);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await outcome).toMatchObject({ success: false, restored: true, error: expect.stringContaining(reason) });
+  });
+
+  it("still restores the player when the extension was reloaded mid-take", async () => {
+    const { player, controller } = makePlayer();
+    const { outcome } = new SegmentRecordingService(controller).run(span);
+    await vi.advanceTimersByTimeAsync(1000);
+    chrome.runtime.sendMessage = () => { throw new Error("Extension context invalidated."); };
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await outcome).success).toBe(false);
+    expect(player.calls).toContain("restore");
   });
 
   it("cancels at once while the player has not started yet", async () => {

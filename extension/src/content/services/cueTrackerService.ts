@@ -132,10 +132,13 @@ export class CueTrackerService {
     if (onScreen && text && (onScreen.endMs == null || nowMs <= onScreen.endMs + MATCH_SLACK_MS)) {
       // Auto-generated captions type themselves out word by word — still
       // the same cue.
-      if (onScreen.text.startsWith(text) || text.startsWith(onScreen.text)) {
+      if (wasVisible && (onScreen.text.startsWith(text) || text.startsWith(onScreen.text))) {
         if (text.length > onScreen.text.length) onScreen.text = text;
+        return;
+      }
+      if (!wasVisible && text === onScreen.text && nowMs <= (onScreen.endMs ?? nowMs) + JITTER_MS) {
         // It only flickered: it has not ended after all.
-        if (!wasVisible) onScreen.endMs = null;
+        onScreen.endMs = null;
         return;
       }
     }
@@ -184,6 +187,8 @@ export class CueTrackerService {
    * it is an estimate: it has not finished yet, or was joined midway.
    */
   public getActiveSpan(): { text: string; startMs: number; endMs: number; exact: boolean } | null {
+    // Just after a seek the old caption is still up; no cue beats a wrong one.
+    if (this.seekTimer) return null;
     this.sample();
     const cue = this.current;
     if (!cue) return null;

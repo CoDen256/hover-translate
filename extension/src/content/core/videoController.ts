@@ -147,12 +147,13 @@ export class VideoController {
   }
 
   /** What a running take needs to watch, or null with no <video>. */
-  public get playback(): { timeMs: number; paused: boolean; ended: boolean; src: string } | null {
+  public get playback(): { timeMs: number; paused: boolean; ended: boolean; rate: number; src: string } | null {
     const video = this.getVideoElement();
     return video && {
       timeMs: video.currentTime * 1000,
       paused: video.paused,
       ended: video.ended,
+      rate: video.playbackRate,
       src: video.currentSrc,
     };
   }
@@ -177,7 +178,8 @@ export class VideoController {
     if (saved.paused) {
       video.pause();
     } else {
-      await this.play();
+      // Not awaited: with the network gone it may never settle.
+      this.play();
     }
     return true;
   }

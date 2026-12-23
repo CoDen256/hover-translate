@@ -68,8 +68,8 @@ function formatSeconds(ms: number): string {
 
 const TRANSLATE_DEBOUNCE_MS = 400;
 
-function discardClip(id: string): void {
-  chrome.runtime.sendMessage({ action: "discardSegmentClip", id }).catch(() => undefined);
+async function discardClip(id: string): Promise<void> {
+  await chrome.runtime.sendMessage({ action: "discardSegmentClip", id }).catch(() => undefined);
 }
 
 export class InlineCaptureSurfaceService {
@@ -1243,8 +1243,8 @@ export class InlineCaptureSurfaceService {
         videoController.clearSpanMark();
         if (panelState.kind === "recording") panelState.handle.cancel();
       },
-      resolveAudio: () => {
-        if (panelState.kind !== "done") return Promise.resolve(null);
+      resolveAudio: async () => {
+        if (panelState.kind !== "done") return null;
         const taken = panelState;
         const { audioOutboxId, leadMs, selStartMs, selEndMs } = taken;
         taken.claimed = true;

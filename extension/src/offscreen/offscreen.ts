@@ -64,6 +64,11 @@ let recordingStartedAt = 0;
 let activeTakeId: string | null = null;
 
 async function startRecording(streamId: string, mute = false, takeId: string | null = null): Promise<number> {
+  // The background refuses this first, but it forgets the pill's recording if
+  // Chrome restarts it. Minutes of audio must not be dropped for a short take.
+  if (takeId && isRecording() && activeTakeId === null) {
+    throw new Error("a recording is already running");
+  }
   await stopAndDiscard();
 
   // Chrome's legacy chromeMediaSource/chromeMediaSourceId constraint
@@ -132,12 +137,9 @@ async function startRecording(streamId: string, mute = false, takeId: string | n
 /** How long the clip really plays for. MediaRecorder's webm carries no
  *  duration, and it need not equal the wall-clock time. */
 async function decodedDurationMs(clip: Blob): Promise<number> {
-  const context = new AudioContext();
-  try {
-    return (await context.decodeAudioData(await clip.arrayBuffer())).duration * 1000;
-  } finally {
-    await context.close();
-  }
+  // Offline: a live AudioContext opens the audio device, which can take seconds.
+  const context = new OfflineAudioContext(1, 1, 48_000);
+  return (await context.decodeAudioData(await clip.arrayBuffer())).duration * 1000;
 }
 
 function releaseMedia(): void {

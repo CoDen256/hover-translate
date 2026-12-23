@@ -113,6 +113,13 @@ describe("CueTrackerService", () => {
     expect(service.getNeighbours(3000)).toMatchObject({ prev: { text: "A" }, next: { text: "C" } });
   });
 
+  it("keeps two cues apart when one starts with the other", async () => {
+    const { at } = await watch();
+    at(1000, 1000, "Nei.");
+    at(2000, 2000, "");
+    expect(at(2300, 2300, "Nei. Vent!")).toMatchObject({ text: "Nei. Vent!", startMs: 2300 });
+  });
+
   it("treats a caption that types itself out as one cue", async () => {
     const { at } = await watch();
     at(1000, 1000, "det");
