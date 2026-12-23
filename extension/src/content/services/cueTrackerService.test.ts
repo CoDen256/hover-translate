@@ -2,18 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VideoController } from "../core/videoController.ts";
 import type { ISiteAdapter } from "../../common/adapters/ISiteAdapter.ts";
 
-/**
- * segment-recording fix-loop-round-1 (T-08/T-09): the tester found `add
- * next` jumping the out point +67.8s to an unrelated cue, and `add prev`
- * producing an inverted span (IN after OUT). Both traced to
- * `getNeighbours()` trusting array-adjacency as time-adjacency, which a
- * seek (the operator scrubbing, or the panel's own `add next`/`add prev`
- * re-seeking mid-session) breaks. These tests cover the two-part fix:
- * `sample()` drops stale history across a seek discontinuity, and
- * `getNeighbours()` never surfaces a neighbour that isn't actually
- * adjacent in time, even if some other path put one in the sequence.
- */
-
 let captionText = "";
 function fakeSiteAdapter(): ISiteAdapter {
   return { captionSegmentSelector: ".caption" } as unknown as ISiteAdapter;
@@ -30,6 +18,8 @@ beforeEach(() => {
   (globalThis as unknown as { document: unknown }).document = {
     querySelectorAll: () => (captionText ? [{ textContent: captionText }] : []),
     body: {},
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
   };
 });
 
@@ -75,21 +65,58 @@ describe("CueTrackerService", () => {
     expect(next).toBeNull();
   });
 
-  it("rejects a neighbour that fails the in-time-order sanity check, even if present in the raw sequence", async () => {
+  /** Plays [text, startMs] cues back to back, at real speed. */
+  async function watch() {
     const { CueTrackerService } = await import("./cueTrackerService.ts");
-    const service = new CueTrackerService(fakeSiteAdapter(), fakeVideoController(() => 0));
+    const clock = { video: 0, wall: 0 };
+    vi.spyOn(Date, "now").mockImplementation(() => clock.wall);
+    const service = new CueTrackerService(fakeSiteAdapter(), fakeVideoController(() => clock.video));
+    const at = (videoMs: number, wallMs: number, text: string) => {
+      clock.video = videoMs; clock.wall = wallMs; captionText = text;
+      return service.getActiveSpan();
+    };
+    return { service, at };
+  }
 
-    // White-box: simulate a corrupted record directly — a "prev" entry
-    // whose end is AFTER the current cue's start, which is exactly the
-    // shape that produced the reported `IN 0:55.0 > OUT 0:47.3` inversion.
-    (service as unknown as { sequence: unknown[] }).sequence = [
-      { text: "stale", startMs: 10_000, endMs: 12_000 }, // ends AFTER current starts — invalid "prev"
-      { text: "current", startMs: 5_000, endMs: 7_000 },
-      { text: "next", startMs: 7_000, endMs: 9_000 }, // a genuinely valid "next"
-    ];
+  it("does not mistake a long pause for a seek", async () => {
+    const { service, at } = await watch();
+    at(1000, 1000, "A");
+    at(3000, 3000, "B");
+    at(4500, 4500, "B");
+    // The operator reads the paused line for half a minute.
+    expect(at(4500, 34_500, "B")?.startMs).toBe(3000);
+    expect(service.getNeighbours(3000).prev?.text).toBe("A");
+  });
 
-    const { prev, next } = service.getNeighbours(5_000);
-    expect(prev).toBeNull();
-    expect(next?.text).toBe("next");
+  it("knows the next cue, and the exact end, after going back over a watched line", async () => {
+    const { service, at } = await watch();
+    at(1000, 1000, "A");
+    at(3000, 3000, "B");
+    at(5000, 5000, "C");
+    at(7000, 7000, "D");
+    expect(at(3800, 7100, "B")).toEqual({ text: "B", startMs: 3000, endMs: 5000, exact: true });
+    const { prev, next } = service.getNeighbours(3000);
+    expect(prev).toMatchObject({ text: "A", startMs: 1000, endMs: 3000 });
+    expect(next).toMatchObject({ text: "C", startMs: 5000, endMs: 7000 });
+  });
+
+  it("still knows the neighbours after the lines are replayed slightly off", async () => {
+    const { service, at } = await watch();
+    at(1000, 1000, "A");
+    at(3000, 3000, "B");
+    at(5000, 5000, "C");
+    at(7000, 7000, "D");
+    at(1500, 7100, "A");
+    at(3020, 8620, "B");
+    at(5030, 10_630, "C");
+    expect(at(3800, 10_700, "B")).toMatchObject({ startMs: 3000, endMs: 5000 });
+    expect(service.getNeighbours(3000)).toMatchObject({ prev: { text: "A" }, next: { text: "C" } });
+  });
+
+  it("treats a caption that types itself out as one cue", async () => {
+    const { at } = await watch();
+    at(1000, 1000, "det");
+    at(1300, 1300, "det er");
+    expect(at(1600, 1600, "det er kaldt")).toMatchObject({ text: "det er kaldt", startMs: 1000 });
   });
 });

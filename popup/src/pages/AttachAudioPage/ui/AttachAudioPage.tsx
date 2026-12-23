@@ -8,6 +8,7 @@ import { initialFormValues } from "@/pages/SettingsPage/model/consts/initialValu
 import { StabburClient } from "@shared/services/StabburClient.ts";
 import { SmiaClient } from "@shared/translators/SmiaClient.ts";
 import { AudioOutboxService } from "@shared/services/audioOutboxService.ts";
+import { OutboxService } from "@shared/services/outboxService.ts";
 import { RecordingHistoryService } from "@shared/services/recordingHistoryService.ts";
 import { StabburCapture, StabburNote } from "@shared/types/stabbur.ts";
 import { AudioOutboxEntry } from "@shared/types/outbox.ts";
@@ -40,6 +41,7 @@ import "./audioSurface.css";
 const stabburClient = new StabburClient();
 const smiaClient = new SmiaClient();
 const audioOutboxService = new AudioOutboxService();
+const outboxService = new OutboxService();
 const recordingHistoryService = new RecordingHistoryService();
 
 const TRANSLATE_DEBOUNCE_MS = 500;
@@ -602,7 +604,9 @@ const AttachAudioPage: FC = () => {
   }, [recording, refreshStatus]);
 
   const refreshLocalRecordings = useCallback(async () => {
-    const entries = await audioOutboxService.getAll();
+    // A clip that belongs to a queued capture is delivered with it.
+    const claimed = await outboxService.getClaimedAudioIds();
+    const entries = (await audioOutboxService.getAll()).filter((e) => !claimed.has(e.id));
     setLocalRecordings(entries.sort((a, b) => b.createdAt - a.createdAt));
   }, []);
 

@@ -7,63 +7,85 @@ export interface TrackedCue {
   endMs: number;
 }
 
-interface SequenceEntry {
+interface CueRecord {
   text: string;
   startMs: number;
+  /** Null until the cue has been seen to disappear. */
   endMs: number | null;
+  /** First seen mid-cue (after a seek), so its true start is earlier. */
+  partial: boolean;
+  /** The cues actually seen playing straight before and after this one. */
+  prev: CueRecord | null;
+  next: CueRecord | null;
 }
 
+const MAX_HISTORY = 200;
+/** Slack between the player's clock and the caption DOM's updates. */
+const MATCH_SLACK_MS = 700;
+const SEEK_TOLERANCE_MS = 2000;
+const SEEK_SETTLE_MS = 250;
+const JITTER_MS = 100;
+
 /**
- * segment-recording task 1.1/1.2: the extension's subtitle adapters only
- * ever expose a selector for the DOM a caption line lives in — nothing in
- * the codebase tracks WHEN a cue started or ended, because nothing before
- * this change needed to. YouTube (and every other supported site) renders
- * its own captions as a plain overlay, not a native <track>, so there is no
- * `video.textTracks` cue list to read.
+ * No supported site exposes caption timing (they draw captions as a plain
+ * overlay, not a native <track>), so this watches the caption DOM and stamps
+ * every change with the video's own clock.
  *
- * This service is the one new source of that timing: it watches the
- * caption DOM and timestamps every change against the video's own clock.
- * A cue's END — and its NEXT neighbour — can only be known once the cue
- * has actually finished displaying, so `getActiveSpan()` is honest about
- * when an end time is still an estimate, and `getNeighbours()` returns
- * `next: null` until the following cue has actually been observed. (A true
- * look-ahead would require fetching a site's full transcript up front —
- * out of scope here; see the implementation report.)
+ * A cue's end, and the cue after it, are only known once they have played.
+ * What has been observed is remembered across seeks: go back over a line
+ * already watched and its exact end and both its neighbours are known.
  */
 export class CueTrackerService {
   private observer: MutationObserver | null = null;
-  // Ordered: oldest first, current cue (endMs possibly still null) last.
-  private sequence: SequenceEntry[] = [];
-  private readonly maxHistory = 20;
-  // T-08/T-09 fix: a seek (the operator scrubbing, or `add next`/`add prev`
-  // themselves seeking during a take) moves the video clock far more — or
-  // far less — than real time could explain between two samples. Cues
-  // recorded on the far side of a seek are not temporally adjacent to
-  // whatever plays after it, so bridging them as "prev"/"next" produced the
-  // reported +67.8s jump. Any jump bigger than this tolerance drops the
-  // history instead of trusting it across the discontinuity.
-  private readonly seekJumpToleranceMs = 2000;
-  private lastSampleVideoMs: number | null = null;
-  private lastSampleWallMs: number | null = null;
+  private history: CueRecord[] = [];
+  /** The cue on screen, or the one that last left it. */
+  private current: CueRecord | null = null;
+  private lastSample: { videoMs: number; wallMs: number } | null = null;
+  private seeked = false;
+  private seekedToMs: number | null = null;
+  private seekTimer: ReturnType<typeof setTimeout> | null = null;
+  private visible = false;
 
   constructor(
     private readonly siteAdapter: ISiteAdapter,
     private readonly videoController: VideoController,
   ) {}
 
+  // Media events don't bubble, but they are seen in the capture phase. After
+  // a seek the old caption stays up until the page redraws it, so nothing is
+  // read until that has settled — it would be filed under the new position.
+  private readonly onSeek = () => {
+    this.seeked = true;
+    this.seekedToMs = this.videoController.currentTimeMs;
+    if (this.seekTimer) clearTimeout(this.seekTimer);
+    this.seekTimer = setTimeout(() => {
+      this.seekTimer = null;
+      this.sample();
+    }, SEEK_SETTLE_MS);
+  };
+
   public start(): void {
     if (this.observer) return;
-    this.observer = new MutationObserver(() => this.sample());
+    this.observer = new MutationObserver(() => {
+      if (!this.seekTimer) this.sample();
+    });
     this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    document.addEventListener("seeking", this.onSeek, true);
+    document.addEventListener("seeked", this.onSeek, true);
     this.sample();
   }
 
   public dispose(): void {
     this.observer?.disconnect();
     this.observer = null;
-    this.sequence = [];
-    this.lastSampleVideoMs = null;
-    this.lastSampleWallMs = null;
+    document.removeEventListener("seeking", this.onSeek, true);
+    document.removeEventListener("seeked", this.onSeek, true);
+    if (this.seekTimer) clearTimeout(this.seekTimer);
+    this.history = [];
+    this.current = null;
+    this.lastSample = null;
+    this.seeked = false;
+    this.visible = false;
   }
 
   private readVisibleCueText(): string {
@@ -74,84 +96,125 @@ export class CueTrackerService {
       .join(" ");
   }
 
+  /** Has the clock moved in a way playing (or pausing) cannot explain? A
+   *  pause is NOT a jump: the video stands still while real time passes. */
+  private jumped(videoMs: number, wallMs: number): boolean {
+    if (this.seeked) return true;
+    if (!this.lastSample) return false;
+    const videoDelta = videoMs - this.lastSample.videoMs;
+    const wallDelta = wallMs - this.lastSample.wallMs;
+    const rate = this.videoController.playbackRate ?? 1;
+    return videoDelta < -JITTER_MS || videoDelta > wallDelta * rate + SEEK_TOLERANCE_MS;
+  }
+
   private sample(): void {
     const nowMs = this.videoController.currentTimeMs;
     if (nowMs == null) return;
-
     const wallMs = Date.now();
-    if (this.lastSampleVideoMs != null && this.lastSampleWallMs != null) {
-      const videoDeltaMs = nowMs - this.lastSampleVideoMs;
-      const wallDeltaMs = wallMs - this.lastSampleWallMs;
-      // Normal playback advances video time by roughly wall-clock time (0 if
-      // paused). A seek — forward or backward — breaks that relationship.
-      // Treat the history as stale rather than stitch a "neighbour" across
-      // content that was never actually adjacent.
-      if (Math.abs(videoDeltaMs - wallDeltaMs) > this.seekJumpToleranceMs) {
-        this.sequence = [];
-      }
-    }
-    this.lastSampleVideoMs = nowMs;
-    this.lastSampleWallMs = wallMs;
+    const jumped = this.jumped(nowMs, wallMs);
+    this.lastSample = { videoMs: nowMs, wallMs };
+    const landedMs = this.seeked ? Math.min(this.seekedToMs ?? nowMs, nowMs) : nowMs;
+    this.seeked = false;
 
     const text = this.readVisibleCueText();
-    const current = this.sequence[this.sequence.length - 1] ?? null;
+    const onScreen = this.current;
+    const wasVisible = this.visible;
+    this.visible = text !== "";
 
-    if (current && current.text === text) return; // unchanged, nothing to record
-    if (current && current.endMs == null) {
-      current.endMs = nowMs;
+    if (jumped) {
+      // A cue cut off by a seek never showed its end; keep it only if an
+      // earlier viewing did.
+      if (onScreen && onScreen.endMs == null) this.forget(onScreen);
+      this.current = text ? this.recognise(text, nowMs) ?? this.record(text, landedMs, true) : null;
+      return;
     }
-    if (text) {
-      this.sequence.push({ text, startMs: nowMs, endMs: null });
-      if (this.sequence.length > this.maxHistory) this.sequence.shift();
+
+    if (onScreen && text && (onScreen.endMs == null || nowMs <= onScreen.endMs + MATCH_SLACK_MS)) {
+      // Auto-generated captions type themselves out word by word — still
+      // the same cue.
+      if (onScreen.text.startsWith(text) || text.startsWith(onScreen.text)) {
+        if (text.length > onScreen.text.length) onScreen.text = text;
+        // It only flickered: it has not ended after all.
+        if (!wasVisible) onScreen.endMs = null;
+        return;
+      }
     }
+    // Bounds seen once are kept: each viewing times them a few ms apart.
+    if (onScreen && onScreen.endMs == null) onScreen.endMs = nowMs;
+    if (!text) return;
+
+    const next = this.recognise(text, nowMs) ?? this.record(text, nowMs, false);
+    if (next === onScreen) return;
+    if (next.partial) {
+      next.startMs = nowMs;
+      next.partial = false;
+    }
+    if (onScreen) {
+      onScreen.next = next;
+      next.prev = onScreen;
+    }
+    this.current = next;
+  }
+
+  /** A cue already on record that covers this moment with this text. */
+  private recognise(text: string, nowMs: number): CueRecord | null {
+    return this.history.find((c) => (
+      c.endMs != null
+      && (c.text.startsWith(text) || text.startsWith(c.text))
+      && nowMs >= c.startMs - (c.partial ? c.endMs - c.startMs + 5000 : MATCH_SLACK_MS)
+      && nowMs <= c.endMs
+    )) ?? null;
+  }
+
+  private record(text: string, startMs: number, partial: boolean): CueRecord {
+    const cue: CueRecord = { text, startMs, endMs: null, partial, prev: null, next: null };
+    this.history.push(cue);
+    if (this.history.length > MAX_HISTORY) this.forget(this.history[0]);
+    return cue;
+  }
+
+  private forget(cue: CueRecord): void {
+    this.history = this.history.filter((c) => c !== cue);
+    if (cue.prev) cue.prev.next = null;
+    if (cue.next) cue.next.prev = null;
   }
 
   /**
-   * The best-known span for whatever cue is on screen right now, seeded
-   * from the moment it appeared. `exact: false` means the cue has not
-   * disappeared yet, so `endMs` is estimated from recently-observed cue
-   * durations (or a conservative default) rather than read directly.
+   * The best-known span of the cue on screen. `exact: false` means part of
+   * it is an estimate: it has not finished yet, or was joined midway.
    */
   public getActiveSpan(): { text: string; startMs: number; endMs: number; exact: boolean } | null {
     this.sample();
-    const current = this.sequence[this.sequence.length - 1];
-    if (!current) return null;
-    if (current.endMs != null) {
-      return { text: current.text, startMs: current.startMs, endMs: current.endMs, exact: true };
+    const cue = this.current;
+    if (!cue) return null;
+    if (cue.endMs != null) {
+      return { text: cue.text, startMs: cue.startMs, endMs: cue.endMs, exact: !cue.partial };
     }
-    const recentDurations = this.sequence
-      .slice(0, -1)
-      .slice(-5)
-      .map((c) => (c.endMs ?? c.startMs) - c.startMs)
-      .filter((d) => d > 0);
+    const recentDurations = this.history
+      .slice(-6)
+      .flatMap((c) => (c.endMs != null && !c.partial && c.endMs > c.startMs ? c.endMs - c.startMs : []));
     const estimate = recentDurations.length
       ? recentDurations.reduce((a, b) => a + b, 0) / recentDurations.length
       : 2500;
-    return { text: current.text, startMs: current.startMs, endMs: current.startMs + estimate, exact: false };
+    // Never an end that has already gone by.
+    const endMs = Math.max(cue.startMs + estimate, this.videoController.currentTimeMs ?? 0);
+    return { text: cue.text, startMs: cue.startMs, endMs, exact: false };
   }
 
-  /**
-   * Previous/next cue relative to the cue that started at `startMs`. `next`
-   * is `null` until that cue has actually been observed — see class doc.
-   */
+  /** The cues seen playing either side of the one that starts at `startMs`;
+   *  null for a side that has not been watched. */
   public getNeighbours(startMs: number): { prev: TrackedCue | null; next: TrackedCue | null } {
-    const idx = this.sequence.findIndex((c) => c.startMs === startMs);
-    if (idx === -1) return { prev: null, next: null };
-    const current = this.sequence[idx];
-    const prevRaw = idx > 0 ? this.sequence[idx - 1] : null;
-    const nextRaw = idx < this.sequence.length - 1 ? this.sequence[idx + 1] : null;
-    const toTracked = (c: SequenceEntry | null): TrackedCue | null =>
-      c && c.endMs != null ? { text: c.text, startMs: c.startMs, endMs: c.endMs } : null;
-    // T-08/T-09 fix: a neighbour is only trustworthy if it is actually
-    // adjacent in time to the current cue — "prev" must end at or before
-    // the current cue starts, "next" must start at or after the current
-    // cue ends. Anything else is a stale/mismatched record (e.g. a seek the
-    // discontinuity guard in `sample()` didn't catch) and must never be
-    // surfaced — this is what made `add prev` able to invert in < out.
-    const prev = toTracked(prevRaw);
-    const next = toTracked(nextRaw);
-    const validPrev = prev && prev.endMs <= current.startMs ? prev : null;
-    const validNext = next && current.endMs != null && next.startMs >= current.endMs ? next : null;
-    return { prev: validPrev, next: validNext };
+    const cue = this.history.find((c) => c.startMs === startMs);
+    if (!cue) return { prev: null, next: null };
+    const tracked = (c: CueRecord | null): TrackedCue | null =>
+      c && c.endMs != null && !c.partial ? { text: c.text, startMs: c.startMs, endMs: c.endMs } : null;
+    const prev = tracked(cue.prev);
+    const next = tracked(cue.next);
+    // Whatever was recorded, a neighbour never overlaps the cue itself (two
+    // viewings can put the same boundary a few ms apart).
+    return {
+      prev: prev && prev.endMs <= cue.startMs + JITTER_MS ? prev : null,
+      next: next && cue.endMs != null && next.startMs >= cue.endMs - JITTER_MS ? next : null,
+    };
   }
 }

@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest";
  * stopping (never the pill's "stop and save" semantics); the pill and a
  * segment take still refuse each other.
  */
+let closeTab: (tabId: number) => void = () => undefined;
 function installChromeStub(sendMessage: ReturnType<typeof vi.fn>) {
   (globalThis as unknown as { chrome: unknown }).chrome = {
     runtime: {
@@ -28,6 +29,7 @@ function installChromeStub(sendMessage: ReturnType<typeof vi.fn>) {
       getMediaStreamId: (_options: unknown, cb: (id: string) => void) => cb("stream-1"),
     },
     tabs: {
+      onRemoved: { addListener: (cb: (tabId: number) => void) => { closeTab = cb; } },
       query: () => Promise.resolve([{ id: 1, title: "Test tab", url: "https://example.com" }]),
       get: () => Promise.resolve({ id: 1, title: "Test tab" }),
     },
@@ -46,13 +48,13 @@ describe("TabAudioRecorderService segment recording", () => {
     const service = new TabAudioRecorderService();
     const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
 
-    const result = await service.armSegmentRecording(tab, false);
+    const result = await service.armSegmentRecording(tab, "take-1", false);
     expect(result.success).toBe(true);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ action: "startTabRecording" }));
 
     // Arming again while already armed must refuse — only one offscreen
     // MediaRecorder exists.
-    const second = await service.armSegmentRecording(tab, false);
+    const second = await service.armSegmentRecording(tab, "take-1", false);
     expect(second.success).toBe(false);
   });
 
@@ -68,12 +70,12 @@ describe("TabAudioRecorderService segment recording", () => {
     const service = new TabAudioRecorderService();
     const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
 
-    await service.armSegmentRecording(tab, false);
-    const result = await service.stopSegmentRecording(tab);
+    await service.armSegmentRecording(tab, "take-1", false);
+    const result = await service.stopSegmentRecording(tab, "take-1");
     expect(result).toEqual({ success: true, id: "x", durationMs: 4300 });
   });
 
-  it("cancel discards rather than stopping the take, and is a no-op with nothing armed", async () => {
+  it("cancel discards rather than stopping the take", async () => {
     const sendMessage = vi.fn((message: { action?: string }) => {
       if (message.action === "startTabRecording") return Promise.resolve({ success: true });
       if (message.action === "discardTabRecording") return Promise.resolve({ success: true });
@@ -86,17 +88,33 @@ describe("TabAudioRecorderService segment recording", () => {
     const service = new TabAudioRecorderService();
     const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
 
-    await service.armSegmentRecording(tab, false);
-    const cancelResult = await service.cancelSegmentRecording();
+    await service.armSegmentRecording(tab, "take-1", false);
+    const cancelResult = await service.cancelSegmentRecording("take-1");
     expect(cancelResult.success).toBe(true);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ action: "discardTabRecording" }));
     expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ action: "stopTabRecording" }));
+  });
 
-    // Nothing armed anymore — a second cancel must not touch offscreen at all.
-    sendMessage.mockClear();
-    const secondCancel = await service.cancelSegmentRecording();
-    expect(secondCancel.success).toBe(true);
-    expect(sendMessage).not.toHaveBeenCalled();
+  it("discards the take when its tab is closed, and frees the recorder", async () => {
+    const sendMessage = vi.fn(() => Promise.resolve({ success: true }));
+    installChromeStub(sendMessage);
+    const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
+    const service = new TabAudioRecorderService();
+    const tab = { id: 1 } as chrome.tabs.Tab;
+
+    await service.armSegmentRecording(tab, "take-1", false);
+    closeTab(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ action: "discardTabRecording", takeId: "take-1" }));
+    expect((await service.armSegmentRecording(tab, "take-2", false)).success).toBe(true);
+  });
+
+  it("a restarted worker still forwards a stop for a take it has forgotten", async () => {
+    const sendMessage = vi.fn(() => Promise.resolve({ success: true, id: "x", durationMs: 40_000 }));
+    installChromeStub(sendMessage);
+    const { TabAudioRecorderService } = await import("./tabAudioRecorderService.ts");
+    const result = await new TabAudioRecorderService().stopSegmentRecording(undefined, "take-1");
+    expect(result).toMatchObject({ success: true, id: "x" });
   });
 
   it("refuses a segment take while the free-running pill is recording this tab", async () => {
@@ -111,7 +129,7 @@ describe("TabAudioRecorderService segment recording", () => {
     (service as unknown as { recordingTabId: number | null }).recordingTabId = 1;
 
     const tab = { id: 1, title: "Test tab", url: "https://example.com" } as chrome.tabs.Tab;
-    const result = await service.armSegmentRecording(tab, false);
+    const result = await service.armSegmentRecording(tab, "take-1", false);
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/pill/i);
   });

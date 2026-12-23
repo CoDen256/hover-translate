@@ -1,6 +1,13 @@
 import { state } from "../state/stateManager.ts";
 import { ISiteAdapter } from "../../common/adapters/ISiteAdapter.ts";
 
+export interface PlaybackState {
+  currentTimeSeconds: number;
+  paused: boolean;
+  playbackRate: number;
+  src: string;
+}
+
 export class VideoController {
   constructor(private readonly siteAdapter?: ISiteAdapter) {}
 
@@ -9,9 +16,11 @@ export class VideoController {
   private replayGuard: (() => void) | null = null;
   private seekingUntil = 0;
   private spanMarkEl: HTMLElement | null = null;
+  // While a take is being recorded, hovering a caption must not auto-pause.
+  private takeActive = false;
 
   public handleVideoPause = () => {
-    if (!state.settings.autoPause) return;
+    if (this.takeActive || !state.settings.autoPause) return;
     if (Date.now() < this.seekingUntil) return;
 
     const video = this.getVideoElement();
@@ -93,15 +102,75 @@ export class VideoController {
    * `restorePlaybackState` later. segment-recording S4: read before the
    * seek, restore on every exit path.
    */
-  public capturePlaybackState(): { currentTimeSeconds: number; paused: boolean } | null {
+  public capturePlaybackState(): PlaybackState | null {
     const video = this.getVideoElement();
     if (!video) return null;
-    return { currentTimeSeconds: video.currentTime, paused: video.paused };
+    return {
+      currentTimeSeconds: video.currentTime,
+      paused: video.paused,
+      playbackRate: video.playbackRate,
+      src: video.currentSrc,
+    };
   }
 
-  public async restorePlaybackState(saved: { currentTimeSeconds: number; paused: boolean }): Promise<void> {
+  /**
+   * Parks the player at the start of a take: paused, at normal speed, with
+   * the frame there loaded — so playing it starts at once rather than after
+   * an unknown wait for the network.
+   */
+  public async beginTake(seconds: number): Promise<void> {
     const video = this.getVideoElement();
-    if (!video) return;
+    if (!video) throw new Error("there is no video on this page");
+    this.takeActive = true;
+    this.removeReplayGuard(video);
+    this.wasPausedByScript = false;
+    video.pause();
+    video.playbackRate = 1;
+    video.currentTime = Math.max(0, seconds);
+    const deadline = Date.now() + 10_000;
+    while (video.seeking || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+      if (Date.now() > deadline) throw new Error("the video did not load at that position");
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+
+  public pause(): void {
+    this.getVideoElement()?.pause();
+  }
+
+  public endTake(): void {
+    this.takeActive = false;
+  }
+
+  public get playbackRate(): number {
+    return this.getVideoElement()?.playbackRate ?? 1;
+  }
+
+  /** What a running take needs to watch, or null with no <video>. */
+  public get playback(): { timeMs: number; paused: boolean; ended: boolean; src: string } | null {
+    const video = this.getVideoElement();
+    return video && {
+      timeMs: video.currentTime * 1000,
+      paused: video.paused,
+      ended: video.ended,
+      src: video.currentSrc,
+    };
+  }
+
+  /** Puts back only the speed, for a take configured to stay where it ended. */
+  public restorePlaybackRate(saved: PlaybackState): void {
+    const video = this.getVideoElement();
+    if (!video || video.currentSrc !== saved.src) return;
+    video.pause();
+    video.playbackRate = saved.playbackRate;
+  }
+
+  /** Returns false when the page has moved on to another video, whose
+   *  position is not ours to set. */
+  public async restorePlaybackState(saved: PlaybackState): Promise<boolean> {
+    const video = this.getVideoElement();
+    if (!video || video.currentSrc !== saved.src) return false;
+    video.playbackRate = saved.playbackRate;
     this.removeReplayGuard(video);
     this.seekingUntil = Date.now() + 1000;
     video.currentTime = saved.currentTimeSeconds;
@@ -110,6 +179,7 @@ export class VideoController {
     } else {
       await this.play();
     }
+    return true;
   }
 
   private removeReplayGuard(video: HTMLVideoElement): void {

@@ -73,20 +73,25 @@ export class StabburClient {
     return this.parseJsonOrThrow<StabburNote>(response);
   }
 
-  public async createCapture(params: CreateCaptureParams): Promise<{ capture: StabburCapture; note: StabburNote }> {
+  public async createCapture(
+    params: CreateCaptureParams,
+    timeoutMs?: number,
+  ): Promise<{ capture: StabburCapture; note: StabburNote }> {
     const response = await this.authorizedFetch("/api/captures", {
       method: "POST",
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),
     });
     return this.parseJsonOrThrow<{ capture: StabburCapture; note: StabburNote }>(response);
   }
 
-  public async uploadBlob(audio: Blob): Promise<{ sha256: string }> {
+  public async uploadBlob(audio: Blob, timeoutMs?: number): Promise<{ sha256: string }> {
     const formData = new FormData();
     formData.append("audio", audio);
     const response = await this.authorizedFetch("/blobs", {
       method: "POST",
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
       body: formData,
     });
     return this.parseJsonOrThrow<{ sha256: string }>(response);

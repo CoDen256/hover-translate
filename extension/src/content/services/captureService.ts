@@ -79,30 +79,20 @@ export class CaptureService {
   }
 
   /** segment-recording: the seed the panel renders from, or null where no
-   *  cue timing is known at all (task 1.1/1.2).
+   *  cue is known — a guessed span is never offered as if it were one.
    *
-   *  `activeSpan` MUST be the same value `buildSource()` used for
-   *  `source.cueStartMs`/`cueEndMs` — not a second, later call to
-   *  `getActiveSpan()`. The caption DOM can change between two calls (the
-   *  tracker samples on every mutation), so a second call could resolve to
-   *  a different cue than the one just seeded into `source`, and
-   *  `getNeighbours()` would then return the neighbours of the WRONG cue —
-   *  this was the root cause of `add next` jumping to an unrelated cue
-   *  (T-08) and the strip never showing a neighbour block (T-09). */
+   *  `activeSpan` is the value `buildSource()` also used: the caption DOM can
+   *  change between two reads, which would seed one cue and look up the
+   *  neighbours of another. */
   private buildSegmentSeed(
-    source: CaptureSource,
     activeSpan: ReturnType<CueTrackerService["getActiveSpan"]>,
   ): CapturePrefill["segmentSeed"] {
-    if (source.cueStartMs == null || source.cueEndMs == null) return null;
-    const neighbours = (activeSpan && this.cueTrackerService)
-      ? this.cueTrackerService.getNeighbours(activeSpan.startMs)
-      : { prev: null, next: null };
+    if (!activeSpan || !this.cueTrackerService) return null;
     return {
-      cueStartMs: source.cueStartMs,
-      cueEndMs: source.cueEndMs,
-      exact: activeSpan?.exact ?? true,
-      prev: neighbours.prev,
-      next: neighbours.next,
+      cueStartMs: activeSpan.startMs,
+      cueEndMs: activeSpan.endMs,
+      exact: activeSpan.exact,
+      ...this.cueTrackerService.getNeighbours(activeSpan.startMs),
     };
   }
 
@@ -150,7 +140,7 @@ export class CaptureService {
     const activeSpan = this.cueTrackerService?.getActiveSpan() ?? null;
     const source = this.buildSource(activeSpan);
     const cueTimecodeLabel = source.cueStartMs != null ? formatCueTimecode(source.cueStartMs) : null;
-    const segmentSeed = this.buildSegmentSeed(source, activeSpan);
+    const segmentSeed = this.buildSegmentSeed(activeSpan);
 
     this.surface.open(
       {
@@ -160,7 +150,7 @@ export class CaptureService {
         anchorRect,
         cueTimecodeLabel,
         segmentSeed,
-        videoController: segmentSeed ? this.videoController : null,
+        videoController: this.videoController,
       },
       ({ selectedText: confirmedText, contextText: confirmedContext, source: confirmedSource, type, audio }) => {
         // Enqueued in the background (task 12's outbox), not sent directly

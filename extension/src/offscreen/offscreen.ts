@@ -26,6 +26,7 @@ interface OffscreenMessage {
   // records without playing out loud (judgment call 3 — see
   // tabAudioRecorderService.ts).
   mute?: boolean;
+  takeId?: string;
   id?: string;
   selStartMs?: number;
   selEndMs?: number;
@@ -58,8 +59,11 @@ let recorder: MediaRecorder | null = null;
 let chunks: Chunk[] = [];
 let monitorAudio: HTMLAudioElement | null = null;
 let recordingStartedAt = 0;
+// Which segment take the recorder belongs to; null for the pill's recording.
+// A stop or discard naming any other take is stale and must not touch it.
+let activeTakeId: string | null = null;
 
-async function startRecording(streamId: string, mute = false): Promise<void> {
+async function startRecording(streamId: string, mute = false, takeId: string | null = null): Promise<number> {
   await stopAndDiscard();
 
   // Chrome's legacy chromeMediaSource/chromeMediaSourceId constraint
@@ -117,7 +121,23 @@ async function startRecording(streamId: string, mute = false): Promise<void> {
     if (event.data.size === 0) return;
     chunks.push({ blob: event.data, timestamp: Date.now() });
   };
+  const started = new Promise<void>((resolve) => { recorder!.onstart = () => resolve(); });
   recorder.start(TIMESLICE_MS);
+  await started;
+  recordingStartedAt = Date.now();
+  activeTakeId = takeId;
+  return recordingStartedAt;
+}
+
+/** How long the clip really plays for. MediaRecorder's webm carries no
+ *  duration, and it need not equal the wall-clock time. */
+async function decodedDurationMs(clip: Blob): Promise<number> {
+  const context = new AudioContext();
+  try {
+    return (await context.decodeAudioData(await clip.arrayBuffer())).duration * 1000;
+  } finally {
+    await context.close();
+  }
 }
 
 function releaseMedia(): void {
@@ -140,6 +160,7 @@ async function stopAndDiscard(): Promise<void> {
     });
   }
   recorder = null;
+  activeTakeId = null;
   chunks = [];
   releaseMedia();
 }
@@ -151,8 +172,9 @@ function isRecording(): boolean {
 async function finishRecording(
   tabTitle: string,
   tabUrl: string,
-): Promise<{ id: string; durationMs: number } | { error: string }> {
-  if (!recorder || recorder.state === "inactive") {
+  takeId: string | null = null,
+): Promise<{ id: string; durationMs: number; missingHeadMs?: number } | { error: string }> {
+  if (!recorder || recorder.state === "inactive" || activeTakeId !== takeId) {
     return { error: "not recording" };
   }
 
@@ -163,9 +185,10 @@ async function finishRecording(
     activeRecorder.stop();
   });
 
-  const durationMs = Date.now() - startedAt;
+  let durationMs = Date.now() - startedAt;
   releaseMedia();
   recorder = null;
+  activeTakeId = null;
 
   if (chunks.length === 0) {
     chunks = [];
@@ -175,6 +198,15 @@ async function finishRecording(
   const ordered = [...chunks].sort((a, b) => a.timestamp - b.timestamp);
   const clip = new Blob(ordered.map((c) => c.blob), { type: "audio/webm" });
   chunks = [];
+
+  // A segment take is trimmed by position, so audio the recorder lacks at the
+  // start (or has extra: then this is negative) has to be accounted for.
+  let missingHeadMs: number | undefined;
+  if (takeId) {
+    const decodedMs = await decodedDurationMs(clip);
+    missingHeadMs = durationMs - decodedMs;
+    durationMs = decodedMs;
+  }
 
   const id = crypto.randomUUID();
   await audioOutboxService.add({
@@ -186,15 +218,15 @@ async function finishRecording(
     tabUrl,
   });
 
-  return { id, durationMs };
+  return { id, durationMs, missingHeadMs };
 }
 
 chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendResponse) => {
   if (message?.target !== "offscreen") return undefined;
 
   if (message.action === "startTabRecording" && message.streamId) {
-    startRecording(message.streamId, message.mute)
-      .then(() => sendResponse({ success: true }))
+    startRecording(message.streamId, message.mute, message.takeId)
+      .then((startedAt) => sendResponse({ success: true, startedAt }))
       .catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
     return true;
   }
@@ -245,18 +277,29 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
   }
 
   if (message.action === "stopTabRecording") {
-    finishRecording(message.tabTitle ?? "", message.tabUrl ?? "").then((result) => {
+    finishRecording(message.tabTitle ?? "", message.tabUrl ?? "", message.takeId).then((result) => {
       if ("error" in result) {
         sendResponse({ success: false, error: result.error });
       } else {
         sendResponse({ success: true, ...result });
       }
-    });
+    }).catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
     return true;
   }
 
   if (message.action === "discardTabRecording") {
+    if ((message.takeId ?? null) !== activeTakeId) {
+      sendResponse({ success: true });
+      return undefined;
+    }
     stopAndDiscard().then(() => sendResponse({ success: true }));
+    return true;
+  }
+
+  if (message.action === "removeAudioOutboxEntry" && message.id) {
+    audioOutboxService.remove(message.id)
+      .then(() => sendResponse({ success: true }))
+      .catch((error) => sendResponse({ success: false, error: error?.message ?? String(error) }));
     return true;
   }
 

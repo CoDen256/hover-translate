@@ -1,114 +1,124 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SegmentRecordingService } from "./segmentRecordingService.ts";
 import type { VideoController } from "../core/videoController.ts";
 
-/**
- * segment-recording fix-loop-round-1 (bug 3): recording used to seek/play
- * BEFORE arming the recorder, so the offscreen-document setup round-trip
- * (which can take tens to hundreds of ms) ran while the video was already
- * playing past the intended start — the first slice of every take was lost.
- * This proves the fix at the one place that matters: the order of calls.
- * Arming must complete, successfully, before the player is ever touched.
- */
-function installChromeStub(calls: string[], responses: Record<string, unknown>) {
-  (globalThis as unknown as { chrome: unknown }).chrome = {
-    runtime: {
-      sendMessage: vi.fn((message: { action: string }) => {
-        calls.push(message.action);
-        return Promise.resolve(responses[message.action] ?? { success: true });
-      }),
+/** A player whose clock runs with the fake timers, starting `latencyMs`
+ *  after play() resolves, and which can be stalled. */
+function makePlayer(latencyMs = 0) {
+  const player = { calls: [] as string[], positionMs: 0, playingSince: null as number | null, src: "a", stalledMs: 0 };
+  const timeMs = () => (player.playingSince === null
+    ? player.positionMs
+    : player.positionMs + Math.max(0, Date.now() - player.playingSince - player.stalledMs));
+  const controller = {
+    capturePlaybackState: () => ({ currentTimeSeconds: 99, paused: true, playbackRate: 1, src: "a" }),
+    beginTake: async (seconds: number) => { player.calls.push("begin"); player.positionMs = seconds * 1000; },
+    endTake: () => { player.calls.push("end"); },
+    pause: () => { player.calls.push("pause"); },
+    play: async () => { player.calls.push("play"); player.playingSince = Date.now() + latencyMs; },
+    get playback() {
+      return { timeMs: timeMs(), paused: player.playingSince === null, ended: false, src: player.src };
     },
-  };
-}
-
-function makeFakeVideoController(calls: string[]): VideoController {
-  return {
-    seekTo: (seconds: number) => { calls.push(`seekTo:${seconds}`); },
-    play: () => { calls.push("play"); return Promise.resolve(); },
-    capturePlaybackState: () => ({ currentTimeSeconds: 0, paused: true }),
-    restorePlaybackState: () => { calls.push("restore"); return Promise.resolve(); },
+    restorePlaybackState: async () => { player.calls.push("restore"); return player.src === "a"; },
+    restorePlaybackRate: () => { player.calls.push("rate"); },
   } as unknown as VideoController;
+  return { player, controller };
 }
 
-describe("SegmentRecordingService.run ordering", () => {
-  it("arms the recorder before seeking/playing — no setup latency inside the recorded window", async () => {
-    const calls: string[] = [];
-    installChromeStub(calls, {
-      armSegmentRecording: { success: true },
-      stopSegmentRecording: { success: true, id: "take-1", durationMs: 50 },
-    });
+let sent: string[];
+let armDelayMs: number;
+let stopDelayMs: number;
 
-    const { SegmentRecordingService } = await import("./segmentRecordingService.ts");
-    const videoController = makeFakeVideoController(calls);
-    const service = new SegmentRecordingService(videoController);
+beforeEach(() => {
+  vi.useFakeTimers();
+  sent = [];
+  armDelayMs = 0;
+  stopDelayMs = 0;
+  let recorderStartedAt = 0;
+  vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
+  vi.stubGlobal("chrome", {
+    runtime: {
+      sendMessage: async ({ action }: { action: string }) => {
+        sent.push(action);
+        if (action === "armSegmentRecording") {
+          recorderStartedAt = Date.now();
+          await new Promise((resolve) => setTimeout(resolve, armDelayMs));
+          return { success: true, startedAt: recorderStartedAt };
+        }
+        if (action === "stopSegmentRecording") {
+          const durationMs = Date.now() - recorderStartedAt;
+          await new Promise((resolve) => setTimeout(resolve, stopDelayMs));
+          return { success: true, id: "clip", durationMs, missingHeadMs: 0 };
+        }
+        return { success: true };
+      },
+    },
+  });
+});
 
-    const handle = service.run({
-      spanStartMs: 1000,
-      spanEndMs: 1050,
-      mute: false,
-      restorePosition: true,
-    });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
-    const outcome = await handle.outcome;
+const span = { spanStartMs: 5000, spanEndMs: 8000, mute: false, restorePosition: true };
 
-    expect(outcome).toEqual({ success: true, audioOutboxId: "take-1", recordedDurationMs: 50 });
-    const armIdx = calls.indexOf("armSegmentRecording");
-    const seekIdx = calls.indexOf("seekTo:1");
-    const playIdx = calls.indexOf("play");
-    expect(armIdx).toBeGreaterThanOrEqual(0);
-    expect(seekIdx).toBeGreaterThan(armIdx);
-    expect(playIdx).toBeGreaterThan(seekIdx);
-    // The restore (S4) still runs on the success path.
-    expect(calls).toContain("restore");
+describe("SegmentRecordingService", () => {
+  it("reports where in the clip the span starts, whatever starting up cost", async () => {
+    armDelayMs = 180;
+    const { controller } = makePlayer(320);
+    const { outcome } = new SegmentRecordingService(controller).run(span);
+    await vi.advanceTimersByTimeAsync(5000);
+    const result = await outcome;
+    expect(result).toMatchObject({ success: true, audioOutboxId: "clip", restored: true });
+    expect(result.leadMs).toBeCloseTo(500, -1);
+    expect(result.recordedDurationMs).toBe(3000);
   });
 
-  it("never seeks/plays when arming fails", async () => {
-    const calls: string[] = [];
-    installChromeStub(calls, {
-      armSegmentRecording: { success: false, error: "tab capture refused" },
-    });
-
-    const { SegmentRecordingService } = await import("./segmentRecordingService.ts");
-    const videoController = makeFakeVideoController(calls);
-    const service = new SegmentRecordingService(videoController);
-
-    const handle = service.run({
-      spanStartMs: 1000,
-      spanEndMs: 1050,
-      mute: false,
-      restorePosition: true,
-    });
-
-    const outcome = await handle.outcome;
-    expect(outcome.success).toBe(false);
-    expect(calls).not.toContain("seekTo:1");
-    expect(calls).not.toContain("play");
-    // Still restored, even though the take never started (S4: every exit path).
-    expect(calls).toContain("restore");
+  it("fails, and restores, when the player stalls mid-take", async () => {
+    const { player, controller } = makePlayer();
+    const { outcome } = new SegmentRecordingService(controller).run(span);
+    await vi.advanceTimersByTimeAsync(1000);
+    player.stalledMs = 600;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await outcome).toMatchObject({ success: false, restored: true, error: expect.stringMatching(/stalled/) });
+    expect(sent).toContain("cancelSegmentRecording");
   });
 
-  it("cancelling before arming resolves is honoured as soon as arming responds", async () => {
-    const calls: string[] = [];
-    installChromeStub(calls, {
-      armSegmentRecording: { success: true },
-      cancelSegmentRecording: { success: true },
-    });
+  it("cancels at once while the player has not started yet", async () => {
+    const { controller } = makePlayer(2000);
+    const { outcome, cancel } = new SegmentRecordingService(controller).run(span);
+    await vi.advanceTimersByTimeAsync(50);
+    cancel();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await outcome).toMatchObject({ cancelled: true, restored: true });
+    expect(sent).not.toContain("stopSegmentRecording");
+  });
 
-    const { SegmentRecordingService } = await import("./segmentRecordingService.ts");
-    const videoController = makeFakeVideoController(calls);
-    const service = new SegmentRecordingService(videoController);
+  it("keeps nothing when cancelled while the clip is being saved", async () => {
+    stopDelayMs = 500;
+    const { controller } = makePlayer();
+    const { outcome, cancel } = new SegmentRecordingService(controller).run(span);
+    await vi.advanceTimersByTimeAsync(3200);
+    expect(sent).toContain("stopSegmentRecording");
+    cancel();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await outcome).toMatchObject({ cancelled: true });
+    expect(sent).toContain("discardSegmentClip");
+  });
 
-    const handle = service.run({
-      spanStartMs: 1000,
-      spanEndMs: 1050,
-      mute: false,
-      restorePosition: true,
-    });
-    handle.cancel();
+  it("leaves the player at the end after a success when so configured, but still puts back a failure", async () => {
+    const ok = makePlayer();
+    const done = new SegmentRecordingService(ok.controller).run({ ...span, restorePosition: false });
+    await vi.advanceTimersByTimeAsync(4000);
+    await done.outcome;
+    expect(ok.player.calls).not.toContain("restore");
 
-    const outcome = await handle.outcome;
-    expect(outcome).toEqual({ success: false, cancelled: true });
-    expect(calls).not.toContain("seekTo:1");
-    expect(calls).not.toContain("play");
-    expect(calls).toContain("cancelSegmentRecording");
+    const bad = makePlayer();
+    const failed = new SegmentRecordingService(bad.controller).run({ ...span, restorePosition: false });
+    await vi.advanceTimersByTimeAsync(500);
+    failed.cancel();
+    await vi.advanceTimersByTimeAsync(0);
+    await failed.outcome;
+    expect(bad.player.calls).toContain("restore");
   });
 });

@@ -68,6 +68,10 @@ function formatSeconds(ms: number): string {
 
 const TRANSLATE_DEBOUNCE_MS = 400;
 
+function discardClip(id: string): void {
+  chrome.runtime.sendMessage({ action: "discardSegmentClip", id }).catch(() => undefined);
+}
+
 export class InlineCaptureSurfaceService {
   private host: HTMLDivElement | null = null;
   private translateAbortController: AbortController | null = null;
@@ -191,15 +195,24 @@ export class InlineCaptureSurfaceService {
     // created yet at this point in `open()`, so the flag plus a deferred
     // apply below cover both orders.
     let saveBtnEl: HTMLButtonElement | null = null;
-    const applySendDisabled = (recording: boolean) => {
-      if (saveBtnEl) saveBtnEl.disabled = recording;
+    // The whole form is locked with it: what is being recorded is for the
+    // text as it stands. The button also says how much audio goes along.
+    const applySegmentState = () => {
+      const recording = segment?.isRecordingActive() ?? false;
+      textArea.disabled = recording;
+      contextArea.disabled = recording;
+      chips.querySelectorAll("button").forEach((chip) => { chip.disabled = recording; });
+      if (!saveBtnEl) return;
+      saveBtnEl.disabled = recording;
+      const audioMs = segment?.selectedAudioMs() ?? null;
+      saveBtnEl.textContent = audioMs == null ? "Send capture" : `Send capture · ${formatSeconds(audioMs)} of audio`;
     };
 
     // segment-recording: the one-model [in, out]+pad panel. Returns null
     // audio getters when no cue is known or the operator opted out of the
     // fallback — the rest of the surface, and `confirm()` below, never has
     // to special-case that.
-    const segment = this.buildSegmentPanel(prefill, applySendDisabled);
+    const segment = this.buildSegmentPanel(prefill, () => applySegmentState());
     if (segment) {
       body.appendChild(segment.root);
       this.segmentDisposeFn = () => segment.dispose();
@@ -381,7 +394,7 @@ export class InlineCaptureSurfaceService {
     // The panel may already be mid-take by the time this runs (it's built
     // before `saveBtn` exists, above) — apply its current state now rather
     // than waiting for the next recording-state transition.
-    if (segment?.isRecordingActive()) saveBtn.disabled = true;
+    applySegmentState();
 
     const keys = document.createElement("div");
     keys.className = "ns-keys";
@@ -399,11 +412,16 @@ export class InlineCaptureSurfaceService {
       if (segment?.isRecordingActive()) return;
       confirming = true;
       saveBtn.disabled = true;
-      // segment-recording 4.1: resolves the current selection to a
-      // trimmed, durable AudioOutboxService entry (or null — audio is
-      // strictly additive, never gating; a failure here still sends the
-      // capture, just without audio, exactly as before this change).
+      // Resolves the current selection to a trimmed, durable audio-outbox
+      // entry, or null with no take. If the clip cannot be prepared the panel
+      // says so and the surface stays: sending again goes without audio, but
+      // never behind the operator's back.
       (segment ? segment.resolveAudio() : Promise.resolve(null)).then((audio) => {
+        if (this.host !== host) {
+          // Dismissed while the clip was being prepared — nothing is sent.
+          if (audio) discardClip(audio.outboxId);
+          return;
+        }
         const payload = {
           selectedText: text.trim(),
           contextText: context.trim(),
@@ -413,6 +431,9 @@ export class InlineCaptureSurfaceService {
         };
         this.dismiss();
         onConfirm(payload);
+      }).catch(() => {
+        confirming = false;
+        applySegmentState();
       });
     };
 
@@ -512,13 +533,14 @@ export class InlineCaptureSurfaceService {
     // bug 2: the panel is the only thing that knows when a take is
     // in-flight — the surface uses this to keep `Send capture` (and its
     // Ctrl/Cmd+Enter shortcut) from silently discarding it.
-    onRecordingStateChange: (recording: boolean) => void,
+    onStateChange: () => void,
   ): {
     root: HTMLElement;
     dispose: () => void;
     resolveAudio: () => Promise<ConfirmedAudio | null>;
     triggerRecordShortcut: () => boolean;
     isRecordingActive: () => boolean;
+    selectedAudioMs: () => number | null;
   } | null {
     const videoController = prefill.videoController;
     const settings = state.settings.segmentRecording;
@@ -544,11 +566,19 @@ export class InlineCaptureSurfaceService {
     type PanelState =
       | { kind: "idle" }
       | { kind: "recording"; handle: SegmentRecordingHandle }
-      | { kind: "done"; audioOutboxId: string; recordedDurationMs: number; takeInMs: number; takeOutMs: number; takePadBeforeMs: number; selStartMs: number; selEndMs: number }
+      | { kind: "done"; audioOutboxId: string; recordedDurationMs: number; leadMs: number; cueStartRel: number; cueEndRel: number; selStartMs: number; selEndMs: number; claimed: boolean }
       | { kind: "fail"; message: string };
 
     let panelState: PanelState = { kind: "idle" };
     let progressInterval: ReturnType<typeof setInterval> | null = null;
+    // The surface can close while a message is in flight; nothing that comes
+    // back afterwards may draw on the page, play, or keep a clip.
+    let disposed = false;
+
+    /** A clip nobody sent is not kept. */
+    const dropClip = () => {
+      if (panelState.kind === "done" && !panelState.claimed) discardClip(panelState.audioOutboxId);
+    };
 
     const root = document.createElement("div");
     root.className = "ns-seg";
@@ -577,7 +607,11 @@ export class InlineCaptureSurfaceService {
     };
 
     const hardCapMs = () => settings.hardCapSeconds * 1000;
-    const takeCostMs = () => Math.max(0, outMs - inMs) + padBeforeMs + padAfterMs;
+    // There is nothing before 0:00 to pad with.
+    const effectivePadBeforeMs = () => Math.min(padBeforeMs, inMs);
+    const takeStartMs = () => inMs - effectivePadBeforeMs();
+    const takeEndMs = () => outMs + padAfterMs;
+    const takeCostMs = () => takeEndMs() - takeStartMs();
 
     const recordBtn = document.createElement("button");
     recordBtn.type = "button";
@@ -621,7 +655,7 @@ export class InlineCaptureSurfaceService {
     const padChipSpecs: { el: HTMLElement; seconds: number }[] = [];
 
     const reflow = () => {
-      nbStart = Math.min(prevCue?.startMs ?? inMs - 3000, inMs - padBeforeMs);
+      nbStart = Math.min(prevCue?.startMs ?? Math.max(0, inMs - 3000), takeStartMs());
       nbEnd = Math.max(nextCue?.endMs ?? outMs + 3000, outMs + padAfterMs);
       nbSpan = Math.max(1, nbEnd - nbStart);
 
@@ -640,9 +674,9 @@ export class InlineCaptureSurfaceService {
       // than once, so the two can never disagree), and a separate
       // read-only provenance line cross-checks it against the un-padded
       // cue, per acceptance T-02.
-      headSpan.textContent = `${formatClock(inMs - padBeforeMs)} – ${formatClock(outMs + padAfterMs)}`;
+      headSpan.textContent = `${formatClock(takeStartMs())} – ${formatClock(takeEndMs())}`;
       headCost.textContent = formatSeconds(takeCostMs());
-      provenance.textContent = `cue (un-padded, read-only): ${formatClock(inMs)} – ${formatClock(outMs)}`;
+      provenance.textContent = `cue (un-padded, read-only): ${formatClock(ORIGINAL_CUE_START)} – ${formatClock(ORIGINAL_CUE_END)}`;
 
       inInput.value = formatClock(inMs);
       outInput.value = formatClock(outMs);
@@ -650,7 +684,7 @@ export class InlineCaptureSurfaceService {
       padChipSpecs.forEach(({ el, seconds }) => {
         el.setAttribute("aria-pressed", String(padBeforeMs === seconds * 1000 && padAfterMs === seconds * 1000));
       });
-      noteEl.textContent = `Pad is recorded but not sent — ${formatSeconds(padBeforeMs)} before, ${formatSeconds(padAfterMs)} after.`;
+      noteEl.textContent = `Pad is recorded but not sent — ${formatSeconds(effectivePadBeforeMs())} before, ${formatSeconds(padAfterMs)} after.`;
 
       recordBtn.disabled = overCap;
       recordLead.textContent = overCap ? "Over the configured limit" : "Record segment";
@@ -658,7 +692,7 @@ export class InlineCaptureSurfaceService {
 
       // 3.3: the same [in,out]+pad value, marked a fourth time on the
       // page's own scrub bar, so the surface and the page agree.
-      videoController.markSpan(inMs - padBeforeMs, outMs + padAfterMs);
+      videoController.markSpan(takeStartMs(), takeEndMs());
     };
 
     const renderIdle = () => {
@@ -727,7 +761,7 @@ export class InlineCaptureSurfaceService {
           onClick: extendToNext,
         });
       }
-      addBlock(() => inMs - padBeforeMs, () => inMs, "ns-strip__pad");
+      addBlock(takeStartMs, () => inMs, "ns-strip__pad");
       addBlock(() => outMs, () => outMs + padAfterMs, "ns-strip__pad");
       addBlock(() => inMs, () => outMs, "ns-strip__core", { text: () => `cue · ${formatSeconds(outMs - inMs)}` });
 
@@ -811,7 +845,7 @@ export class InlineCaptureSurfaceService {
         wrap.append(lb, input, nudgeWrap);
         return { wrap, input };
       };
-      const inField = makeField("in", () => inMs, (ms) => { inMs = Math.min(ms, outMs - MIN_SPAN_MS); });
+      const inField = makeField("in", () => inMs, (ms) => { inMs = Math.max(0, Math.min(ms, outMs - MIN_SPAN_MS)); });
       const outField = makeField("out", () => outMs, (ms) => { outMs = Math.max(ms, inMs + MIN_SPAN_MS); });
       inInput = inField.input;
       outInput = outField.input;
@@ -859,7 +893,7 @@ export class InlineCaptureSurfaceService {
       if (!seed!.exact) {
         const estimateNote = document.createElement("p");
         estimateNote.className = "ns-segnote";
-        estimateNote.textContent = "The cue is still playing — its end is an estimate until it finishes; adjust the out point if needed.";
+        estimateNote.textContent = "This cue has not been watched from start to finish, so its bounds are an estimate; adjust them if needed.";
         root.appendChild(estimateNote);
       }
 
@@ -884,7 +918,7 @@ export class InlineCaptureSurfaceService {
 
       const head = document.createElement("div");
       head.className = "ns-seg__head";
-      head.innerHTML = `<span class="ns-seg__key">recording</span><span class="ns-seg__span">${formatClock(inMs - padBeforeMs)} – ${formatClock(outMs + padAfterMs)}</span>`;
+      head.innerHTML = `<span class="ns-seg__key">recording</span><span class="ns-seg__span">${formatClock(takeStartMs())} – ${formatClock(takeEndMs())}</span>`;
       const remain = document.createElement("span");
       remain.className = "ns-seg__cost";
       head.appendChild(remain);
@@ -922,7 +956,7 @@ export class InlineCaptureSurfaceService {
       root.appendChild(actionsRow);
 
       progressInterval = setInterval(() => {
-        const elapsed = Math.min(handle.totalMs, Date.now() - handle.startedAt);
+        const elapsed = handle.startedAt === null ? 0 : Math.min(handle.totalMs, Date.now() - handle.startedAt);
         const pctDone = handle.totalMs > 0 ? (elapsed / handle.totalMs) * 100 : 100;
         fill.style.width = `${pctDone}%`;
         clockEl.textContent = `${formatSeconds(elapsed)} / ${formatSeconds(handle.totalMs)}`;
@@ -951,8 +985,7 @@ export class InlineCaptureSurfaceService {
       const pct = (ms: number) => `${Math.min(100, Math.max(0, (ms / total) * 100))}%`;
       const widthPct = (a: number, b: number) => `${Math.max(0, ((b - a) / total) * 100)}%`;
 
-      const cueStartRel = s.takePadBeforeMs;
-      const cueEndRel = s.takePadBeforeMs + (s.takeOutMs - s.takeInMs);
+      const { cueStartRel, cueEndRel } = s;
 
       const padL = document.createElement("div");
       padL.className = "ns-wf__pad";
@@ -988,6 +1021,7 @@ export class InlineCaptureSurfaceService {
         sel.style.width = widthPct(s.selStartMs, s.selEndMs);
         startHandle.style.left = pct(s.selStartMs);
         endHandle.style.left = pct(s.selEndMs);
+        onStateChange();
       };
 
       const makeHandle = (which: "start" | "end") => {
@@ -1050,6 +1084,7 @@ export class InlineCaptureSurfaceService {
               action: "getSegmentRecordingClip",
               id: s.audioOutboxId,
             }) as { success?: boolean; base64?: string; mimeType?: string; error?: string } | undefined;
+            if (disposed || panelState !== s) return;
             if (!resp?.success || !resp.base64) throw new Error(resp?.error ?? "preview unavailable");
             // fix-loop-round-3 (T-21 root cause): the offscreen document
             // sends base64, not a raw ArrayBuffer — chrome.runtime.sendMessage
@@ -1064,7 +1099,7 @@ export class InlineCaptureSurfaceService {
             previewObjectUrl = URL.createObjectURL(blob);
             const audio = new Audio(previewObjectUrl);
             audio.addEventListener("timeupdate", () => {
-              if (audio.currentTime * 1000 >= s.selEndMs) audio.pause();
+              if (audio.currentTime * 1000 >= s.leadMs + s.selEndMs) audio.pause();
             });
             audio.addEventListener("pause", () => { playBtn.textContent = "▶ Play selection"; });
             audio.addEventListener("ended", () => { playBtn.textContent = "▶ Play selection"; });
@@ -1085,8 +1120,8 @@ export class InlineCaptureSurfaceService {
           // boundary pause above, or the operator having dragged the
           // selection since the last take.
           const currentMs = audio.currentTime * 1000;
-          if (currentMs < s.selStartMs || currentMs >= s.selEndMs) {
-            audio.currentTime = s.selStartMs / 1000;
+          if (currentMs < s.leadMs + s.selStartMs || currentMs >= s.leadMs + s.selEndMs) {
+            audio.currentTime = (s.leadMs + s.selStartMs) / 1000;
           }
           audio.play().catch((error) => setPreviewError(error instanceof Error ? error.message : "playback failed"));
           playBtn.textContent = "⏸ Pause";
@@ -1119,14 +1154,16 @@ export class InlineCaptureSurfaceService {
         // original and a silently-widened default would disagree with it.
         inMs = ORIGINAL_CUE_START;
         outMs = ORIGINAL_CUE_END;
+        dropClip();
         panelState = { kind: "idle" };
         renderIdle();
+        onStateChange();
       });
       row.append(snapBtn, rerecordBtn);
       root.appendChild(row);
     };
 
-    const renderFail = (message: string) => {
+    const renderFail = (message: string, restored: boolean) => {
       clearProgressInterval();
       disposePreview();
       videoController.clearSpanMark();
@@ -1138,7 +1175,7 @@ export class InlineCaptureSurfaceService {
       root.appendChild(head);
       const callout = document.createElement("div");
       callout.className = "ns-callout ns-callout--crit";
-      callout.textContent = `${message} — the player was restored. The capture itself is unaffected; send it without audio, or try the recording pill (Alt+Shift+R) instead.`;
+      callout.textContent = `${message}${restored ? " — the player was restored" : ""}. The capture itself is unaffected; send it without audio, or try the recording pill (Alt+Shift+R) instead.`;
       root.appendChild(callout);
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
@@ -1151,36 +1188,35 @@ export class InlineCaptureSurfaceService {
     recordBtn.addEventListener("click", () => {
       if (panelState.kind !== "idle" || recordBtn.disabled) return;
       const service = new SegmentRecordingService(videoController);
-      const takeInMs = inMs;
-      const takeOutMs = outMs;
-      const takePadBeforeMs = padBeforeMs;
+      const cueStartRel = effectivePadBeforeMs();
+      const cueEndRel = cueStartRel + (outMs - inMs);
       const handle = service.run({
-        spanStartMs: inMs - padBeforeMs,
-        spanEndMs: outMs + padAfterMs,
+        spanStartMs: takeStartMs(),
+        spanEndMs: takeEndMs(),
         mute: settings.muteDuringTake,
         restorePosition: settings.restorePosition,
       });
       panelState = { kind: "recording", handle };
-      onRecordingStateChange(true);
+      onStateChange();
       renderRecording(handle);
       handle.outcome.then((outcome) => {
-        if (panelState.kind !== "recording") return;
-        // bug 2: the take is no longer in-flight by the time ANY of the
-        // three outcomes below land — `Send capture` is safe to re-enable
-        // regardless of which branch runs next.
-        onRecordingStateChange(false);
+        if (disposed) {
+          if (outcome.audioOutboxId) discardClip(outcome.audioOutboxId);
+          return;
+        }
         if (outcome.success && outcome.audioOutboxId) {
           const recordedDurationMs = outcome.recordedDurationMs ?? handle.totalMs;
-          const cueStartRel = takePadBeforeMs;
-          const cueEndRel = takePadBeforeMs + (takeOutMs - takeInMs);
           const full = settings.defaultSelection === "full";
           const doneState: PanelState = {
             kind: "done",
             audioOutboxId: outcome.audioOutboxId,
             recordedDurationMs,
-            takeInMs, takeOutMs, takePadBeforeMs,
+            leadMs: outcome.leadMs ?? 0,
+            cueStartRel,
+            cueEndRel: Math.min(cueEndRel, recordedDurationMs),
+            claimed: false,
             selStartMs: full ? 0 : cueStartRel,
-            selEndMs: full ? recordedDurationMs : cueEndRel,
+            selEndMs: full ? recordedDurationMs : Math.min(cueEndRel, recordedDurationMs),
           };
           panelState = doneState;
           renderDone(doneState);
@@ -1189,8 +1225,9 @@ export class InlineCaptureSurfaceService {
           renderIdle();
         } else {
           panelState = { kind: "fail", message: outcome.error ?? "recording failed" };
-          renderFail(panelState.message);
+          renderFail(panelState.message, outcome.restored ?? false);
         }
+        onStateChange();
       });
     });
 
@@ -1199,6 +1236,8 @@ export class InlineCaptureSurfaceService {
     return {
       root,
       dispose: () => {
+        disposed = true;
+        dropClip();
         clearProgressInterval();
         disposePreview();
         videoController.clearSpanMark();
@@ -1206,16 +1245,25 @@ export class InlineCaptureSurfaceService {
       },
       resolveAudio: () => {
         if (panelState.kind !== "done") return Promise.resolve(null);
-        const { audioOutboxId, selStartMs, selEndMs } = panelState;
+        const taken = panelState;
+        const { audioOutboxId, leadMs, selStartMs, selEndMs } = taken;
+        taken.claimed = true;
         return chrome.runtime.sendMessage({
           action: "trimSegmentRecording",
           id: audioOutboxId,
-          selStartMs,
-          selEndMs,
+          selStartMs: leadMs + selStartMs,
+          selEndMs: leadMs + selEndMs,
         }).then((resp: { success?: boolean; id?: string; durationMs?: number } | undefined) => {
-          if (!resp?.success || !resp.id) return null;
+          if (!resp?.success || !resp.id) throw new Error("trim failed");
           return { outboxId: resp.id, selStartMs: 0, selEndMs: resp.durationMs ?? (selEndMs - selStartMs) };
-        }).catch(() => null);
+        }).catch((error) => {
+          discardClip(audioOutboxId);
+          if (!disposed) {
+            panelState = { kind: "fail", message: "The clip could not be prepared, so nothing was sent yet" };
+            renderFail(panelState.message, false);
+          }
+          throw error;
+        });
       },
       triggerRecordShortcut: () => {
         if (panelState.kind !== "idle" || recordBtn.disabled) return false;
@@ -1223,6 +1271,7 @@ export class InlineCaptureSurfaceService {
         return true;
       },
       isRecordingActive: () => panelState.kind === "recording",
+      selectedAudioMs: () => (panelState.kind === "done" ? panelState.selEndMs - panelState.selStartMs : null),
     };
   }
 

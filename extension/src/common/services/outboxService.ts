@@ -5,6 +5,9 @@ import { CaptureOutboxEntry, OutboxCounts } from "../types/outbox.ts";
 import { CreateCaptureParams } from "../types/stabbur.ts";
 
 const OUTBOX_KEY = "captureOutbox";
+// Chrome kills a service worker whose fetch has had no response for 30s; give
+// up just before that, so the failure is recorded instead of lost with it.
+const FLUSH_TIMEOUT_MS = 25_000;
 
 export class OutboxService {
   constructor(
@@ -13,26 +16,18 @@ export class OutboxService {
     private readonly audioOutboxService: AudioOutboxService = new AudioOutboxService(),
   ) {}
 
-  // fix-loop-round-3: `enqueue` and `flushAll` are each a read-modify-write
-  // over the SAME `captureOutbox` storage key, spanning multiple `await`
-  // points (including, inside `flushAll`, a full network round trip per
-  // entry). Two such cycles running concurrently — e.g. `flushAll()` fired
-  // from this service worker's own startup alongside an `enqueueCapture`
-  // message arriving in the same tick, or two captures sent in quick
-  // succession — race on that single key: whichever finishes its
-  // `setEntries()` LAST wins and silently overwrites whatever the other
-  // wrote, discarding a capture with no error and no trace (a lost-update
-  // bug, not a network failure — it reproduces with the real backend
-  // perfectly reachable, which is why driving the classes one at a time in
-  // isolation never surfaces it). `serialize` forces every `enqueue`/
-  // `flushAll` call through one FIFO chain so no two ever overlap.
-  private queue: Promise<unknown> = Promise.resolve();
+  // `captureOutbox` is one storage key, so every read-modify-write over it
+  // goes through this lock — overlapping ones would silently drop a capture.
+  // The lock covers STORAGE ONLY, never a network call: `enqueue` must be
+  // durable at once, because the service worker can be killed while a flush
+  // is still waiting on an unresponsive stabbur.
+  private lock: Promise<unknown> = Promise.resolve();
+  private flushing: Promise<void> | null = null;
+  private nextFlush: Promise<void> | null = null;
 
-  private serialize<T>(run: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(run, run);
-    // Always resolve the chain itself (even on failure) so one rejected
-    // call doesn't wedge every call queued after it.
-    this.queue = result.then(() => undefined, () => undefined);
+  private updateEntries(update: (entries: CaptureOutboxEntry[]) => CaptureOutboxEntry[]): Promise<void> {
+    const result = this.lock.then(async () => this.setEntries(update(await this.getEntries())));
+    this.lock = result.catch(() => undefined);
     return result;
   }
 
@@ -45,17 +40,17 @@ export class OutboxService {
   }
 
   public enqueue(params: CreateCaptureParams): Promise<void> {
-    return this.serialize(async () => {
-      const entries = await this.getEntries();
-      entries.push({
-        id: params.id,
-        params,
-        status: "pending",
-        attempts: 0,
-        createdAt: Date.now(),
-      });
-      await this.setEntries(entries);
-    });
+    return this.updateEntries((entries) => [
+      ...entries,
+      { id: params.id, params, status: "pending", attempts: 0, createdAt: Date.now() },
+    ]);
+  }
+
+  /** Audio-outbox ids that belong to a queued capture. They are spoken for:
+   *  sending or deleting one elsewhere would strip the capture's audio. */
+  public async getClaimedAudioIds(): Promise<Set<string>> {
+    const entries = await this.getEntries();
+    return new Set(entries.flatMap((e) => e.params.pending_audio_outbox_id ?? []));
   }
 
   public async has(id: string): Promise<boolean> {
@@ -100,35 +95,45 @@ export class OutboxService {
       // strictly additive, never gating — segment-recording S6).
       return rest;
     }
-    const { sha256 } = await this.stabburClient.uploadBlob(entry.audio);
+    const { sha256 } = await this.stabburClient.uploadBlob(entry.audio, FLUSH_TIMEOUT_MS);
     return { ...rest, audio_blob: sha256, audio_sel_ms: params.audio_sel_ms ?? [0, entry.durationMs] };
   }
 
+  /** One flush at a time. A call made during a flush gets a follow-up one,
+   *  so by the time it resolves its own entry really has been attempted. */
   public flushAll(): Promise<void> {
-    return this.serialize(async () => {
-      const entries = await this.getEntries();
-      if (entries.length === 0) return;
+    if (!this.flushing) {
+      this.flushing = this.flushOnce().finally(() => { this.flushing = null; });
+      return this.flushing;
+    }
+    if (!this.nextFlush) {
+      const again = () => {
+        this.nextFlush = null;
+        return this.flushAll();
+      };
+      this.nextFlush = this.flushing.then(again, again);
+    }
+    return this.nextFlush;
+  }
 
-      const remaining: CaptureOutboxEntry[] = [];
-      for (const entry of entries) {
-        const pendingAudioId = entry.params.pending_audio_outbox_id;
-        try {
-          const resolvedParams = await this.resolvePendingAudio(entry.params);
-          await this.stabburClient.createCapture(resolvedParams);
-          // Succeeded (or was a safe replay) — drop from the outbox, and from
-          // the audio outbox too, now that it has actually been delivered.
-          if (pendingAudioId) await this.audioOutboxService.remove(pendingAudioId);
-        } catch (error) {
-          remaining.push({
-            ...entry,
-            status: "failed",
-            attempts: entry.attempts + 1,
-            lastError: error instanceof Error ? error.message : "capture failed",
-          });
-        }
+  private async flushOnce(): Promise<void> {
+    await this.lock;
+    for (const entry of await this.getEntries()) {
+      const pendingAudioId = entry.params.pending_audio_outbox_id;
+      try {
+        const resolvedParams = await this.resolvePendingAudio(entry.params);
+        await this.stabburClient.createCapture(resolvedParams, FLUSH_TIMEOUT_MS);
+      } catch (error) {
+        const lastError = error instanceof Error ? error.message : "capture failed";
+        await this.updateEntries((entries) => entries.map((e) => (
+          e.id === entry.id ? { ...e, status: "failed", attempts: e.attempts + 1, lastError } : e
+        )));
+        continue;
       }
-
-      await this.setEntries(remaining);
-    });
+      await this.updateEntries((entries) => entries.filter((e) => e.id !== entry.id));
+      // Only now that the whole capture is delivered. A failed cleanup is not
+      // a failed delivery.
+      if (pendingAudioId) await this.audioOutboxService.remove(pendingAudioId).catch(() => undefined);
+    }
   }
 }

@@ -5,16 +5,6 @@ import { StabburClient } from "./StabburClient.ts";
 import { AudioOutboxService } from "./audioOutboxService.ts";
 import { CreateCaptureParams } from "../types/stabbur.ts";
 
-/**
- * fix-loop-round-3 (T-26 root cause): `enqueue()` and `flushAll()` are each
- * a read-modify-write over the single `captureOutbox` storage key. Without
- * serialization, two overlapping calls race: whichever finishes its final
- * write last silently overwrites the other's, dropping a capture with no
- * error anywhere — reachable backend or not. This fakes `chrome.storage`
- * with a real microtask-queued read/write (so two in-flight calls actually
- * interleave, the way they do in a live service worker) to prove the fix:
- * every entry enqueued across overlapping calls survives.
- */
 function makeFakeStorageService() {
   const store: Record<string, unknown> = {};
   const storageService = new StorageService();
@@ -59,8 +49,8 @@ describe("OutboxService — concurrent enqueue/flushAll", () => {
     await Promise.all([send("capture-1"), send("capture-2")]);
 
     expect(stabburClient.createCapture).toHaveBeenCalledTimes(2);
-    expect(stabburClient.createCapture).toHaveBeenCalledWith(expect.objectContaining({ id: "capture-1" }));
-    expect(stabburClient.createCapture).toHaveBeenCalledWith(expect.objectContaining({ id: "capture-2" }));
+    expect(stabburClient.createCapture).toHaveBeenCalledWith(expect.objectContaining({ id: "capture-1" }), expect.anything());
+    expect(stabburClient.createCapture).toHaveBeenCalledWith(expect.objectContaining({ id: "capture-2" }), expect.anything());
   });
 
   it("does not lose a pending entry to a flushAll started before it was enqueued", async () => {
@@ -76,6 +66,32 @@ describe("OutboxService — concurrent enqueue/flushAll", () => {
     await Promise.all([startupFlush, enqueued]);
     await service.flushAll();
 
-    expect(stabburClient.createCapture).toHaveBeenCalledWith(expect.objectContaining({ id: "capture-late" }));
+    expect(stabburClient.createCapture).toHaveBeenCalledWith(expect.objectContaining({ id: "capture-late" }), expect.anything());
+  });
+
+  // Chrome can kill the worker while a request hangs, so a capture must be on
+  // disk before anything waits for the network.
+  it("stores a capture at once while a flush hangs on an unresponsive stabbur", async () => {
+    const storageService = makeFakeStorageService();
+    let release: () => void = () => undefined;
+    const createCapture = vi.fn()
+      .mockImplementationOnce(() => new Promise((_, reject) => { release = () => reject(new Error("timed out")); }))
+      .mockResolvedValue({});
+    const service = new OutboxService(
+      storageService,
+      { createCapture } as unknown as StabburClient,
+      { get: vi.fn(), remove: vi.fn() } as unknown as AudioOutboxService,
+    );
+    await service.enqueue(makeParams("old"));
+    const hung = service.flushAll();
+    await service.enqueue(makeParams("new"));
+    expect(await service.has("new")).toBe(true);
+
+    // Asked for mid-flush, it resolves only once "new" was really attempted.
+    const second = service.flushAll();
+    release();
+    await Promise.all([hung, second]);
+    expect(await service.has("new")).toBe(false);
+    expect(await service.has("old")).toBe(false);
   });
 });
